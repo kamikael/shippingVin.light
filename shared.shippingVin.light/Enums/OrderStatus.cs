@@ -1,0 +1,45 @@
+using System.Text.Json.Serialization;
+
+namespace shared.shippingVin.light.Enums;
+
+/// <summary>
+/// Étape d'une commande (une commande = un magasin).
+/// Mobile Money : Placed → AcceptedByStore → AwaitingPayment → Preparing → InDelivery → Delivered.
+/// Paiement à la livraison : Placed → AcceptedByStore → Preparing → InDelivery → Delivered.
+/// Le paiement Mobile Money n'est demandé qu'après l'accord du magasin ET d'un livreur.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<OrderStatus>))]
+public enum OrderStatus
+{
+    /// <summary>Envoyée, en attente d'acceptation par le magasin.</summary>
+    Placed = 1,
+
+    /// <summary>Acceptée par le magasin, recherche d'un livreur en cours.</summary>
+    AcceptedByStore = 2,
+
+    /// <summary>Magasin et livreur d'accord, en attente du paiement Mobile Money.</summary>
+    AwaitingPayment = 3,
+
+    /// <summary>Payée (ou paiement à la livraison) : le magasin prépare.</summary>
+    Preparing = 4,
+
+    /// <summary>Confiée au livreur, en cours de livraison.</summary>
+    InDelivery = 5,
+
+    /// <summary>Remise au client après vérification de l'âge.</summary>
+    Delivered = 6,
+
+    // --- États finaux d'échec ---
+
+    /// <summary>Refusée par le magasin (avec motif).</summary>
+    RejectedByStore = 10,
+
+    /// <summary>Annulée par le client ou un administrateur.</summary>
+    Cancelled = 11,
+
+    /// <summary>Délai dépassé (acceptation magasin, livreur ou paiement).</summary>
+    Expired = 12,
+
+    /// <summary>Remise impossible : âge non prouvé, client absent…</summary>
+    DeliveryFailed = 13
+}

@@ -1,0 +1,117 @@
+using shared.shippingVin.light.Enums;
+
+namespace shared.shippingVin.light.Contracts.Stores;
+
+// ---------- Espace magasin ----------
+
+/// <summary>Inscription d'un magasin : crée le compte du responsable (rôle Store) et le magasin en attente de validation.</summary>
+/// <param name="PhoneNumber">Téléphone du responsable (connexion) et du magasin. Cameroun : +237 et 9 chiffres.</param>
+public sealed record RegisterStoreRequest(
+    string OwnerFullName,
+    string Email,
+    string PhoneNumber,
+    string Password,
+    string StoreName,
+    string Address,
+    Guid CityId,
+    double Latitude,
+    double Longitude,
+    bool AcceptTerms);
+
+/// <param name="LogoUrl">URL renvoyée par l'envoi de fichier (catégorie Store), ou null.</param>
+/// <param name="FacadePhotoUrl">URL renvoyée par l'envoi de fichier (catégorie Store), ou null.</param>
+public sealed record UpdateStoreProfileRequest(
+    string Name,
+    string PhoneNumber,
+    string Address,
+    Guid CityId,
+    double Latitude,
+    double Longitude,
+    string? LogoUrl,
+    string? FacadePhotoUrl);
+
+/// <param name="DayOfWeek">0 = dimanche … 6 = samedi.</param>
+/// <param name="Opens">Heure d'ouverture locale (« 09:00:00 »).</param>
+/// <param name="Closes">Heure de fermeture locale. Plus tôt que l'ouverture = fermeture après minuit (ex. 18:00 → 02:00).</param>
+/// <param name="IsClosed">Case « fermé » : le magasin n'ouvre pas ce jour-là.</param>
+public sealed record OpeningHoursDto(DayOfWeek DayOfWeek, TimeOnly Opens, TimeOnly Closes, bool IsClosed);
+
+/// <param name="Days">Les 7 jours de la semaine, chacun une seule fois.</param>
+public sealed record UpdateOpeningHoursRequest(IReadOnlyList<OpeningHoursDto> Days);
+
+/// <param name="IsAcceptingOrders">false : bouton « Fermer temporairement » (pause des commandes).</param>
+public sealed record SetAcceptingOrdersRequest(bool IsAcceptingOrders);
+
+/// <param name="FileUrl">URL privée renvoyée par l'envoi de fichier (catégorie StoreDocument).</param>
+public sealed record SubmitStoreDocumentRequest(StoreDocumentType Type, string FileUrl);
+
+public sealed record StoreDocumentResponse(Guid Id, StoreDocumentType Type, string FileUrl, DateTime UploadedAt);
+
+/// <summary>État d'ouverture calculé à partir des horaires, dans le fuseau de la ville (écran 05 : « Ouvert · ferme à 22 h »).</summary>
+/// <param name="IsOpenNow">Ouvert selon les horaires et pas en pause.</param>
+/// <param name="ClosesAt">Heure de fermeture du créneau en cours (si ouvert).</param>
+/// <param name="NextOpeningAt">Prochaine ouverture dans les 7 jours (si fermé et pas en pause).</param>
+/// <param name="IsAcceptingOrders">false : fermé temporairement par le magasin.</param>
+public sealed record StoreOpenStatus(bool IsOpenNow, DateTimeOffset? ClosesAt, DateTimeOffset? NextOpeningAt, bool IsAcceptingOrders);
+
+/// <summary>Profil complet du magasin, vu par son responsable (et par l'admin).</summary>
+/// <param name="RejectionReason">Motif du dernier refus, visible par le magasin.</param>
+public sealed record StoreProfileResponse(
+    Guid Id,
+    string Name,
+    string PhoneNumber,
+    string Address,
+    Guid CityId,
+    string CityName,
+    double Latitude,
+    double Longitude,
+    string? LogoUrl,
+    string? FacadePhotoUrl,
+    StoreStatus Status,
+    string? RejectionReason,
+    bool IsAcceptingOrders,
+    DateTime CreatedAt,
+    DateTime? ValidatedAt,
+    IReadOnlyList<OpeningHoursDto> OpeningHours,
+    IReadOnlyList<StoreDocumentResponse> Documents,
+    StoreOpenStatus OpenStatus);
+
+// ---------- Catalogue public ----------
+
+/// <summary>Magasin tel que le voit un client (uniquement les magasins actifs).</summary>
+public sealed record StoreSummaryResponse(
+    Guid Id,
+    string Name,
+    string Address,
+    Guid CityId,
+    double Latitude,
+    double Longitude,
+    string? LogoUrl,
+    string? FacadePhotoUrl,
+    StoreOpenStatus OpenStatus);
+
+// ---------- Back office ----------
+
+public sealed record AdminStoreListItem(
+    Guid Id,
+    string Name,
+    string CityName,
+    string Address,
+    StoreStatus Status,
+    string OwnerFullName,
+    string PhoneNumber,
+    int DocumentsCount,
+    string? RejectionReason,
+    DateTime CreatedAt,
+    DateTime? ValidatedAt);
+
+/// <summary>Détail pour l'examen d'une demande (responsable, adresse, documents).</summary>
+public sealed record AdminStoreDetailResponse(
+    StoreProfileResponse Store,
+    Guid OwnerId,
+    string OwnerFullName,
+    string? OwnerEmail,
+    string? OwnerPhoneNumber);
+
+/// <param name="Reason">Motif obligatoire, montré au magasin (ex. « Licence d'alcool manquante »).</param>
+public sealed record RejectStoreRequest(string Reason);

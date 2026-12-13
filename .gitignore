@@ -480,3 +480,11 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Fichiers envoyés en local par l API (images)
+api.shippingVin.light/wwwroot/uploads/
+api.shippingVin.light/App_Data/
+
+# Firebase (secrets)
+mobile.shippingVin.light/Platforms/Android/google-services.json
+mobile.shippingVin.light/Platforms/iOS/GoogleService-Info.plist

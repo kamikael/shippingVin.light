@@ -1,0 +1,193 @@
+namespace shared.shippingVin.light.Constants;
+
+/// <summary>
+/// Routes de l'API, partagées entre l'API (attributs [Route]/[HttpGet]…) et les clients (mobile, admin).
+/// Les constantes sont des gabarits de route ; les méthodes construisent l'URL concrète côté client.
+/// </summary>
+public static class ApiRoutes
+{
+    public const string Root = "api/v1";
+
+    /// <summary>Authentification et compte courant.</summary>
+    public static class Auth
+    {
+        public const string Base = Root + "/auth";
+        public const string Register = Base + "/register";
+        public const string Login = Base + "/login";
+        public const string Refresh = Base + "/refresh";
+        public const string Logout = Base + "/logout";
+        public const string Me = Base + "/me";
+    }
+
+    /// <summary>Envoi de fichiers (POST sur Base) et lecture des documents privés.</summary>
+    public static class Files
+    {
+        public const string Base = Root + "/files";
+        public const string Private = Base + "/private/{id}";
+
+        public static string PrivateFor(string id) => $"{Base}/private/{id}";
+    }
+
+    /// <summary>Villes actives (choix de la ville côté client, écran 04).</summary>
+    public static class Cities
+    {
+        public const string Base = Root + "/cities";
+    }
+
+    /// <summary>Catégories de produits actives (filtres de l'écran 06).</summary>
+    public static class Categories
+    {
+        public const string Base = Root + "/categories";
+    }
+
+    /// <summary>Catalogue côté client : magasins d'une ville et leurs produits.</summary>
+    public static class Stores
+    {
+        public const string Base = Root + "/stores";
+        public const string ById = Base + "/{id}";
+        public const string Products = ById + "/products";
+
+        public static string For(Guid id) => $"{Base}/{id}";
+        public static string ProductsOf(Guid id) => $"{Base}/{id}/products";
+    }
+
+    public static class Products
+    {
+        public const string Base = Root + "/products";
+        public const string ById = Base + "/{id}";
+
+        public static string For(Guid id) => $"{Base}/{id}";
+    }
+
+    /// <summary>Commandes du client connecté.</summary>
+    public static class Orders
+    {
+        public const string Base = Root + "/orders";
+        public const string ById = Base + "/{id}";
+        public const string Cancel = ById + "/cancel";
+        public const string Location = ById + "/location";
+
+        public static string For(Guid id) => $"{Base}/{id}";
+        public static string CancelFor(Guid id) => $"{Base}/{id}/cancel";
+        public static string LocationFor(Guid id) => $"{Base}/{id}/location";
+    }
+
+    /// <summary>Paiement Mobile Money et retours des opérateurs.</summary>
+    public static class Payments
+    {
+        public const string Base = Root + "/payments";
+        public const string Initiate = Root + "/orders/{id}/pay";
+        public const string Webhook = Base + "/webhooks/{provider}";
+
+        public static string InitiateFor(Guid orderId) => $"{Root}/orders/{orderId}/pay";
+    }
+
+    /// <summary>Espace magasin : inscription, profil, horaires, documents, commandes et catalogue du magasin connecté.</summary>
+    public static class StoreSpace
+    {
+        public const string Base = Root + "/store";
+        public const string Register = Base + "/register";
+        public const string Me = Base + "/me";
+        public const string OpeningHours = Me + "/opening-hours";
+        public const string AcceptingOrders = Me + "/accepting-orders";
+        public const string Documents = Me + "/documents";
+        public const string Orders = Base + "/orders";
+        public const string OrderById = Orders + "/{id}";
+        public const string AcceptOrder = OrderById + "/accept";
+        public const string RejectOrder = OrderById + "/reject";
+        public const string OrderReady = OrderById + "/ready";
+        public const string Products = Me + "/products";
+        public const string ProductById = Products + "/{id}";
+        public const string ProductStock = ProductById + "/stock";
+        public const string ProductActive = ProductById + "/active";
+        public const string ProductPhotos = ProductById + "/photos";
+        public const string ProductPhotoById = ProductPhotos + "/{photoId}";
+        public const string ProductPhotosOrder = ProductPhotos + "/order";
+        public const string Stats = Base + "/stats";
+
+        public static string AcceptOrderFor(Guid id) => $"{Orders}/{id}/accept";
+        public static string RejectOrderFor(Guid id) => $"{Orders}/{id}/reject";
+        public static string OrderReadyFor(Guid id) => $"{Orders}/{id}/ready";
+        public static string ProductFor(Guid id) => $"{Products}/{id}";
+    }
+
+    /// <summary>Espace livreur : disponibilité, missions, position GPS.</summary>
+    public static class DriverSpace
+    {
+        public const string Base = Root + "/driver";
+        public const string Availability = Base + "/availability";
+        public const string Location = Base + "/location";
+        public const string Missions = Base + "/missions";
+        public const string MissionById = Missions + "/{id}";
+        public const string AcceptMission = MissionById + "/accept";
+        public const string DeclineMission = MissionById + "/decline";
+        public const string PickUp = MissionById + "/pickup";
+        public const string Deliver = MissionById + "/deliver";
+        public const string Fail = MissionById + "/fail";
+        public const string Earnings = Base + "/earnings";
+
+        public static string AcceptMissionFor(Guid id) => $"{Missions}/{id}/accept";
+        public static string DeclineMissionFor(Guid id) => $"{Missions}/{id}/decline";
+        public static string PickUpFor(Guid id) => $"{Missions}/{id}/pickup";
+        public static string DeliverFor(Guid id) => $"{Missions}/{id}/deliver";
+        public static string FailFor(Guid id) => $"{Missions}/{id}/fail";
+    }
+
+    /// <summary>Back office.</summary>
+    public static class Admin
+    {
+        public const string Base = Root + "/admin";
+        public const string Dashboard = Base + "/dashboard";
+
+        public const string Stores = Base + "/stores";
+        public const string StoreById = Stores + "/{id}";
+        public const string ApproveStore = StoreById + "/approve";
+        public const string RejectStore = StoreById + "/reject";
+        public const string SuspendStore = StoreById + "/suspend";
+        public const string ReactivateStore = StoreById + "/reactivate";
+
+        public const string Drivers = Base + "/drivers";
+        public const string DriverById = Drivers + "/{id}";
+        public const string ApproveDriver = DriverById + "/approve";
+        public const string RejectDriver = DriverById + "/reject";
+        public const string SuspendDriver = DriverById + "/suspend";
+        public const string ReactivateDriver = DriverById + "/reactivate";
+
+        public const string Orders = Base + "/orders";
+        public const string OrderById = Orders + "/{id}";
+        public const string MarkRefunded = OrderById + "/refund";
+
+        public const string Customers = Base + "/customers";
+        public const string CustomerById = Customers + "/{id}";
+        public const string SuspendCustomer = CustomerById + "/suspend";
+        public const string ReactivateCustomer = CustomerById + "/reactivate";
+
+        public const string Cities = Base + "/cities";
+        public const string CityById = Cities + "/{id}";
+        public const string Categories = Base + "/categories";
+        public const string CategoryById = Categories + "/{id}";
+        public const string Settings = Base + "/settings";
+
+        public static string StoreFor(Guid id) => $"{Stores}/{id}";
+        public static string ApproveStoreFor(Guid id) => $"{Stores}/{id}/approve";
+        public static string RejectStoreFor(Guid id) => $"{Stores}/{id}/reject";
+        public static string SuspendStoreFor(Guid id) => $"{Stores}/{id}/suspend";
+        public static string ReactivateStoreFor(Guid id) => $"{Stores}/{id}/reactivate";
+
+        public static string DriverFor(Guid id) => $"{Drivers}/{id}";
+        public static string ApproveDriverFor(Guid id) => $"{Drivers}/{id}/approve";
+        public static string RejectDriverFor(Guid id) => $"{Drivers}/{id}/reject";
+        public static string SuspendDriverFor(Guid id) => $"{Drivers}/{id}/suspend";
+        public static string ReactivateDriverFor(Guid id) => $"{Drivers}/{id}/reactivate";
+
+        public static string OrderFor(Guid id) => $"{Orders}/{id}";
+        public static string MarkRefundedFor(Guid id) => $"{Orders}/{id}/refund";
+
+        public static string CustomerFor(Guid id) => $"{Customers}/{id}";
+        public static string SuspendCustomerFor(Guid id) => $"{Customers}/{id}/suspend";
+        public static string ReactivateCustomerFor(Guid id) => $"{Customers}/{id}/reactivate";
+
+        public static string CityFor(Guid id) => $"{Cities}/{id}";
+        public static string CategoryFor(Guid id) => $"{Categories}/{id}";
+    }
+}
