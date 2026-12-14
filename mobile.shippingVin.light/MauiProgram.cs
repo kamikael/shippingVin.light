@@ -1,25 +1,53 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
+using CommunityToolkit.Maui;
+using mobile.shippingVin.light.Pages;
+using mobile.shippingVin.light.Services;
+using mobile.shippingVin.light.Services.Api;
+using mobile.shippingVin.light.ViewModels;
 
-namespace mobile.shippingVin.light
+namespace mobile.shippingVin.light;
+
+public static class MauiProgram
 {
-    public static class MauiProgram
+    public static MauiApp CreateMauiApp()
     {
-        public static MauiApp CreateMauiApp()
-        {
-            var builder = MauiApp.CreateBuilder();
-            builder
-                .UseMauiApp<App>()
-                .ConfigureFonts(fonts =>
-                {
-                    fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-                    fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
-                });
+        var builder = MauiApp.CreateBuilder();
+        builder
+            .UseMauiApp<App>()
+            .UseMauiCommunityToolkit()
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("Montserrat-Regular.ttf", "MontserratRegular");
+                fonts.AddFont("Montserrat-Medium.ttf", "MontserratMedium");
+                fonts.AddFont("Montserrat-SemiBold.ttf", "MontserratSemiBold");
+                fonts.AddFont("Montserrat-Bold.ttf", "MontserratBold");
+                fonts.AddFont("Montserrat-ExtraBold.ttf", "MontserratExtraBold");
+                fonts.AddFont("PlayfairDisplay-SemiBold.ttf", "PlayfairSemiBold");
+                fonts.AddFont("PlayfairDisplay-Bold.ttf", "PlayfairBold");
+            });
+
+        var services = builder.Services;
+
+        // Plateforme
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(Connectivity.Current);
+        services.AddSingleton(SecureStorage.Default);
+
+        // Services
+        services.AddSingleton<IConnectivityService, ConnectivityService>();
+        services.AddSingleton<IApiErrorPresenter, ApiErrorPresenter>();
+        services.AddBoitExpressApi();
+
+        // Navigation, pages et ViewModels (une page par écran : transitoires)
+        services.AddSingleton<AppShell>();
+        services.AddSingleton<ConnectivityBannerViewModel>();
+        services.AddTransient<WelcomePage>();
+        services.AddTransient<WelcomeViewModel>();
 
 #if DEBUG
-    		builder.Logging.AddDebug();
+        builder.Logging.AddDebug();
 #endif
 
-            return builder.Build();
-        }
+        return builder.Build();
     }
 }

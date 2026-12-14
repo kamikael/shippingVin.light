@@ -1,17 +1,23 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+namespace mobile.shippingVin.light;
 
-namespace mobile.shippingVin.light
+public partial class App : Application
 {
-    public partial class App : Application
-    {
-        public App()
-        {
-            InitializeComponent();
-        }
+    private readonly IServiceProvider _services;
 
-        protected override Window CreateWindow(IActivationState? activationState)
+    public App(IServiceProvider services)
+    {
+        InitializeComponent();
+        _services = services;
+
+        // Filet de sécurité : une tâche oubliée en échec ne doit jamais fermer l'app.
+        TaskScheduler.UnobservedTaskException += (_, e) =>
         {
-            return new Window(new AppShell());
-        }
+            services.GetService<ILogger<App>>()?.LogError(e.Exception, "Tâche en échec non observée.");
+            e.SetObserved();
+        };
     }
+
+    protected override Window CreateWindow(IActivationState? activationState) =>
+        new(_services.GetRequiredService<AppShell>());
 }

@@ -1,0 +1,84 @@
+using System.Net;
+using System.Text.Json;
+using Refit;
+
+namespace shared.shippingVin.light.Api;
+
+/// <summary>Appel impossible car l'appareil n'a pas de réseau (levée avant d'envoyer la requête).</summary>
+public sealed class NoConnectionException() : HttpRequestException("Pas de connexion internet.");
+
+/// <summary>
+/// Message lisible (français) pour une erreur d'appel à l'API, commun à l'admin et à l'app mobile.
+/// Lit le ProblemDetails renvoyé par l'API (« title », « errors »).
+/// </summary>
+public static class ApiErrors
+{
+    public const string NoConnection = "Pas de connexion internet. Vérifiez votre réseau et réessayez.";
+    public const string Unreachable = "Impossible de joindre le serveur. Réessayez dans un instant.";
+    public const string Timeout = "Le serveur met trop de temps à répondre. Réessayez.";
+
+    /// <summary>Message pour l'utilisateur, ou null si l'exception n'est pas une erreur d'appel API.</summary>
+    public static string? Describe(Exception exception) => exception switch
+    {
+        NoConnectionException => NoConnection,
+        ApiException api => DescribeApiError(api),
+        TaskCanceledException { InnerException: TimeoutException } => Timeout,
+        HttpRequestException => Unreachable,
+        _ => null,
+    };
+
+    /// <summary>Annulation volontaire (page quittée, rechargement) : rien à afficher.</summary>
+    public static bool IsCancellation(Exception exception) =>
+        exception is OperationCanceledException and not TaskCanceledException { InnerException: TimeoutException };
+
+    private static string DescribeApiError(ApiException exception)
+    {
+        var (title, fieldErrors) = ReadProblem(exception.Content);
+
+        return exception.StatusCode switch
+        {
+            HttpStatusCode.BadRequest when fieldErrors.Count > 0 => string.Join(" ", fieldErrors),
+            HttpStatusCode.Unauthorized => title ?? "Votre session a expiré. Reconnectez-vous.",
+            HttpStatusCode.Forbidden => "Vous n'avez pas accès à cette action.",
+            HttpStatusCode.TooManyRequests => "Trop de requêtes. Réessayez dans quelques instants.",
+            >= HttpStatusCode.InternalServerError => "Une erreur est survenue sur le serveur. Réessayez plus tard.",
+            _ => title ?? "La demande n'a pas pu aboutir.",
+        };
+    }
+
+    private static (string? Title, List<string> FieldErrors) ReadProblem(string? content)
+    {
+        var fieldErrors = new List<string>();
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return (null, fieldErrors);
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return (null, fieldErrors);
+            }
+
+            var title = root.TryGetProperty("title", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+            if (root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var field in errors.EnumerateObject().Where(f => f.Value.ValueKind == JsonValueKind.Array))
+                {
+                    fieldErrors.AddRange(field.Value.EnumerateArray()
+                        .Where(m => m.ValueKind == JsonValueKind.String)
+                        .Select(m => m.GetString()!));
+                }
+            }
+
+            return (title, fieldErrors);
+        }
+        catch (JsonException)
+        {
+            return (null, fieldErrors);
+        }
+    }
+}

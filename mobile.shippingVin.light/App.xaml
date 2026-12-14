@@ -1,14 +1,27 @@
-﻿<?xml version = "1.0" encoding = "UTF-8" ?>
-<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:local="clr-namespace:mobile.shippingVin.light"
-             x:Class="mobile.shippingVin.light.App">
+<?xml version="1.0" encoding="UTF-8" ?>
+<Application
+    x:Class="mobile.shippingVin.light.App"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
                 <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Toutes les pages : bandeau « Pas de connexion » au-dessus du contenu. -->
+            <ControlTemplate x:Key="PageWithConnectivityBanner">
+                <Grid RowDefinitions="Auto,*">
+                    <controls:OfflineBanner />
+                    <ContentPresenter Grid.Row="1" />
+                </Grid>
+            </ControlTemplate>
+            <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
+                <Setter Property="ControlTemplate" Value="{StaticResource PageWithConnectivityBanner}" />
+                <Setter Property="BackgroundColor" Value="{StaticResource Background}" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

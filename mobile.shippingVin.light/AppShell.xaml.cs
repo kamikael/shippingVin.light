@@ -1,10 +1,9 @@
-﻿namespace mobile.shippingVin.light
+namespace mobile.shippingVin.light;
+
+public partial class AppShell : Shell
 {
-    public partial class AppShell : Shell
+    public AppShell()
     {
-        public AppShell()
-        {
-            InitializeComponent();
-        }
+        InitializeComponent();
     }
 }

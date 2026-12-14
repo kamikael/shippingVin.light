@@ -43,6 +43,12 @@
 			</array>
 		</dict>
 	</dict>
+	<!-- L'API de dev tourne en http sur la machine locale ; la prod reste en https obligatoire. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>
 </dict>

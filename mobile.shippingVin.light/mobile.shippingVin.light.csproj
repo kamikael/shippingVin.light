@@ -28,9 +28,9 @@
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>
 
 		<!-- Display name -->
-		<ApplicationTitle>mobile.shippingVin.light</ApplicationTitle>
+		<ApplicationTitle>BOIT EXPRESS</ApplicationTitle>
 
-		<!-- App Identifier -->
+		<!-- App Identifier : ne pas changer sans mettre à jour Firebase (google-services.json, GoogleService-Info.plist). -->
 		<ApplicationId>com.companyname.mobile.shippingvin.light</ApplicationId>
 
 		<!-- Versions -->
@@ -49,14 +49,15 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0a0402" />
 
 		<!-- Splash Screen -->
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+		<!-- Logo BOIT EXPRESS sur noir (maquette « Démarrage »). L'image contient une marge transparente :
+		     Android 12+ n'affiche que le cercle central de l'image de démarrage. -->
+		<MauiSplashScreen Include="Resources\Splash\splash.png" Color="#0a0402" BaseSize="360,360" />
 
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
-		<MauiImage Update="Resources\Images\dotnet_bot.png" Resize="True" BaseSize="300,185" />
 		
 		<!-- Custom Fonts -->
 		<MauiFont Include="Resources\Fonts\*" />
@@ -68,6 +69,12 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+		<PackageReference Include="CommunityToolkit.Maui" Version="16.0.0" />
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <ProjectReference Include="..\shared.shippingVin.light\shared.shippingVin.light.csproj" />
 	</ItemGroup>
 
 </Project>
