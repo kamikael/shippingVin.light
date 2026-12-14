@@ -7,7 +7,6 @@ using FluentValidation.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Common;
 using shared.shippingVin.light.Contracts.Products;
@@ -43,11 +42,7 @@ public sealed class StoreProductsController(
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
         var query = db.Products.AsNoTracking().Where(p => p.StoreId == storeId);
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var pattern = ProductQueries.ContainsPattern(search);
-            query = query.Where(p => EF.Functions.ILike(p.Name, pattern, @"\"));
-        }
+        query = query.SearchByName(search, db.Database);
 
         if (categoryId is not null)
         {
@@ -130,7 +125,7 @@ public sealed class StoreProductsController(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (DbUpdateException ex) when (ex.IsForeignKeyViolation())
         {
             db.ChangeTracker.Clear();
             await db.Products

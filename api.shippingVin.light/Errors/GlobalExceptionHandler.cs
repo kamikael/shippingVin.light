@@ -2,7 +2,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
+using api.shippingVin.light.Data;
 
 namespace api.shippingVin.light.Errors;
 
@@ -40,7 +40,7 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
                 };
                 break;
 
-            case DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } }:
+            case DbUpdateException db when db.IsUniqueViolation():
                 // Doublon détecté par un index unique (ex. deux inscriptions simultanées avec le même numéro).
                 problem = new ProblemDetails
                 {
@@ -50,7 +50,7 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
                 problem.Extensions["code"] = "duplicate";
                 break;
 
-            case DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } }:
+            case DbUpdateException db when db.IsForeignKeyViolation():
                 // Suppression d'un élément encore référencé (catégorie avec produits, ville avec livreurs…).
                 problem = new ProblemDetails
                 {

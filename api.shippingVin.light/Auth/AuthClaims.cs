@@ -15,4 +15,8 @@ public static class AuthClaims
         Guid.TryParse(principal.FindFirstValue(Subject), out var id)
             ? id
             : throw new InvalidOperationException("Claim « sub » absent ou invalide : endpoint appelé sans [Authorize] ?");
+
+    /// <summary>Id de l'utilisateur s'il est connecté, sinon null (endpoints anonymes).</summary>
+    public static Guid? GetUserIdOrNull(this ClaimsPrincipal principal) =>
+        principal.Identity?.IsAuthenticated == true && Guid.TryParse(principal.FindFirstValue(Subject), out var id) ? id : null;
 }

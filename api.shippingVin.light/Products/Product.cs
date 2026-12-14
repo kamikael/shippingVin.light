@@ -75,11 +75,8 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => new { p.StoreId, p.IsActive });
         builder.HasIndex(p => new { p.StoreId, p.CategoryId });
 
-        // Recherche « contient » insensible à la casse (ILIKE '%…%') accélérée par un index trigramme.
-        builder.HasIndex(p => p.Name)
-            .HasDatabaseName("ix_products_name_trgm")
-            .HasMethod("gin")
-            .HasOperators("gin_trgm_ops");
+        // Recherche par nom : index trigramme sur f_unaccent(name), créé en SQL dans la migration AddCatalogueClient
+        // (EF ne sait pas déclarer un index sur une expression). Voir ProductQueries.SearchByName.
     }
 }
 

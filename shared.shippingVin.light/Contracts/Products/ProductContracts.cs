@@ -114,6 +114,7 @@ public sealed record DeleteProductResponse(bool Deleted);
 
 /// <summary>Produit dans la liste d'un magasin (écran 06).</summary>
 /// <param name="IsOutOfStock">Stock à 0 : affiché « Épuisé », non commandable.</param>
+/// <param name="PromoPrice">Prix promotionnel si le produit est en promotion (section « Promotions »), sinon null.</param>
 public sealed record ProductSummaryResponse(
     Guid Id,
     Guid StoreId,
@@ -131,7 +132,8 @@ public sealed record ProductSummaryResponse(
 
 /// <summary>Fiche produit (écran 07).</summary>
 /// <param name="PhotoUrls">Photos dans l'ordre choisi par le magasin (la 1re = principale).</param>
-/// <param name="IsOrderable">false si épuisé : le bouton « Ajouter » est désactivé.</param>
+/// <param name="IsStoreOpen">Le magasin prend des commandes en ce moment.</param>
+/// <param name="IsOrderable">false si épuisé ou magasin fermé : le bouton « Ajouter » est désactivé.</param>
 public sealed record ProductDetailResponse(
     Guid Id,
     Guid StoreId,
@@ -149,5 +151,6 @@ public sealed record ProductDetailResponse(
     string? Country,
     int Stock,
     bool IsOutOfStock,
+    bool IsStoreOpen,
     bool IsOrderable,
     IReadOnlyList<string> PhotoUrls);

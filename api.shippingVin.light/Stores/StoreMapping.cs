@@ -1,3 +1,4 @@
+using api.shippingVin.light.Products;
 using Microsoft.EntityFrameworkCore;
 using shared.shippingVin.light.Contracts.Stores;
 using shared.shippingVin.light.Enums;
@@ -12,6 +13,25 @@ public static class StoreQueries
     /// </summary>
     public static IQueryable<Store> VisibleToPublic(this IQueryable<Store> stores) =>
         stores.Where(s => s.Status == StoreStatus.Active && s.City.Status == CityStatus.Active);
+
+    /// <summary>
+    /// Projection SQL directe (sans charger les entités) de ce qu'il faut pour une carte magasin du catalogue.
+    /// <paramref name="products"/> : db.Products, pour compter les produits actifs dans la même requête.
+    /// </summary>
+    public static IQueryable<StoreCardRow> SelectCards(this IQueryable<Store> stores, IQueryable<Product> products) =>
+        stores.Select(s => new StoreCardRow(
+            s.Id,
+            s.Name,
+            s.Address,
+            s.CityId,
+            s.Latitude,
+            s.Longitude,
+            s.LogoUrl,
+            s.FacadePhotoUrl,
+            s.IsAcceptingOrders,
+            s.City.TimeZoneId,
+            s.OpeningHours.Select(h => new OpeningHoursDto(h.DayOfWeek, h.Opens, h.Closes, h.IsClosed)).ToList(),
+            products.Count(p => p.StoreId == s.Id && p.IsActive)));
 
     public static IQueryable<Store> WithDetails(this IQueryable<Store> stores) => stores
         .Include(s => s.City)
@@ -31,11 +51,12 @@ public static class StoreMapping
     public static OpeningHoursDto ToDto(this StoreOpeningHours h) => new(h.DayOfWeek, h.Opens, h.Closes, h.IsClosed);
 
     /// <summary>Nécessite City et OpeningHours chargés.</summary>
-    public static StoreOpenStatus OpenStatus(this Store store, DateTimeOffset now) => StoreSchedule.Compute(
-        store.OpeningHours.Select(ToDto),
-        store.IsAcceptingOrders,
-        now,
-        TimeZoneInfo.FindSystemTimeZoneById(store.City.TimeZoneId));
+    public static StoreOpenStatus OpenStatus(this Store store, DateTimeOffset now) =>
+        OpenStatus(store.OpeningHours.Select(ToDto), store.IsAcceptingOrders, store.City.TimeZoneId, now);
+
+    public static StoreOpenStatus OpenStatus(
+        IEnumerable<OpeningHoursDto> openingHours, bool isAcceptingOrders, string timeZoneId, DateTimeOffset now) =>
+        StoreSchedule.Compute(openingHours, isAcceptingOrders, now, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId));
 
     /// <summary>Nécessite <see cref="StoreQueries.WithDetails"/>.</summary>
     public static StoreProfileResponse ToProfile(this Store store, DateTimeOffset now) => new(
@@ -60,14 +81,31 @@ public static class StoreMapping
             .ToList(),
         store.OpenStatus(now));
 
-    public static StoreSummaryResponse ToSummary(this Store store, DateTimeOffset now) => new(
-        store.Id,
-        store.Name,
-        store.Address,
-        store.CityId,
-        store.Latitude,
-        store.Longitude,
-        store.LogoUrl,
-        store.FacadePhotoUrl,
-        store.OpenStatus(now));
+    /// <summary>Carte magasin du catalogue, à partir de la projection SQL (l'état d'ouverture se calcule en C#).</summary>
+    public static StoreSummaryResponse ToSummary(this StoreCardRow row, DateTimeOffset now) => new(
+        row.Id,
+        row.Name,
+        row.Address,
+        row.CityId,
+        row.Latitude,
+        row.Longitude,
+        row.LogoUrl,
+        row.FacadePhotoUrl,
+        OpenStatus(row.OpeningHours, row.IsAcceptingOrders, row.TimeZoneId, now),
+        row.ProductsCount);
 }
+
+/// <summary>Ligne lue en base pour une carte magasin du catalogue.</summary>
+public sealed record StoreCardRow(
+    Guid Id,
+    string Name,
+    string Address,
+    Guid CityId,
+    double Latitude,
+    double Longitude,
+    string? LogoUrl,
+    string? FacadePhotoUrl,
+    bool IsAcceptingOrders,
+    string TimeZoneId,
+    List<OpeningHoursDto> OpeningHours,
+    int ProductsCount);

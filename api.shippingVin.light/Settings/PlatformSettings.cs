@@ -35,11 +35,13 @@ public class PlatformSettings : BaseEntity
 
 public class PlatformSettingsConfiguration : IEntityTypeConfiguration<PlatformSettings>
 {
+    public const string SingletonCheckName = "ck_platform_settings_singleton";
+
     public void Configure(EntityTypeBuilder<PlatformSettings> builder)
     {
         builder.ToTable("platform_settings", t =>
         {
-            t.HasCheckConstraint("ck_platform_settings_singleton", $"id = '{PlatformSettings.SingletonId}'");
+            t.HasCheckConstraint(SingletonCheckName, $"id = '{PlatformSettings.SingletonId}'");
             t.HasCheckConstraint("ck_platform_settings_commission", "commission_percent BETWEEN 0 AND 100");
         });
 

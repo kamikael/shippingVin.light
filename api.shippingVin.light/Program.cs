@@ -5,6 +5,7 @@ using api.shippingVin.light.Data.Identity;
 using api.shippingVin.light.Data.Seed;
 using api.shippingVin.light.Errors;
 using api.shippingVin.light.OpenApi;
+using api.shippingVin.light.RateLimiting;
 using api.shippingVin.light.Settings;
 using api.shippingVin.light.Storage;
 using api.shippingVin.light.Validation;
@@ -19,16 +20,8 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 
 // ---------- Base de données ----------
-// Chaîne de connexion hors du code :
-// - en développement : user-secrets (ConnectionStrings:Default) ;
-// - ailleurs : variable d'environnement ConnectionStrings__Default.
-var connectionString = builder.Configuration.GetConnectionString("Default")
-    ?? throw new InvalidOperationException(
-        "Chaîne de connexion 'Default' manquante. En local : dotnet user-secrets set \"ConnectionStrings:Default\" \"Host=...;Database=...;Username=...;Password=...\"");
-
-builder.Services.AddDbContext<AppDbContext>(options => options
-    .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
-    .UseSnakeCaseNamingConvention());
+// PostgreSQL par défaut (production) ; SQLite en développement (Database:Provider, appsettings.Development.json).
+builder.AddAppDatabase();
 
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -95,6 +88,8 @@ builder.Services.AddSingleton<UploadProcessor>();
 builder.Services.AddSingleton<FileUrls>();
 
 // ---------- MVC, validation, erreurs ----------
+builder.Services.AddApiRateLimiting(builder.Configuration);
+
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>())
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = InvalidRequestResponse.Create);
@@ -106,6 +101,7 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecu
 
 var app = builder.Build();
 
+await app.MigrateDevelopmentDatabaseAsync();
 await app.SeedAdminAsync();
 
 app.UseExceptionHandler();
@@ -139,6 +135,7 @@ app.UseStaticFiles(new StaticFileOptions
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter(); // après l'authentification : un client connecté est limité par compte, un anonyme par IP
 
 app.MapControllers();
 

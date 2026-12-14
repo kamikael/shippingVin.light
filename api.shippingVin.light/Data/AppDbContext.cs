@@ -25,10 +25,21 @@ namespace api.shippingVin.light.Data;
 /// - enums stockés en int (valeurs explicites dans shared) ;
 /// - pas de suppression en cascade sur les entités métier (Restrict) : commandes et paiements ne disparaissent jamais par effet de bord.
 ///   Exception : une cascade configurée explicitement (OnDelete(DeleteBehavior.Cascade)) est conservée.
+///
+/// Base : PostgreSQL (migrations de Data/Migrations). En développement, SQLite possible via
+/// <see cref="SqliteAppDbContext"/> (ses propres migrations, Data/Migrations/Sqlite).
 /// </summary>
-public class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityDbContext<AppUser, AppRole, Guid>(options)
+public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
 {
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    {
+    }
+
+    /// <summary>Pour les contextes dérivés (SqliteAppDbContext).</summary>
+    protected AppDbContext(DbContextOptions options) : base(options)
+    {
+    }
+
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<City> Cities => Set<City>();
     public DbSet<Category> Categories => Set<Category>();
@@ -47,7 +58,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder); // schéma Identity
-        modelBuilder.HasPostgresExtension("pg_trgm"); // recherche par nom (index trigramme)
+        if (Database.IsNpgsql())
+        {
+            modelBuilder.HasPostgresExtension("pg_trgm"); // recherche par nom (index trigramme)
+            modelBuilder.HasPostgresExtension("unaccent"); // recherche insensible aux accents
+        }
+
+        modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.Unaccent))!)
+            .HasName(SearchFunctions.UnaccentFunctionName);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
