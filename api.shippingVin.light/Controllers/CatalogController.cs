@@ -1,9 +1,12 @@
+using System.Globalization;
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Errors;
 using api.shippingVin.light.Products;
+using api.shippingVin.light.RateLimiting;
 using api.shippingVin.light.Stores;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Common;
@@ -13,54 +16,88 @@ using shared.shippingVin.light.Enums;
 
 namespace api.shippingVin.light.Controllers;
 
-/// <summary>Catalogue public : magasins actifs et leurs produits actifs. Un magasin en attente, refusé ou suspendu (ou d'une ville inactive) n'y apparaît jamais.</summary>
+/// <summary>
+/// Catalogue client, consultable sans compte (débit limité). Seuls les magasins actifs d'une ville active et leurs
+/// produits actifs y apparaissent. Lectures en projection directe vers les DTO (Select), sans suivi des entités.
+/// </summary>
 [ApiController]
 [AllowAnonymous]
+[EnableRateLimiting(RateLimitPolicies.Catalog)]
 [Produces("application/json")]
 [Tags("Catalogue")]
 public sealed class CatalogController(AppDbContext db, TimeProvider time) : ControllerBase
 {
+    private const int DefaultPageSize = 20;
     private const int MaxPageSize = 50;
 
-    /// <summary>Magasins actifs (d'une ville si précisée), avec leur état d'ouverture (écran 05).</summary>
-    [HttpGet(ApiRoutes.Stores.Base)]
-    public async Task<IReadOnlyList<StoreSummaryResponse>> GetStores([FromQuery] Guid? cityId, CancellationToken cancellationToken)
+    private static readonly StringComparer NameOrder =
+        StringComparer.Create(CultureInfo.GetCultureInfo("fr-FR"), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace);
+
+    /// <summary>
+    /// Magasins actifs d'une ville (écran 05) : ouverts d'abord, puis par nom.
+    /// <paramref name="group"/> : seulement les magasins ayant au moins un produit actif de ce groupe.
+    /// </summary>
+    /// <remarks>
+    /// L'état d'ouverture dépend des horaires et du fuseau de la ville : il se calcule en C#, donc le tri et la
+    /// pagination se font après lecture des magasins de la ville (quelques dizaines, en une seule requête).
+    /// </remarks>
+    [HttpGet(ApiRoutes.Catalog.Stores)]
+    [ProducesResponseType<PagedResponse<StoreSummaryResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<PagedResponse<StoreSummaryResponse>> GetStores(
+        [FromQuery] Guid? cityId,
+        [FromQuery] CategoryGroup? group,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = DefaultPageSize,
+        CancellationToken cancellationToken = default)
     {
-        var query = db.Stores.AsNoTracking().VisibleToPublic();
-        if (cityId is not null)
+        if (cityId is null)
         {
-            query = query.Where(s => s.CityId == cityId);
+            throw ApiException.BadRequest("Choisissez une ville.", "city_required");
         }
 
-        var stores = await query
-            .Include(s => s.City)
-            .Include(s => s.OpeningHours)
-            .OrderBy(s => s.Name)
-            .ToListAsync(cancellationToken);
+        (page, pageSize) = ClampPaging(page, pageSize);
+
+        var query = db.Stores.AsNoTracking().VisibleToPublic().Where(s => s.CityId == cityId);
+        if (group is not null)
+        {
+            query = query.Where(s => db.Products.Any(p => p.StoreId == s.Id && p.IsActive && p.Category.Group == group));
+        }
+
+        var rows = await query.SelectCards(db.Products).ToListAsync(cancellationToken);
 
         var now = time.GetUtcNow();
-        return stores.Select(s => s.ToSummary(now)).ToList();
+        var stores = rows
+            .Select(r => r.ToSummary(now))
+            .OrderBy(s => !s.OpenStatus.IsOpenNow)
+            .ThenBy(s => s.Name, NameOrder)
+            .ToList();
+
+        var items = stores.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return new PagedResponse<StoreSummaryResponse>(items, page, pageSize, stores.Count);
     }
 
-    [HttpGet(ApiRoutes.Stores.ById)]
+    /// <summary>En-tête du magasin (écran 06).</summary>
+    [HttpGet(ApiRoutes.Catalog.StoreById)]
     [ProducesResponseType<StoreSummaryResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<StoreSummaryResponse> GetStore(Guid id, CancellationToken cancellationToken)
     {
-        var store = await db.Stores.AsNoTracking().VisibleToPublic()
-            .Include(s => s.City)
-            .Include(s => s.OpeningHours)
-            .SingleOrDefaultAsync(s => s.Id == id, cancellationToken)
-            ?? throw ApiException.NotFound("Magasin introuvable.", "store_not_found");
+        var row = await db.Stores.AsNoTracking().VisibleToPublic()
+            .Where(s => s.Id == id)
+            .SelectCards(db.Products)
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw StoreNotFound();
 
-        return store.ToSummary(time.GetUtcNow());
+        return row.ToSummary(time.GetUtcNow());
     }
 
     /// <summary>
-    /// Produits actifs d'un magasin visible (écran 06). Les produits épuisés restent listés, marqués IsOutOfStock,
-    /// après ceux en stock. La photo affichée est la 1re de l'ordre choisi par le magasin.
+    /// Produits actifs d'un magasin (écran 06). Les produits épuisés restent listés, marqués IsOutOfStock, après ceux
+    /// en stock. La photo affichée est la 1re de l'ordre choisi par le magasin.
+    /// <paramref name="search"/> : insensible à la casse et aux accents. <paramref name="promo"/> = true : section « Promotions ».
     /// </summary>
-    [HttpGet(ApiRoutes.Stores.Products)]
+    [HttpGet(ApiRoutes.Catalog.StoreProducts)]
     [ProducesResponseType<PagedResponse<ProductSummaryResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<PagedResponse<ProductSummaryResponse>> GetStoreProducts(
@@ -68,19 +105,19 @@ public sealed class CatalogController(AppDbContext db, TimeProvider time) : Cont
         [FromQuery] CategoryGroup? group,
         [FromQuery] Guid? categoryId,
         [FromQuery] string? search,
+        [FromQuery] bool? promo,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] int pageSize = DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
         if (!await db.Stores.VisibleToPublic().AnyAsync(s => s.Id == id, cancellationToken))
         {
-            throw ApiException.NotFound("Magasin introuvable.", "store_not_found");
+            throw StoreNotFound();
         }
 
-        page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+        (page, pageSize) = ClampPaging(page, pageSize);
 
-        var query = db.Products.AsNoTracking().Where(p => p.StoreId == id && p.IsActive);
+        var query = db.Products.AsNoTracking().Where(p => p.StoreId == id && p.IsActive).SearchByName(search, db.Database);
         if (group is not null)
         {
             query = query.Where(p => p.Category.Group == group);
@@ -91,15 +128,14 @@ public sealed class CatalogController(AppDbContext db, TimeProvider time) : Cont
             query = query.Where(p => p.CategoryId == categoryId);
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
+        if (promo == true)
         {
-            var pattern = ProductQueries.ContainsPattern(search);
-            query = query.Where(p => EF.Functions.ILike(p.Name, pattern, @"\"));
+            query = query.Where(p => p.PromoPrice != null);
         }
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderBy(p => p.Stock == 0).ThenBy(p => p.Category.DisplayOrder).ThenBy(p => p.Name)
+            .OrderBy(p => p.Stock == 0).ThenBy(p => p.Category.DisplayOrder).ThenBy(p => p.Name).ThenBy(p => p.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(p => new ProductSummaryResponse(
@@ -121,20 +157,75 @@ public sealed class CatalogController(AppDbContext db, TimeProvider time) : Cont
         return new PagedResponse<ProductSummaryResponse>(items, page, pageSize, total);
     }
 
-    /// <summary>Fiche produit (écran 07). Un produit épuisé reste consultable, avec IsOrderable = false.</summary>
-    [HttpGet(ApiRoutes.Products.ById)]
+    /// <summary>
+    /// Fiche produit avec toutes ses photos, dans l'ordre du magasin (carrousel de l'écran 07).
+    /// Un produit épuisé, ou d'un magasin fermé, reste consultable avec IsOrderable = false.
+    /// </summary>
+    [HttpGet(ApiRoutes.Catalog.ProductById)]
     [ProducesResponseType<ProductDetailResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ProductDetailResponse> GetProduct(Guid id, CancellationToken cancellationToken)
     {
-        var product = await db.Products.AsNoTracking()
-            .VisibleToPublic(db.Stores)
-            .Include(p => p.Store)
-            .Include(p => p.Category)
-            .Include(p => p.Photos)
-            .SingleOrDefaultAsync(p => p.Id == id, cancellationToken)
+        var row = await db.Products.AsNoTracking()
+            .VisibleToPublic()
+            .Where(p => p.Id == id)
+            .Select(p => new
+            {
+                p.Id,
+                p.StoreId,
+                StoreName = p.Store.Name,
+                p.Name,
+                p.CategoryId,
+                CategoryName = p.Category.Name,
+                CategoryGroup = p.Category.Group,
+                p.Description,
+                p.Price,
+                p.PromoPrice,
+                p.VolumeCl,
+                p.AlcoholDegree,
+                p.Vintage,
+                p.Country,
+                p.Stock,
+                PhotoUrls = p.Photos.OrderBy(ph => ph.SortOrder).Select(ph => ph.Url).ToList(),
+                p.Store.IsAcceptingOrders,
+                p.Store.City.TimeZoneId,
+                OpeningHours = p.Store.OpeningHours
+                    .Select(h => new OpeningHoursDto(h.DayOfWeek, h.Opens, h.Closes, h.IsClosed))
+                    .ToList(),
+            })
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(cancellationToken)
             ?? throw ApiException.NotFound("Produit introuvable.", "product_not_found");
 
-        return product.ToDetail();
+        var isStoreOpen = StoreMapping
+            .OpenStatus(row.OpeningHours, row.IsAcceptingOrders, row.TimeZoneId, time.GetUtcNow())
+            .IsOpenNow;
+        var isOutOfStock = row.Stock == 0;
+
+        return new ProductDetailResponse(
+            row.Id,
+            row.StoreId,
+            row.StoreName,
+            row.Name,
+            row.CategoryId,
+            row.CategoryName,
+            row.CategoryGroup,
+            row.Description,
+            row.Price,
+            row.PromoPrice,
+            row.VolumeCl,
+            row.AlcoholDegree,
+            row.Vintage,
+            row.Country,
+            row.Stock,
+            isOutOfStock,
+            isStoreOpen,
+            !isOutOfStock && isStoreOpen,
+            row.PhotoUrls);
     }
+
+    private static (int Page, int PageSize) ClampPaging(int page, int pageSize) =>
+        (Math.Max(page, 1), Math.Clamp(pageSize, 1, MaxPageSize));
+
+    private static ApiException StoreNotFound() => ApiException.NotFound("Magasin introuvable.", "store_not_found");
 }

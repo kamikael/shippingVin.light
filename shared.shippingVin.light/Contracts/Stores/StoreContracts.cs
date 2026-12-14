@@ -78,7 +78,12 @@ public sealed record StoreProfileResponse(
 
 // ---------- Catalogue public ----------
 
-/// <summary>Magasin tel que le voit un client (uniquement les magasins actifs).</summary>
+/// <summary>Magasin tel que le voit un client (uniquement les magasins actifs) : carte de l'écran 05 et en-tête de l'écran 06.</summary>
+/// <param name="OpenStatus">
+/// IsOpenNow = false : le magasin ne prend pas de commande. Afficher « Fermé · ouvre à 10 h » avec NextOpeningAt
+/// (heure locale de la ville), ou « Fermé » seul si NextOpeningAt est null (fermeture temporaire).
+/// </param>
+/// <param name="ProductsCount">Nombre de produits actifs (épuisés compris).</param>
 public sealed record StoreSummaryResponse(
     Guid Id,
     string Name,
@@ -88,7 +93,8 @@ public sealed record StoreSummaryResponse(
     double Longitude,
     string? LogoUrl,
     string? FacadePhotoUrl,
-    StoreOpenStatus OpenStatus);
+    StoreOpenStatus OpenStatus,
+    int ProductsCount);
 
 // ---------- Back office ----------
 

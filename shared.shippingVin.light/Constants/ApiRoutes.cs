@@ -40,23 +40,19 @@ public static class ApiRoutes
         public const string Base = Root + "/categories";
     }
 
-    /// <summary>Catalogue côté client : magasins d'une ville et leurs produits.</summary>
-    public static class Stores
+    /// <summary>Catalogue côté client (consultation sans compte) : magasins d'une ville, leurs produits, fiche produit.</summary>
+    public static class Catalog
     {
-        public const string Base = Root + "/stores";
-        public const string ById = Base + "/{id}";
-        public const string Products = ById + "/products";
+        public const string Base = Root + "/catalog";
+        public const string Stores = Base + "/stores";
+        public const string StoreById = Stores + "/{id}";
+        public const string StoreProducts = StoreById + "/products";
+        public const string Products = Base + "/products";
+        public const string ProductById = Products + "/{id}";
 
-        public static string For(Guid id) => $"{Base}/{id}";
-        public static string ProductsOf(Guid id) => $"{Base}/{id}/products";
-    }
-
-    public static class Products
-    {
-        public const string Base = Root + "/products";
-        public const string ById = Base + "/{id}";
-
-        public static string For(Guid id) => $"{Base}/{id}";
+        public static string StoreFor(Guid id) => $"{Stores}/{id}";
+        public static string StoreProductsFor(Guid id) => $"{Stores}/{id}/products";
+        public static string ProductFor(Guid id) => $"{Products}/{id}";
     }
 
     /// <summary>Commandes du client connecté.</summary>
