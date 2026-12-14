@@ -1,0 +1,27 @@
+@* Page protégée sans droit d'accès : vers la connexion, avec le motif (session expirée, compte non admin). *@
+@inject NavigationManager Navigation
+@inject AdminAuthService Auth
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationState).User;
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            // Connecté mais pas administrateur (compte Magasin, Client…) : on le déconnecte.
+            await Auth.RejectNonAdminAsync();
+        }
+
+        var reason = Auth.LastSignOutReason;
+        var returnUrl = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var query = new Dictionary<string, object?>
+        {
+            ["raison"] = reason is SignOutReason.None ? null : reason.ToString().ToLowerInvariant(),
+            ["retour"] = string.IsNullOrEmpty(returnUrl) || reason is SignOutReason.Forbidden ? null : "/" + returnUrl,
+        };
+
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri("connexion").ToString(), query), replace: true);
+    }
+}

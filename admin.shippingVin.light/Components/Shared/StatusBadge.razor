@@ -1,0 +1,48 @@
+@*
+    Badge de statut de la maquette.
+    <StatusBadge Status="store.Status" />            (statut de magasin : libellé et couleur automatiques)
+    <StatusBadge Label="MTN MoMo · payé" Tone="BadgeTone.Success" />
+*@
+<span class="be-badge @(Tone == BadgeTone.Outline ? "be-badge--outline" : null)" style="@Style">
+    @if (ChildContent is not null)
+    {
+        @ChildContent
+    }
+    else
+    {
+        @ResolvedLabel
+    }
+</span>
+
+@code {
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public BadgeTone Tone { get; set; } = BadgeTone.Neutral;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Raccourci : statut de magasin.</summary>
+    [Parameter] public StoreStatus? Status { get; set; }
+
+    /// <summary>Raccourci : statut de ville.</summary>
+    [Parameter] public CityStatus? CityStatus { get; set; }
+
+    private string? ResolvedLabel;
+
+    protected override void OnParametersSet()
+    {
+        (ResolvedLabel, Tone) = (Status, CityStatus) switch
+        {
+            ({ } store, _) => BadgeTones.For(store),
+            (_, { } city) => BadgeTones.For(city),
+            _ => (Label, Tone),
+        };
+    }
+
+    private string Style
+    {
+        get
+        {
+            var (background, text) = BadgeTones.Colors[Tone];
+            return $"background:{background};color:{text}";
+        }
+    }
+}

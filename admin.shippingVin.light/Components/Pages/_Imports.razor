@@ -1,0 +1,3 @@
+@* Toutes les pages du back office sont réservées à l'administrateur.
+   Exceptions explicites : [AllowAnonymous] sur la connexion et les pages d'erreur. *@
+@attribute [Authorize(Roles = nameof(UserRole.Admin))]

@@ -1,0 +1,10 @@
+@* Pastille « à valider » de la barre latérale : noir sur or (jamais de blanc sur l'or), masquée à 0. *@
+@if (Count > 0)
+{
+    <span class="be-nav__badge" aria-label="@($"{Count} {Label}")">@Count</span>
+}
+
+@code {
+    [Parameter] public int? Count { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+}

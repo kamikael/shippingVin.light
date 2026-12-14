@@ -1,5 +1,11 @@
-﻿@page "/not-found"
-@layout MainLayout
+@page "/not-found"
+@attribute [AllowAnonymous]
+@layout LoginLayout
 
-<h3>Not Found</h3>
-<p>Sorry, the content you are looking for does not exist.</p>
+<PageTitle>Page introuvable · BOIT EXPRESS</PageTitle>
+
+<MudPaper Class="be-login__card" Elevation="0">
+    <MudText Typo="Typo.h1">Page introuvable</MudText>
+    <MudText Color="Color.Secondary">Cette page n'existe pas ou a été déplacée.</MudText>
+    <MudButton Href="" Variant="Variant.Filled" Color="Color.Primary">Retour au tableau de bord</MudButton>
+</MudPaper>

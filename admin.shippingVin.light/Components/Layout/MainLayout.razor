@@ -1,23 +1,128 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject PendingCountsState PendingCounts
+@inject AdminAuthService Auth
+@inject NavigationManager Navigation
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+<MudLayout>
+    <MudHidden Breakpoint="Breakpoint.MdAndUp">
+        <MudAppBar Elevation="0" Dense="true">
+            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
+                           aria-label="Ouvrir le menu" OnClick="() => _drawerOpen = !_drawerOpen" />
+            <span class="be-brand">BOIT <em>EXPRESS</em></span>
+        </MudAppBar>
+    </MudHidden>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+    <MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Responsive" Breakpoint="Breakpoint.Md" Elevation="0" Class="be-sidebar">
+        <div class="be-sidebar__brand">
+            <MudIcon Icon="@Icons.Material.Outlined.LocalBar" Style="@($"color:{BrandColors.GoldLight}")" />
+            <span class="be-brand">BOIT <em>EXPRESS</em></span>
         </div>
+        <span class="be-sidebar__label">Administration</span>
 
-        <article class="content px-4">
+        <nav class="be-nav" aria-label="Menu principal">
+            <NavLink class="be-nav__link" href="" Match="NavLinkMatch.All">
+                <MudIcon Icon="@Icons.Material.Outlined.Dashboard" Size="Size.Small" /><span>Tableau de bord</span>
+            </NavLink>
+            <NavLink class="be-nav__link" href="commandes">
+                <MudIcon Icon="@Icons.Material.Outlined.ReceiptLong" Size="Size.Small" /><span>Commandes et paiements</span>
+            </NavLink>
+            <NavLink class="be-nav__link" href="magasins">
+                <MudIcon Icon="@Icons.Material.Outlined.Storefront" Size="Size.Small" /><span>Magasins</span>
+                <PendingBadge Count="@PendingCounts.Counts?.Stores" Label="magasins à valider" />
+            </NavLink>
+            <NavLink class="be-nav__link" href="livreurs">
+                <MudIcon Icon="@Icons.Material.Outlined.DeliveryDining" Size="Size.Small" /><span>Livreurs</span>
+                <PendingBadge Count="@PendingCounts.Counts?.Drivers" Label="livreurs à valider" />
+            </NavLink>
+            <NavLink class="be-nav__link" href="clients">
+                <MudIcon Icon="@Icons.Material.Outlined.People" Size="Size.Small" /><span>Clients</span>
+            </NavLink>
+            <NavLink class="be-nav__link" href="parametres">
+                <MudIcon Icon="@Icons.Material.Outlined.Settings" Size="Size.Small" /><span>Villes et paramètres</span>
+            </NavLink>
+        </nav>
+
+        <div class="be-sidebar__spacer"></div>
+
+        <AuthorizeView>
+            <div class="be-user">
+                <span class="be-user__avatar" aria-hidden="true">@Initials(context.User.Identity?.Name)</span>
+                <span class="be-user__info">
+                    <span class="be-user__name">@(context.User.Identity?.Name ?? "Administrateur")</span>
+                    <button type="button" class="be-user__logout" @onclick="LogoutAsync">Se déconnecter</button>
+                </span>
+            </div>
+        </AuthorizeView>
+    </MudDrawer>
+
+    <MudMainContent>
+        <main class="be-main">
             @Body
-        </article>
-    </main>
-</div>
+        </main>
+    </MudMainContent>
+</MudLayout>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
-</div>
+@code {
+    private static readonly TimeSpan CountsRefreshInterval = TimeSpan.FromMinutes(1);
+
+    private bool _drawerOpen = true;
+    private readonly CancellationTokenSource _cts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        PendingCounts.Changed += OnCountsChanged;
+        Navigation.LocationChanged += OnLocationChanged;
+        await PendingCounts.RefreshAsync(_cts.Token);
+        _ = RefreshPeriodicallyAsync();
+    }
+
+    private async Task RefreshPeriodicallyAsync()
+    {
+        using var timer = new PeriodicTimer(CountsRefreshInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_cts.Token))
+            {
+                await PendingCounts.RefreshAsync(_cts.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // fermeture de l'onglet
+        }
+    }
+
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        try
+        {
+            await PendingCounts.RefreshAsync(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void OnCountsChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task LogoutAsync()
+    {
+        await Auth.LogoutAsync();
+        Navigation.NavigateTo("connexion?raison=signedout", replace: true);
+    }
+
+    private static string Initials(string? name)
+    {
+        var parts = (name ?? "Administrateur").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    }
+
+    public void Dispose()
+    {
+        PendingCounts.Changed -= OnCountsChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

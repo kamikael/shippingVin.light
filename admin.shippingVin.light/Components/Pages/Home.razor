@@ -1,7 +1,23 @@
-﻿@page "/"
+@page "/"
+@implements IDisposable
+@inject PendingCountsState PendingCounts
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Tableau de bord · BOIT EXPRESS</PageTitle>
 
-<h1>Hello, world!</h1>
+<PageHeader Title="Tableau de bord" Subtitle="Vue d'ensemble de l'activité (indicateurs détaillés : tâche Tableau de bord)." />
 
-Welcome to your new app.
+<div class="be-grid">
+    <MudPaper Class="be-card be-card--highlight" Elevation="0">
+        <span class="be-kpi__label">En attente de validation</span>
+        <p class="be-kpi__value">@(PendingCounts.Counts?.Total.ToString() ?? "–") @(PendingCounts.Counts?.Total == 1 ? "compte" : "comptes")</p>
+        <MudLink Href="magasins">Voir les magasins à valider</MudLink>
+    </MudPaper>
+</div>
+
+@code {
+    protected override void OnInitialized() => PendingCounts.Changed += Refresh;
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => PendingCounts.Changed -= Refresh;
+}

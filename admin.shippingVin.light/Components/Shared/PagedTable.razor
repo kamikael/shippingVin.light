@@ -1,0 +1,54 @@
+@*
+    Tableau paginé côté serveur, branché sur un endpoint qui renvoie PagedResponse<T> :
+    <PagedTable TItem="StoreSummaryResponse" Load="LoadStoresAsync" EmptyText="Aucun magasin.">
+        <Header><MudTh>Nom</MudTh><MudTh>Ville</MudTh></Header>
+        <Row><MudTd DataLabel="Nom">@context.Name</MudTd> …</Row>
+    </PagedTable>
+    Les erreurs d'appel s'affichent en Snackbar ; le tableau reste vide.
+*@
+@typeparam TItem
+@inject ApiErrorHandler Errors
+
+<MudTable @ref="_table" T="TItem" ServerData="LoadAsync" RowsPerPage="PageSize" Hover="true" Dense="@Dense"
+          Elevation="0" Class="be-table" LoadingProgressColor="Color.Primary" OnRowClick="OnRowClick">
+    <HeaderContent>@Header</HeaderContent>
+    <RowTemplate>@Row(context)</RowTemplate>
+    <NoRecordsContent><MudText Color="Color.Secondary">@EmptyText</MudText></NoRecordsContent>
+    <LoadingContent><MudText Color="Color.Secondary">Chargement…</MudText></LoadingContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="PageSizeOptions" RowsPerPageString="Lignes par page"
+                       InfoFormat="{first_item}–{last_item} sur {all_items}" AllItemsText="Tout" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<TItem>? _table;
+
+    /// <summary>Charge une page : (page à partir de 1, taille, annulation).</summary>
+    [Parameter, EditorRequired] public Func<int, int, CancellationToken, Task<PagedResponse<TItem>>> Load { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Header { get; set; }
+    [Parameter, EditorRequired] public RenderFragment<TItem> Row { get; set; } = default!;
+    [Parameter] public string EmptyText { get; set; } = "Aucun élément.";
+    [Parameter] public int PageSize { get; set; } = 20;
+    [Parameter] public bool Dense { get; set; }
+    [Parameter] public EventCallback<TableRowClickEventArgs<TItem>> OnRowClick { get; set; }
+
+    private static readonly int[] PageSizeOptions = [10, 20, 50];
+
+    /// <summary>Recharge la page courante (après une action : validation, suppression…).</summary>
+    public Task ReloadAsync() => _table?.ReloadServerData() ?? Task.CompletedTask;
+
+    private async Task<TableData<TItem>> LoadAsync(TableState state, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var page = await Load(state.Page + 1, state.PageSize, cancellationToken);
+            return new TableData<TItem> { Items = page.Items, TotalItems = page.TotalCount };
+        }
+        catch (Exception ex) when (Errors.Handle(ex))
+        {
+            return new TableData<TItem> { Items = [], TotalItems = 0 };
+        }
+    }
+}

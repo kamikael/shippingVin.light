@@ -134,6 +134,7 @@ public static class ApiRoutes
     {
         public const string Base = Root + "/admin";
         public const string Dashboard = Base + "/dashboard";
+        public const string PendingCounts = Base + "/pending-counts";
 
         public const string Stores = Base + "/stores";
         public const string StoreById = Stores + "/{id}";

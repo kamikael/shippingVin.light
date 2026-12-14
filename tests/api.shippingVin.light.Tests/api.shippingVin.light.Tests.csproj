@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -19,7 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Composants ASP.NET Core du framework (et non les paquets NuGet tirés par MudBlazor, plus anciens). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\api.shippingVin.light\api.shippingVin.light.csproj" />
+    <ProjectReference Include="..\..\admin.shippingVin.light\admin.shippingVin.light.csproj" />
   </ItemGroup>
 
 </Project>

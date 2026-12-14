@@ -1,3 +1,8 @@
 <Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/api.shippingVin.light.Tests/api.shippingVin.light.Tests.csproj" />
+  </Folder>
+  <Project Path="admin.shippingVin.light/admin.shippingVin.light.csproj" />
   <Project Path="api.shippingVin.light/api.shippingVin.light.csproj" />
+  <Project Path="shared.shippingVin.light/shared.shippingVin.light.csproj" />
 </Solution>

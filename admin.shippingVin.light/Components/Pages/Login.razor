@@ -1,0 +1,112 @@
+@page "/connexion"
+@attribute [AllowAnonymous]
+@layout LoginLayout
+@inject AdminAuthService Auth
+@inject ApiErrorHandler Errors
+@inject NavigationManager Navigation
+
+<PageTitle>Connexion · BOIT EXPRESS Administration</PageTitle>
+
+<MudPaper Class="be-login__card" Elevation="0">
+    <div class="be-login__brand">
+        <span class="be-brand be-brand--dark">BOIT <em>EXPRESS</em></span>
+        <span class="be-login__overline">Administration</span>
+    </div>
+
+    <MudText Typo="Typo.h4" Class="be-serif">Connexion</MudText>
+
+    @if (Notice is not null)
+    {
+        <MudAlert Severity="@NoticeSeverity" Dense="true" Variant="Variant.Outlined">@Notice</MudAlert>
+    }
+
+    <EditForm Model="_form" OnValidSubmit="SubmitAsync" class="be-login__form">
+        <DataAnnotationsValidator />
+        <MudTextField @bind-Value="_form.Email" For="() => _form.Email" Label="E-mail" InputType="InputType.Email"
+                      Variant="Variant.Outlined" AutoFocus="true" autocomplete="username" Disabled="_busy" />
+        <MudTextField @bind-Value="_form.Password" For="() => _form.Password" Label="Mot de passe" InputType="InputType.Password"
+                      Variant="Variant.Outlined" autocomplete="current-password" Disabled="_busy" />
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                   FullWidth="true" Disabled="_busy">
+            @if (_busy)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Se connecter
+        </MudButton>
+    </EditForm>
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery(Name = "raison")] public string? Reason { get; set; }
+    [SupplyParameterFromQuery(Name = "retour")] public string? ReturnUrl { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    private readonly LoginForm _form = new();
+    private bool _busy;
+    private string? _error;
+
+    private string? Notice => _error ?? Reason switch
+    {
+        "expired" => "Votre session a expiré. Reconnectez-vous.",
+        "forbidden" => "Accès réservé aux administrateurs. Connectez-vous avec un compte administrateur.",
+        "signedout" => "Vous êtes déconnecté.",
+        _ => null,
+    };
+
+    private Severity NoticeSeverity => _error is not null || Reason is "forbidden" or "expired" ? Severity.Error : Severity.Info;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Déjà connecté en admin : pas besoin de repasser par la connexion.
+        var user = (await AuthenticationState).User;
+        if (user.IsInRole(nameof(UserRole.Admin)))
+        {
+            Navigation.NavigateTo(SafeReturnUrl, replace: true);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var outcome = await Auth.LoginAsync(_form.Email.Trim(), _form.Password);
+            if (outcome == LoginOutcome.NotAdmin)
+            {
+                _form.Password = string.Empty;
+                _error = "Accès réservé aux administrateurs. Ce compte ne peut pas entrer dans le back-office.";
+                return;
+            }
+
+            Navigation.NavigateTo(SafeReturnUrl, replace: true);
+        }
+        catch (Exception ex) when (Errors.Describe(ex) is { } message)
+        {
+            // Message de l'API (« Identifiants incorrects », compte bloqué…), affiché dans le formulaire.
+            _error = message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Retour uniquement vers une page du back office (jamais vers un autre site).</summary>
+    private string SafeReturnUrl =>
+        ReturnUrl is { Length: > 0 } url && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\")
+            ? url
+            : "/";
+
+    private sealed class LoginForm
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Saisissez votre e-mail.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "E-mail invalide.")]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Saisissez votre mot de passe.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}
