@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Common;
 using shared.shippingVin.light.Contracts.Products;
+using shared.shippingVin.light.Enums;
 using shared.shippingVin.light.Storage;
 
 namespace api.shippingVin.light.Controllers;
@@ -33,6 +34,7 @@ public sealed class StoreProductsController(
     public async Task<PagedResponse<StoreProductListItem>> GetProducts(
         [FromQuery] string? search,
         [FromQuery] Guid? categoryId,
+        [FromQuery] CategoryGroup? group,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
@@ -47,6 +49,11 @@ public sealed class StoreProductsController(
         if (categoryId is not null)
         {
             query = query.Where(p => p.CategoryId == categoryId);
+        }
+
+        if (group is not null)
+        {
+            query = query.Where(p => p.Category.Group == group);
         }
 
         var total = await query.CountAsync(cancellationToken);
@@ -64,7 +71,8 @@ public sealed class StoreProductsController(
                 p.IsActive,
                 p.Stock == 0,
                 p.Photos.OrderBy(ph => ph.SortOrder).Select(ph => ph.Url).FirstOrDefault(),
-                p.Photos.Count))
+                p.Photos.Count,
+                p.VolumeCl))
             .ToListAsync(cancellationToken);
 
         return new PagedResponse<StoreProductListItem>(items, page, pageSize, total);

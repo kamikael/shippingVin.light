@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- MagProduits : recherche, filtres, liste avec photo, prix, stock +/-, interrupteur « Visible », badge « Épuisé ». -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Store.StoreProductsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:store="clr-namespace:mobile.shippingVin.light.ViewModels.Store"
+    x:DataType="store:StoreProductsViewModel"
+    Title="Produits"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="16,16,16,0" RowSpacing="12">
+        <!-- Titre + nombre de produits -->
+        <Grid ColumnDefinitions="*,Auto">
+            <Label Style="{StaticResource H1}" Text="Produits" />
+            <Label
+                Grid.Column="1"
+                Style="{StaticResource Muted}"
+                FontSize="13"
+                Text="{Binding CountText}"
+                VerticalOptions="Center" />
+        </Grid>
+
+        <!-- Recherche -->
+        <Border
+            Grid.Row="1"
+            Padding="14,0"
+            BackgroundColor="{StaticResource Cream100}"
+            Stroke="{StaticResource ControlBorderBrush}"
+            StrokeShape="RoundRectangle 24"
+            HeightRequest="48">
+            <Entry
+                Placeholder="Rechercher un produit"
+                ReturnType="Search"
+                ClearButtonVisibility="WhileEditing"
+                Text="{Binding SearchText}"
+                VerticalOptions="Center"
+                SemanticProperties.Description="Rechercher un produit" />
+        </Border>
+
+        <!-- Filtres par groupe -->
+        <ScrollView Grid.Row="2" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+            <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Filters}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="store:GroupFilter">
+                        <Button
+                            Style="{StaticResource Chip}"
+                            Text="{Binding Label}"
+                            Command="{Binding SelectFilterCommand, Source={RelativeSource AncestorType={x:Type store:StoreProductsViewModel}}, x:DataType=store:StoreProductsViewModel}"
+                            CommandParameter="{Binding .}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                    <Setter Property="BorderColor" Value="{StaticResource Accent}" />
+                                    <Setter Property="TextColor" Value="{StaticResource OnAccent}" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </HorizontalStackLayout>
+        </ScrollView>
+
+        <!-- Liste -->
+        <RefreshView
+            Grid.Row="3"
+            Command="{Binding RefreshCommand}"
+            IsRefreshing="{Binding IsRefreshing}">
+            <CollectionView
+                ItemsSource="{Binding Products}"
+                RemainingItemsThreshold="5"
+                RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}"
+                SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout Padding="0,48" Spacing="12">
+                        <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HorizontalOptions="Center" />
+                        <Label Style="{StaticResource ErrorText}" HorizontalTextAlignment="Center" IsVisible="{Binding HasError}" Text="{Binding ErrorMessage}" />
+                        <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" IsVisible="{Binding HasError}" Command="{Binding RefreshCommand}" HorizontalOptions="Center" />
+                        <Label Style="{StaticResource Muted}" HorizontalTextAlignment="Center" IsVisible="{Binding IsEmpty}" Text="Aucun produit. Ajoutez votre premier vin ou votre première bière." />
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+                <CollectionView.Footer>
+                    <!-- Place pour le bouton flottant « Ajouter un produit ». -->
+                    <Grid HeightRequest="88">
+                        <ActivityIndicator IsRunning="{Binding IsLoadingMore}" IsVisible="{Binding IsLoadingMore}" VerticalOptions="Start" />
+                    </Grid>
+                </CollectionView.Footer>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="store:StoreProductItemViewModel">
+                        <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="12" Padding="0,10">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer
+                                    Command="{Binding OpenProductCommand, Source={RelativeSource AncestorType={x:Type store:StoreProductsViewModel}}, x:DataType=store:StoreProductsViewModel}"
+                                    CommandParameter="{Binding .}" />
+                            </Grid.GestureRecognizers>
+
+                            <!-- Photo principale -->
+                            <Border
+                                WidthRequest="52"
+                                HeightRequest="60"
+                                StrokeThickness="0"
+                                StrokeShape="RoundRectangle 10"
+                                BackgroundColor="{StaticResource Cream100}"
+                                VerticalOptions="Center">
+                                <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
+                            </Border>
+
+                            <!-- Nom, catégorie, prix -->
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label Style="{StaticResource WineTitle}" FontSize="15" Text="{Binding Name}" LineBreakMode="TailTruncation" />
+                                <Label Style="{StaticResource Caption}" Text="{Binding Subtitle}" />
+                                <HorizontalStackLayout Spacing="6">
+                                    <Label Style="{StaticResource Price}" FontSize="14" Text="{Binding PriceText}" />
+                                    <Label
+                                        Style="{StaticResource Caption}"
+                                        Text="{Binding OldPriceText}"
+                                        IsVisible="{Binding HasPromo}"
+                                        TextDecorations="Strikethrough"
+                                        VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
+
+                            <!-- Stock (badge + boutons) et visibilité -->
+                            <VerticalStackLayout Grid.Column="2" Spacing="6" HorizontalOptions="End" VerticalOptions="Center">
+                                <Border Style="{StaticResource BadgeNeutral}" HorizontalOptions="End" IsVisible="{Binding IsInStock}">
+                                    <Label Style="{StaticResource BadgeText}" Text="{Binding StockText}" />
+                                </Border>
+                                <Border Style="{StaticResource BadgeWarning}" HorizontalOptions="End" IsVisible="{Binding IsLowStock}">
+                                    <Label Style="{StaticResource BadgeText}" Text="{Binding StockText}" />
+                                </Border>
+                                <Border Style="{StaticResource BadgeDanger}" HorizontalOptions="End" IsVisible="{Binding IsOutOfStock}">
+                                    <Label Style="{StaticResource BadgeTextOnDark}" Text="Épuisé" />
+                                </Border>
+
+                                <HorizontalStackLayout Spacing="6" HorizontalOptions="End">
+                                    <Button
+                                        Style="{StaticResource SecondaryButton}"
+                                        Text="−"
+                                        WidthRequest="40"
+                                        HeightRequest="36"
+                                        MinimumHeightRequest="36"
+                                        Padding="0"
+                                        IsEnabled="{Binding CanDecrease}"
+                                        Command="{Binding DecreaseStockCommand, Source={RelativeSource AncestorType={x:Type store:StoreProductsViewModel}}, x:DataType=store:StoreProductsViewModel}"
+                                        CommandParameter="{Binding .}"
+                                        SemanticProperties.Description="Retirer une unité du stock" />
+                                    <Button
+                                        Style="{StaticResource SecondaryButton}"
+                                        Text="+"
+                                        WidthRequest="40"
+                                        HeightRequest="36"
+                                        MinimumHeightRequest="36"
+                                        Padding="0"
+                                        IsEnabled="{Binding CanIncrease}"
+                                        Command="{Binding IncreaseStockCommand, Source={RelativeSource AncestorType={x:Type store:StoreProductsViewModel}}, x:DataType=store:StoreProductsViewModel}"
+                                        CommandParameter="{Binding .}"
+                                        SemanticProperties.Description="Ajouter une unité au stock" />
+                                </HorizontalStackLayout>
+
+                                <HorizontalStackLayout Spacing="4" HorizontalOptions="End">
+                                    <Label Style="{StaticResource Caption}" Text="Visible" VerticalOptions="Center" />
+                                    <Switch IsToggled="{Binding IsActive}" SemanticProperties.Description="Produit visible par les clients" />
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
+
+                            <BoxView Grid.ColumnSpan="3" HeightRequest="1" Color="{StaticResource Silver200}" VerticalOptions="End" Margin="0,0,0,-10" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+
+        <!-- Bouton flottant -->
+        <Button
+            Grid.Row="3"
+            Text="Ajouter un produit"
+            HorizontalOptions="End"
+            VerticalOptions="End"
+            Margin="0,0,0,24"
+            Padding="20,0"
+            Command="{Binding AddProductCommand}" />
+    </Grid>
+</ContentPage>

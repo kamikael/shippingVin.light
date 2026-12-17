@@ -1,9 +1,12 @@
 using Microsoft.Extensions.Logging;
 using CommunityToolkit.Maui;
 using mobile.shippingVin.light.Pages;
+using mobile.shippingVin.light.Pages.Store;
 using mobile.shippingVin.light.Services;
 using mobile.shippingVin.light.Services.Api;
+using mobile.shippingVin.light.Services.Photos;
 using mobile.shippingVin.light.ViewModels;
+using mobile.shippingVin.light.ViewModels.Store;
 
 namespace mobile.shippingVin.light;
 
@@ -32,17 +35,26 @@ public static class MauiProgram
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(Connectivity.Current);
         services.AddSingleton(SecureStorage.Default);
+        services.AddSingleton(MediaPicker.Default);
 
         // Services
         services.AddSingleton<IConnectivityService, ConnectivityService>();
         services.AddSingleton<IApiErrorPresenter, ApiErrorPresenter>();
         services.AddBoitExpressApi();
+        services.AddSingleton<IPhotoPicker, PhotoPicker>();
+        services.AddSingleton<IPhotoUploader, PhotoUploader>();
 
         // Navigation, pages et ViewModels (une page par écran : transitoires)
         services.AddSingleton<AppShell>();
         services.AddSingleton<ConnectivityBannerViewModel>();
         services.AddTransient<WelcomePage>();
         services.AddTransient<WelcomeViewModel>();
+
+        // Espace magasin
+        services.AddTransient<StoreProductsPage>();
+        services.AddTransient<StoreProductsViewModel>();
+        services.AddTransient<StoreProductFormPage>();
+        services.AddTransient<StoreProductFormViewModel>();
 
 #if DEBUG
         builder.Logging.AddDebug();

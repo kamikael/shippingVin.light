@@ -2,6 +2,7 @@ using Refit;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Common;
 using shared.shippingVin.light.Contracts.Products;
+using shared.shippingVin.light.Enums;
 
 namespace shared.shippingVin.light.Api;
 
@@ -10,11 +11,13 @@ namespace shared.shippingVin.light.Api;
 public interface IStoreProductsApi
 {
     /// <param name="search">Recherche dans le nom (insensible à la casse).</param>
+    /// <param name="group">Filtre « Vins / Bières / Champagnes » ; null = tout.</param>
     /// <param name="page">À partir de 1.</param>
     [Get("/" + ApiRoutes.StoreSpace.Products)]
     Task<PagedResponse<StoreProductListItem>> GetProductsAsync(
         [Query] string? search = null,
         [Query] Guid? categoryId = null,
+        [Query] CategoryGroup? group = null,
         [Query] int page = 1,
         [Query] int pageSize = 20,
         CancellationToken cancellationToken = default);

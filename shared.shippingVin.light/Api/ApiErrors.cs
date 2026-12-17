@@ -31,13 +31,32 @@ public static class ApiErrors
     public static bool IsCancellation(Exception exception) =>
         exception is OperationCanceledException and not TaskCanceledException { InnerException: TimeoutException };
 
+    /// <summary>
+    /// Erreurs de validation (400) par champ, pour les afficher sous chaque champ d'un formulaire.
+    /// Clé = nom de la propriété de la requête (ex. « Price »), insensible à la casse ; 1er message du champ.
+    /// Vide si l'exception n'est pas une erreur de validation.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> FieldErrors(Exception exception)
+    {
+        var errors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (exception is ApiException { StatusCode: HttpStatusCode.BadRequest } api)
+        {
+            foreach (var (field, messages) in ReadProblem(api.Content).FieldErrors)
+            {
+                errors.TryAdd(field, messages[0]);
+            }
+        }
+
+        return errors;
+    }
+
     private static string DescribeApiError(ApiException exception)
     {
         var (title, fieldErrors) = ReadProblem(exception.Content);
 
         return exception.StatusCode switch
         {
-            HttpStatusCode.BadRequest when fieldErrors.Count > 0 => string.Join(" ", fieldErrors),
+            HttpStatusCode.BadRequest when fieldErrors.Count > 0 => string.Join(" ", fieldErrors.SelectMany(f => f.Messages)),
             HttpStatusCode.Unauthorized => title ?? "Votre session a expiré. Reconnectez-vous.",
             HttpStatusCode.Forbidden => "Vous n'avez pas accès à cette action.",
             HttpStatusCode.TooManyRequests => "Trop de requêtes. Réessayez dans quelques instants.",
@@ -46,9 +65,9 @@ public static class ApiErrors
         };
     }
 
-    private static (string? Title, List<string> FieldErrors) ReadProblem(string? content)
+    private static (string? Title, List<(string Field, List<string> Messages)> FieldErrors) ReadProblem(string? content)
     {
-        var fieldErrors = new List<string>();
+        var fieldErrors = new List<(string Field, List<string> Messages)>();
         if (string.IsNullOrWhiteSpace(content))
         {
             return (null, fieldErrors);
@@ -68,9 +87,14 @@ public static class ApiErrors
             {
                 foreach (var field in errors.EnumerateObject().Where(f => f.Value.ValueKind == JsonValueKind.Array))
                 {
-                    fieldErrors.AddRange(field.Value.EnumerateArray()
+                    var messages = field.Value.EnumerateArray()
                         .Where(m => m.ValueKind == JsonValueKind.String)
-                        .Select(m => m.GetString()!));
+                        .Select(m => m.GetString()!)
+                        .ToList();
+                    if (messages.Count > 0)
+                    {
+                        fieldErrors.Add((field.Name, messages));
+                    }
                 }
             }
 

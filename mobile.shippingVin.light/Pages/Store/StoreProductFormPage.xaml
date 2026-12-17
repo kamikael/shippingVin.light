@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- MagProduitForm : photos (6 max, 1re = principale), champs du produit, erreurs sous chaque champ, envoi avec progression. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Store.StoreProductFormPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:catalog="clr-namespace:shared.shippingVin.light.Contracts.Catalog;assembly=shared.shippingVin.light"
+    xmlns:store="clr-namespace:mobile.shippingVin.light.ViewModels.Store"
+    x:DataType="store:StoreProductFormViewModel"
+    Title="{Binding Title}">
+
+    <ContentPage.Resources>
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+        <Style x:Key="FieldLabel" TargetType="Label">
+            <Setter Property="FontFamily" Value="MontserratSemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,12,16,24" Spacing="14">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+                <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" IsVisible="{Binding HasError}" Command="{Binding LoadCommand}" HorizontalOptions="Start" />
+
+                <!-- ===== Photos ===== -->
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Style="{StaticResource FieldLabel}" Text="Photos du produit" />
+                        <Label Grid.Column="1" Style="{StaticResource Caption}" Text="{Binding PhotoCountText}" />
+                    </Grid>
+
+                    <CollectionView
+                        x:Name="Gallery"
+                        HeightRequest="100"
+                        ItemsSource="{Binding Photos}"
+                        CanReorderItems="True"
+                        ReorderCompleted="OnPhotosReordered"
+                        SelectionMode="None">
+                        <CollectionView.ItemsLayout>
+                            <LinearItemsLayout Orientation="Horizontal" ItemSpacing="10" />
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="store:ProductPhotoItem">
+                                <Grid WidthRequest="94" HeightRequest="94" Padding="0,6,6,0">
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource Cream100}">
+                                        <Grid>
+                                            <Image Source="{Binding Source}" Aspect="AspectFill" />
+                                            <!-- Envoi en cours / en attente du réseau -->
+                                            <Grid BackgroundColor="#99000000" IsVisible="{Binding ShowOverlay}">
+                                                <ActivityIndicator IsRunning="{Binding IsUploading}" Color="{StaticResource Gold300}" WidthRequest="28" HeightRequest="28" />
+                                                <Label
+                                                    Text="Hors ligne"
+                                                    FontSize="11"
+                                                    FontFamily="MontserratBold"
+                                                    TextColor="{StaticResource Gold300}"
+                                                    IsVisible="{Binding IsWaitingForNetwork}"
+                                                    HorizontalOptions="Center"
+                                                    VerticalOptions="End"
+                                                    Margin="0,0,0,6" />
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                    <Border
+                                        Padding="6,1"
+                                        Margin="4"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 6"
+                                        BackgroundColor="{StaticResource Ink900}"
+                                        HorizontalOptions="Start"
+                                        VerticalOptions="End"
+                                        IsVisible="{Binding IsMain}">
+                                        <Label Text="Principale" FontSize="10" FontFamily="MontserratBold" TextColor="{StaticResource Gold300}" />
+                                    </Border>
+                                    <Button
+                                        Text="✕"
+                                        FontSize="12"
+                                        Padding="0"
+                                        WidthRequest="26"
+                                        HeightRequest="26"
+                                        MinimumHeightRequest="26"
+                                        MinimumWidthRequest="26"
+                                        CornerRadius="13"
+                                        BackgroundColor="{StaticResource Danger}"
+                                        TextColor="{StaticResource White}"
+                                        Margin="0,-6,-6,0"
+                                        HorizontalOptions="End"
+                                        VerticalOptions="Start"
+                                        IsEnabled="{Binding CanEdit, Source={RelativeSource AncestorType={x:Type store:StoreProductFormViewModel}}, x:DataType=store:StoreProductFormViewModel}"
+                                        Command="{Binding RemovePhotoCommand, Source={RelativeSource AncestorType={x:Type store:StoreProductFormViewModel}}, x:DataType=store:StoreProductFormViewModel}"
+                                        CommandParameter="{Binding .}"
+                                        SemanticProperties.Description="Retirer la photo" />
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer
+                                            Command="{Binding PhotoActionsCommand, Source={RelativeSource AncestorType={x:Type store:StoreProductFormViewModel}}, x:DataType=store:StoreProductFormViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                    </Grid.GestureRecognizers>
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                        <CollectionView.Footer>
+                            <Grid Padding="10,6,0,0" IsVisible="{Binding CanAddPhoto}">
+                                <Border
+                                    WidthRequest="88"
+                                    HeightRequest="88"
+                                    StrokeThickness="2"
+                                    StrokeDashArray="4,3"
+                                    Stroke="{StaticResource ControlBorderBrush}"
+                                    StrokeShape="RoundRectangle 12"
+                                    BackgroundColor="{StaticResource Cream100}"
+                                    SemanticProperties.Description="Ajouter une photo">
+                                    <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                                        <Label Text="+" FontSize="24" FontFamily="MontserratBold" TextColor="{StaticResource Wine700}" HorizontalOptions="Center" />
+                                        <Label Text="Ajouter" FontSize="12" FontFamily="MontserratBold" TextColor="{StaticResource Wine700}" HorizontalOptions="Center" />
+                                    </VerticalStackLayout>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding AddPhotoCommand}" />
+                                    </Border.GestureRecognizers>
+                                </Border>
+                            </Grid>
+                        </CollectionView.Footer>
+                    </CollectionView>
+
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding PhotosError}" IsVisible="{Binding PhotosError, Converter={StaticResource IsNotNull}}" />
+                    <Label
+                        Style="{StaticResource Caption}"
+                        Text="La photo principale s'affiche dans le catalogue. Touchez une photo pour la mettre en principale ou la déplacer, ou faites-la glisser." />
+                </VerticalStackLayout>
+
+                <!-- ===== Champs ===== -->
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource FieldLabel}" Text="Nom du produit" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Name}" Placeholder="Ex. Domaine des Collines 2019" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Nom du produit" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding NameError}" IsVisible="{Binding NameError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource FieldLabel}" Text="Catégorie" />
+                    <Border Style="{StaticResource Field}">
+                        <Picker
+                            Title="Choisir une catégorie"
+                            ItemsSource="{Binding Categories}"
+                            ItemDisplayBinding="{Binding Name, x:DataType=catalog:CategoryResponse}"
+                            SelectedItem="{Binding Category}"
+                            IsEnabled="{Binding CanEdit}" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding CategoryError}" IsVisible="{Binding CategoryError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <VerticalStackLayout Spacing="4" Grid.Column="0">
+                    <Label Style="{StaticResource FieldLabel}" Text="Prix (FCFA)" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Price}" Keyboard="Numeric" Placeholder="Ex. 18 500" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Prix (FCFA)" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding PriceError}" IsVisible="{Binding PriceError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="4" Grid.Column="1">
+                    <Label Style="{StaticResource FieldLabel}" Text="Prix promo (FCFA)" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding PromoPrice}" Keyboard="Numeric" Placeholder="Facultatif" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Prix promo (FCFA)" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding PromoPriceError}" IsVisible="{Binding PromoPriceError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <VerticalStackLayout Spacing="4" Grid.Column="0">
+                    <Label Style="{StaticResource FieldLabel}" Text="Volume (cl)" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Volume}" Keyboard="Numeric" Placeholder="Ex. 75" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Volume (cl)" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding VolumeError}" IsVisible="{Binding VolumeError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="4" Grid.Column="1">
+                    <Label Style="{StaticResource FieldLabel}" Text="Degré (% vol.)" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Degree}" Keyboard="Numeric" Placeholder="Ex. 13,5" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Degré (% vol.)" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding DegreeError}" IsVisible="{Binding DegreeError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <VerticalStackLayout Spacing="4" Grid.Column="0">
+                    <Label Style="{StaticResource FieldLabel}" Text="Millésime" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Vintage}" Keyboard="Numeric" Placeholder="Ex. 2019" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Millésime" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding VintageError}" IsVisible="{Binding VintageError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="4" Grid.Column="1">
+                    <Label Style="{StaticResource FieldLabel}" Text="Pays" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Country}" Placeholder="Ex. France" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Pays" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding CountryError}" IsVisible="{Binding CountryError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <VerticalStackLayout Spacing="4" Grid.Column="0">
+                    <Label Style="{StaticResource FieldLabel}" Text="Stock" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Stock}" Keyboard="Numeric" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Stock" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding StockError}" IsVisible="{Binding StockError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+                    <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Start" Margin="0,24,0,0">
+                        <Switch IsToggled="{Binding IsActive}" IsEnabled="{Binding CanEdit}" VerticalOptions="Center" SemanticProperties.Description="Visible dans l'app" />
+                        <Label Style="{StaticResource BodyStrong}" FontSize="14" Text="Visible dans l'app" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Grid>
+
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource FieldLabel}" Text="Description" />
+                    <Border Style="{StaticResource Field}" Padding="10,4">
+                        <Editor Text="{Binding Description}" AutoSize="TextChanges" MinimumHeightRequest="80" Placeholder="Goût, accords, conseils de service…" IsEnabled="{Binding CanEdit}" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding DescriptionError}" IsVisible="{Binding DescriptionError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- ===== Enregistrement ===== -->
+        <VerticalStackLayout Grid.Row="1" Padding="16,8,16,16" Spacing="8" BackgroundColor="{StaticResource Background}">
+            <VerticalStackLayout Spacing="6" IsVisible="{Binding IsSaving}">
+                <Label Style="{StaticResource Caption}" Text="{Binding SaveStatus}" HorizontalTextAlignment="Center" />
+                <ProgressBar Progress="{Binding UploadProgress}" ProgressColor="{StaticResource Wine700}" IsVisible="{Binding IsUploadingPhotos}" />
+                <Button Style="{StaticResource TextButton}" Text="Annuler l'envoi" Command="{Binding CancelSaveCommand}" HorizontalOptions="Center" />
+            </VerticalStackLayout>
+            <Button Text="Enregistrer le produit" Command="{Binding SaveCommand}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

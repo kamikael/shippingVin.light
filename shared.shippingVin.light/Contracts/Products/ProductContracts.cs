@@ -95,6 +95,7 @@ public sealed record StoreProductResponse(
     DateTime CreatedAt,
     DateTime UpdatedAt);
 
+/// <param name="VolumeCl">Contenance (cl), affichée sous le nom (« Vin rouge · 75 cl »).</param>
 public sealed record StoreProductListItem(
     Guid Id,
     string Name,
@@ -105,7 +106,8 @@ public sealed record StoreProductListItem(
     bool IsActive,
     bool IsOutOfStock,
     string? MainPhotoUrl,
-    int PhotosCount);
+    int PhotosCount,
+    int? VolumeCl);
 
 /// <param name="Deleted">true : supprimé. false : déjà commandé, donc désactivé (masqué) au lieu d'être supprimé.</param>
 public sealed record DeleteProductResponse(bool Deleted);

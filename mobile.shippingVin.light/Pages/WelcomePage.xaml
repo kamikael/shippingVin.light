@@ -44,6 +44,21 @@
             </Border>
 
             <Button Command="{Binding LoadCommand}" IsEnabled="{Binding IsNotBusy}" Text="Réessayer" />
+
+            <!-- Debug uniquement : accès provisoire à l'espace magasin (avant la connexion et le Shell par rôle). -->
+            <Border Style="{StaticResource CardCream}" IsVisible="{Binding ShowDevTools}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource Overline}" Text="Développement · espace magasin" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Placeholder="E-mail ou téléphone du magasin" Text="{Binding DevIdentifier}" Keyboard="Email" />
+                    </Border>
+                    <Border Style="{StaticResource Field}">
+                        <Entry Placeholder="Mot de passe" IsPassword="True" Text="{Binding DevPassword}" />
+                    </Border>
+                    <Button Text="Ouvrir Produits" Command="{Binding OpenStoreProductsCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    <Button Style="{StaticResource TextButton}" Text="Se déconnecter" Command="{Binding DevSignOutCommand}" />
+                </VerticalStackLayout>
+            </Border>
             <Label
                 Style="{StaticResource Caption}"
                 HorizontalTextAlignment="Center"
