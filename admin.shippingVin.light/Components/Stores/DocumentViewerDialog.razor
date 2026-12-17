@@ -1,0 +1,98 @@
+@* Affiche un document privé (PDF ou image) : lu par le serveur avec le jeton de l'admin, montré via une URL blob: locale. *@
+@using admin.shippingVin.light.Api
+@implements IAsyncDisposable
+@inject IFilesApi Files
+@inject IJSRuntime JS
+@inject ApiErrorHandler Errors
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h3">@Title</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_url is null)
+        {
+            <div class="be-page-loading">
+                @if (_failed)
+                {
+                    <MudText Color="Color.Error">Le document n'a pas pu être ouvert.</MudText>
+                }
+                else
+                {
+                    <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                }
+            </div>
+        }
+        else if (IsPdf)
+        {
+            <iframe class="be-doc-viewer" src="@_url" title="@Title"></iframe>
+        }
+        else
+        {
+            <img class="be-doc-viewer be-doc-viewer--image" src="@_url" alt="@Title" />
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (_url is not null)
+        {
+            <MudButton Variant="Variant.Text" Href="@_url" Target="_blank">Ouvrir dans un nouvel onglet</MudButton>
+            <MudButton Variant="Variant.Text" Href="@_url" UserAttributes="@(new() { ["download"] = DownloadName })">Télécharger</MudButton>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close">Fermer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string FileUrl { get; set; } = string.Empty;
+
+    private string? _url;
+    private bool _failed;
+    private readonly CancellationTokenSource _cts = new();
+
+    private string ContentType => ApiUrls.ContentType(FileUrl);
+    private bool IsPdf => ContentType == "application/pdf";
+    private string DownloadName => $"{Title}{Path.GetExtension(ApiUrls.PrivateFileId(FileUrl))}";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var stream = await Files.GetPrivateAsync(ApiUrls.PrivateFileId(FileUrl), _cts.Token);
+            using var reference = new DotNetStreamReference(stream, leaveOpen: true);
+            _url = await JS.InvokeAsync<string>("boitExpress.files.createObjectUrl", _cts.Token, reference, ContentType);
+        }
+        catch (Exception ex) when (Errors.Handle(ex) || ex is JSException)
+        {
+            _failed = true;
+        }
+
+        StateHasChanged();
+    }
+
+    private void Close() => Dialog.Close();
+
+    public async ValueTask DisposeAsync()
+    {
+        await _cts.CancelAsync();
+        _cts.Dispose();
+        if (_url is not null)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("boitExpress.files.revokeObjectUrl", _url);
+            }
+            catch (JSDisconnectedException)
+            {
+                // Onglet fermé : le navigateur libère déjà l'URL.
+            }
+        }
+    }
+}

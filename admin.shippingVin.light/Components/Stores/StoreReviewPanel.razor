@@ -1,0 +1,212 @@
+@* Panneau d'examen d'un magasin (écran A2, colonne de droite) : façade, responsable, documents, décision. *@
+@using admin.shippingVin.light.Api
+@using shared.shippingVin.light.Contracts.Stores
+@inject IAdminStoresApi Stores
+@inject StoreDecisions Decisions
+@inject ApiErrorHandler Errors
+@inject IDialogService Dialogs
+@inject ApiUrls Urls
+
+<section class="be-card be-review" aria-live="polite">
+    @if (_detail is null)
+    {
+        <div class="be-page-loading"><MudProgressCircular Indeterminate="true" Color="Color.Primary" /></div>
+    }
+    else
+    {
+        var store = _detail.Store;
+        <header class="be-review__header">
+            <MudText Typo="Typo.h2">@(store.Status == StoreStatus.Pending ? $"Demande : {store.Name}" : store.Name)</MudText>
+            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="OnClose" aria-label="Fermer le panneau" />
+        </header>
+        <div><StatusBadge Status="store.Status" /></div>
+
+        @if (Urls.Absolute(store.FacadePhotoUrl) is { } facade)
+        {
+            <img class="be-review__facade" src="@facade" alt="Photo de la façade de @store.Name" />
+        }
+        else
+        {
+            <div class="be-review__facade be-review__facade--empty">Pas de photo de façade</div>
+        }
+
+        <dl class="be-review__facts">
+            <dt>Responsable</dt><dd>@_detail.OwnerFullName</dd>
+            <dt>Téléphone</dt><dd><a href="tel:@store.PhoneNumber">@store.PhoneNumber</a></dd>
+            @if (_detail.OwnerEmail is { } email)
+            {
+                <dt>E-mail</dt><dd><a href="mailto:@email">@email</a></dd>
+            }
+            <dt>Adresse</dt><dd>@store.Address, @store.CityName</dd>
+            <dt>Inscrit le</dt><dd>@AdminFormats.DateAndTime(store.CreatedAt)</dd>
+            @if (store.ValidatedAt is { } validated)
+            {
+                <dt>Validé le</dt><dd>@AdminFormats.DateAndTime(validated)</dd>
+            }
+        </dl>
+
+        <div class="be-review__docs">
+            @foreach (var type in Enum.GetValues<StoreDocumentType>())
+            {
+                var document = store.Documents.FirstOrDefault(d => d.Type == type);
+                <div class="be-review__doc">
+                    <span>@DocumentLabel(type)</span>
+                    @if (document is null)
+                    {
+                        <StatusBadge Label="Manquant" Tone="BadgeTone.Danger" />
+                    }
+                    else
+                    {
+                        <MudLink Typo="Typo.body2" OnClick="() => OpenDocumentAsync(type, document.FileUrl)">
+                            @(ApiUrls.ContentType(document.FileUrl) == "application/pdf" ? "Ouvrir le PDF" : "Ouvrir l'image")
+                        </MudLink>
+                    }
+                </div>
+            }
+        </div>
+
+        @switch (store.Status)
+        {
+            case StoreStatus.Pending:
+                <div class="be-review__decision">
+                    <MudSelect T="string" @bind-Value="_reasonChoice" Label="Motif en cas de refus" Variant="Variant.Outlined"
+                               Clearable="true" Dense="true">
+                        @foreach (var reason in StoreRejectionReasons.Predefined)
+                        {
+                            <MudSelectItem Value="@reason">@reason</MudSelectItem>
+                        }
+                        <MudSelectItem Value="@StoreDecisions.OtherReason">Autre (préciser)</MudSelectItem>
+                    </MudSelect>
+                    @if (_reasonChoice is not null)
+                    {
+                        <MudTextField T="string" @bind-Value="_reasonDetails" Immediate="true" Variant="Variant.Outlined"
+                                      Label="@(_reasonChoice == StoreDecisions.OtherReason ? "Motif (obligatoire)" : "Précisions (facultatif)")"
+                                      Lines="2" MaxLength="200" Counter="200"
+                                      HelperText="Le magasin verra ce motif et pourra corriger sa demande." />
+                    }
+                    <div class="be-review__actions">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="@(_busy || Reason is null)"
+                                   OnClick="RejectAsync" title="@(Reason is null ? "Choisissez un motif de refus" : null)">
+                            Refuser
+                        </MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="ApproveAsync">
+                            Valider le magasin
+                        </MudButton>
+                    </div>
+                    @if (Reason is null)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Pour refuser, choisissez d'abord un motif.</MudText>
+                    }
+                </div>
+                break;
+
+            case StoreStatus.Rejected:
+                <MudAlert Severity="Severity.Warning" Dense="true">
+                    Refusé · motif : @(store.RejectionReason ?? "—"). En attente d'une nouvelle demande du magasin.
+                </MudAlert>
+                break;
+
+            case StoreStatus.Active:
+                <div class="be-review__actions">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="_busy" OnClick="SuspendAsync">Suspendre</MudButton>
+                </div>
+                break;
+
+            case StoreStatus.Suspended:
+                <div class="be-review__actions">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="ReactivateAsync">Réactiver</MudButton>
+                </div>
+                break;
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid StoreId { get; set; }
+
+    /// <summary>Le magasin a changé de statut : le tableau se recharge.</summary>
+    [Parameter] public EventCallback<AdminStoreDetailResponse> OnChanged { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private AdminStoreDetailResponse? _detail;
+    private Guid _loadedId;
+    private string? _reasonChoice;
+    private string? _reasonDetails;
+    private bool _busy;
+
+    private string? Reason => StoreDecisions.ComposeReason(_reasonChoice, _reasonDetails);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (StoreId == _loadedId)
+        {
+            return;
+        }
+
+        _loadedId = StoreId;
+        _detail = null;
+        _reasonChoice = null;
+        _reasonDetails = null;
+        _detail = await Errors.RunAsync(() => Stores.GetStoreAsync(StoreId));
+    }
+
+    /// <summary>Recharge le détail (ex. après une action depuis le tableau).</summary>
+    public async Task ReloadAsync()
+    {
+        _detail = await Errors.RunAsync(() => Stores.GetStoreAsync(StoreId)) ?? _detail;
+        StateHasChanged();
+    }
+
+    private Task ApproveAsync() => DecideAsync(() => Decisions.ApproveAsync(StoreId, _detail!.Store.Name, _detail.Store.CityName));
+
+    private Task RejectAsync() => Reason is { } reason
+        ? DecideAsync(() => Decisions.RejectAsync(StoreId, _detail!.Store.Name, reason))
+        : Task.CompletedTask;
+
+    private Task SuspendAsync() => DecideAsync(() => Decisions.SuspendAsync(StoreId, _detail!.Store.Name));
+
+    private Task ReactivateAsync() => DecideAsync(() => Decisions.ReactivateAsync(StoreId, _detail!.Store.Name));
+
+    private async Task DecideAsync(Func<Task<AdminStoreDetailResponse?>> decide)
+    {
+        _busy = true;
+        try
+        {
+            var updated = await decide();
+            if (updated is null)
+            {
+                // Annulé, ou refusé par l'API (déjà traité ailleurs…) : on relit l'état réel.
+                await ReloadAsync();
+                return;
+            }
+
+            _detail = updated;
+            _reasonChoice = null;
+            _reasonDetails = null;
+            await OnChanged.InvokeAsync(updated);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task OpenDocumentAsync(StoreDocumentType type, string fileUrl)
+    {
+        var parameters = new DialogParameters<DocumentViewerDialog>
+        {
+            { d => d.Title, $"{DocumentLabel(type)} · {_detail!.Store.Name}" },
+            { d => d.FileUrl, fileUrl },
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true, CloseButton = true };
+        return Dialogs.ShowAsync<DocumentViewerDialog>(DocumentLabel(type), parameters, options);
+    }
+
+    private static string DocumentLabel(StoreDocumentType type) => type switch
+    {
+        StoreDocumentType.TradeRegister => "Registre du commerce",
+        StoreDocumentType.AlcoholLicense => "Licence de vente d'alcool",
+        _ => type.ToString(),
+    };
+}

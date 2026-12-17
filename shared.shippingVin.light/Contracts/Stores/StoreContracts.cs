@@ -1,3 +1,4 @@
+using shared.shippingVin.light.Contracts.Common;
 using shared.shippingVin.light.Enums;
 
 namespace shared.shippingVin.light.Contracts.Stores;
@@ -98,6 +99,10 @@ public sealed record StoreSummaryResponse(
 
 // ---------- Back office ----------
 
+/// <summary>Ligne du tableau A2.</summary>
+/// <param name="ProductsCount">Tous les produits du magasin (actifs ou non).</param>
+/// <param name="OrdersLast30Days">Commandes des 30 derniers jours ; null tant que les commandes n'existent pas (affiché « — »).</param>
+/// <param name="UpdatedAt">Dernière modification (sert de date de suspension : « Suspendu le … »).</param>
 public sealed record AdminStoreListItem(
     Guid Id,
     string Name,
@@ -106,10 +111,30 @@ public sealed record AdminStoreListItem(
     StoreStatus Status,
     string OwnerFullName,
     string PhoneNumber,
+    string? LogoUrl,
     int DocumentsCount,
+    int ProductsCount,
+    int? OrdersLast30Days,
     string? RejectionReason,
     DateTime CreatedAt,
-    DateTime? ValidatedAt);
+    DateTime? ValidatedAt,
+    DateTime UpdatedAt);
+
+/// <summary>Compteurs des filtres « Tous / À valider / Actifs / Suspendus » (selon la ville et la recherche, sans le filtre de statut).</summary>
+/// <param name="All">Tous les magasins, refusés compris.</param>
+public sealed record AdminStoreCounts(int All, int Pending, int Active, int Suspended);
+
+public sealed record AdminStoresResponse(PagedResponse<AdminStoreListItem> Page, AdminStoreCounts Counts);
+
+/// <summary>Motifs de refus proposés à l'admin (le texte choisi est envoyé tel quel et montré au magasin).</summary>
+public static class StoreRejectionReasons
+{
+    public const string UnreadableDocument = "Document illisible";
+    public const string MissingLicense = "Licence de vente d'alcool manquante";
+    public const string IncompleteInformation = "Informations incomplètes";
+
+    public static readonly IReadOnlyList<string> Predefined = [UnreadableDocument, MissingLicense, IncompleteInformation];
+}
 
 /// <summary>Détail pour l'examen d'une demande (responsable, adresse, documents).</summary>
 public sealed record AdminStoreDetailResponse(

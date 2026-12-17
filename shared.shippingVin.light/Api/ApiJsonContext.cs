@@ -50,7 +50,7 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(StoreProfileResponse))]
 [JsonSerializable(typeof(StoreSummaryResponse))]
 [JsonSerializable(typeof(PagedResponse<StoreSummaryResponse>))]
-[JsonSerializable(typeof(IReadOnlyList<AdminStoreListItem>))]
+[JsonSerializable(typeof(AdminStoresResponse))]
 [JsonSerializable(typeof(AdminStoreDetailResponse))]
 [JsonSerializable(typeof(RejectStoreRequest))]
 // Produits

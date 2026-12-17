@@ -34,6 +34,8 @@ builder.Services.AddScoped<AdminAuthService>();
 
 builder.Services.AddScoped<ApiErrorHandler>();
 builder.Services.AddScoped<PendingCountsState>();
+builder.Services.AddScoped<StoreDecisions>();
+builder.Services.AddSingleton<admin.shippingVin.light.Api.ApiUrls>();
 
 var app = builder.Build();
 

@@ -1,7 +1,198 @@
 @page "/magasins"
+@using admin.shippingVin.light.Api
+@using admin.shippingVin.light.Components.Stores
+@using shared.shippingVin.light.Contracts.Cities
+@using shared.shippingVin.light.Contracts.Stores
+@inject IAdminStoresApi StoresApi
+@inject IAdminReferenceDataApi ReferenceData
+@inject StoreDecisions Decisions
+@inject ApiErrorHandler Errors
+@inject ApiUrls Urls
 
 <PageTitle>Magasins · BOIT EXPRESS</PageTitle>
 
-<PageHeader Title="Magasins" Subtitle="Examen et validation des magasins." />
+<PageHeader Title="Magasins" Subtitle="@Subtitle">
+    <Actions>
+        <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged" Placeholder="Rechercher un magasin"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined"
+                      Margin="Margin.Dense" Immediate="true" DebounceInterval="300" Clearable="true"
+                      aria-label="Rechercher un magasin" Class="be-filter" />
+        <MudSelect T="Guid?" Value="_cityId" ValueChanged="OnCityChanged" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   aria-label="Ville" Class="be-filter" Placeholder="Toutes les villes">
+            <MudSelectItem T="Guid?" Value="null">Toutes les villes</MudSelectItem>
+            @foreach (var city in _cities)
+            {
+                <MudSelectItem T="Guid?" Value="city.Id">@city.Name</MudSelectItem>
+            }
+        </MudSelect>
+    </Actions>
+</PageHeader>
 
-<ComingSoon />
+<div class="be-chips" role="group" aria-label="Filtrer par statut">
+    @foreach (var filter in Filters)
+    {
+        <button type="button" class="be-chip @(filter.Status == _status ? "be-chip--on" : null)"
+                aria-pressed="@(filter.Status == _status ? "true" : "false")" @onclick="() => OnStatusChanged(filter.Status)">
+            @filter.Label (@filter.Count(_counts))
+        </button>
+    }
+</div>
+
+<div class="be-split @(_selectedId is null ? null : "be-split--open")">
+    <PagedTable @ref="_table" TItem="AdminStoreListItem" Load="LoadAsync" OnRowClick="OnRowClick"
+                EmptyText="Aucun magasin ne correspond à ces filtres.">
+        <Header>
+            <MudTh>Magasin</MudTh>
+            <MudTh>Ville · adresse</MudTh>
+            <MudTh>Statut</MudTh>
+            <MudTh Style="text-align:right">Produits</MudTh>
+            <MudTh Style="text-align:right">Commandes 30 j</MudTh>
+            <MudTh>Action</MudTh>
+        </Header>
+        <Row>
+            <MudTd DataLabel="Magasin" Class="@(context.Id == _selectedId ? "be-row--selected" : null)">
+                <div class="be-store-cell">
+                    @if (Urls.Absolute(context.LogoUrl) is { } logo)
+                    {
+                        <img class="be-avatar" src="@logo" alt="" />
+                    }
+                    else
+                    {
+                        <span class="be-avatar" aria-hidden="true">@AdminFormats.Initials(context.Name)</span>
+                    }
+                    <span class="be-store-cell__text">
+                        <span class="be-store-cell__name">@context.Name</span>
+                        <span class="be-store-cell__meta">@DateLine(context)</span>
+                    </span>
+                </div>
+            </MudTd>
+            <MudTd DataLabel="Ville">@context.CityName · @context.Address</MudTd>
+            <MudTd DataLabel="Statut"><StatusBadge Status="context.Status" /></MudTd>
+            <MudTd DataLabel="Produits" Style="text-align:right">@context.ProductsCount</MudTd>
+            <MudTd DataLabel="Commandes 30 j" Style="text-align:right">@(context.OrdersLast30Days?.ToString() ?? "—")</MudTd>
+            <MudTd DataLabel="Action">
+                @switch (context.Status)
+                {
+                    case StoreStatus.Pending:
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="() => Select(context.Id)">Examiner</MudButton>
+                        break;
+                    case StoreStatus.Active:
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
+                                   OnClick="() => SuspendAsync(context)">Suspendre</MudButton>
+                        break;
+                    case StoreStatus.Suspended:
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                                   OnClick="() => ReactivateAsync(context)">Réactiver</MudButton>
+                        break;
+                    default:
+                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => Select(context.Id)">Voir</MudButton>
+                        break;
+                }
+            </MudTd>
+        </Row>
+    </PagedTable>
+
+    @if (_selectedId is { } selected)
+    {
+        <StoreReviewPanel @ref="_panel" StoreId="selected" OnChanged="OnStoreChanged" OnClose="() => _selectedId = null" />
+    }
+</div>
+
+@code {
+    private sealed record StatusFilter(string Label, StoreStatus? Status, Func<AdminStoreCounts?, int?> Count);
+
+    private static readonly StatusFilter[] Filters =
+    [
+        new("Tous", null, c => c?.All),
+        new("À valider", StoreStatus.Pending, c => c?.Pending),
+        new("Actifs", StoreStatus.Active, c => c?.Active),
+        new("Suspendus", StoreStatus.Suspended, c => c?.Suspended),
+    ];
+
+    private PagedTable<AdminStoreListItem>? _table;
+    private StoreReviewPanel? _panel;
+    private IReadOnlyList<AdminCityResponse> _cities = [];
+    private AdminStoreCounts? _counts;
+    private StoreStatus? _status;
+    private Guid? _cityId;
+    private string? _search;
+    private Guid? _selectedId;
+
+    private string Subtitle => _counts is null
+        ? "Examen et validation des magasins."
+        : $"{_counts.Active} magasin{(_counts.Active > 1 ? "s" : "")} actif{(_counts.Active > 1 ? "s" : "")} · {_counts.Pending} à valider";
+
+    protected override async Task OnInitializedAsync() =>
+        _cities = await Errors.RunAsync(() => ReferenceData.GetCitiesAsync()) ?? [];
+
+    private async Task<PagedResponse<AdminStoreListItem>> LoadAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var response = await StoresApi.GetStoresAsync(_status, _cityId, _search, page, pageSize, cancellationToken);
+        _counts = response.Counts;
+        StateHasChanged(); // compteurs des filtres et sous-titre
+        return response.Page;
+    }
+
+    private Task OnStatusChanged(StoreStatus? status)
+    {
+        _status = status;
+        return _table!.FirstPageAsync();
+    }
+
+    private Task OnCityChanged(Guid? cityId)
+    {
+        _cityId = cityId;
+        return _table!.FirstPageAsync();
+    }
+
+    private Task OnSearchChanged(string? search)
+    {
+        _search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        return _table!.FirstPageAsync();
+    }
+
+    private void OnRowClick(TableRowClickEventArgs<AdminStoreListItem> args)
+    {
+        if (args.Item is not null)
+        {
+            Select(args.Item.Id);
+        }
+    }
+
+    private void Select(Guid id) => _selectedId = id;
+
+    private Task OnStoreChanged(AdminStoreDetailResponse _) => _table!.ReloadAsync();
+
+    private async Task SuspendAsync(AdminStoreListItem store)
+    {
+        if (await Decisions.SuspendAsync(store.Id, store.Name) is not null)
+        {
+            await AfterTableActionAsync(store.Id);
+        }
+    }
+
+    private async Task ReactivateAsync(AdminStoreListItem store)
+    {
+        if (await Decisions.ReactivateAsync(store.Id, store.Name) is not null)
+        {
+            await AfterTableActionAsync(store.Id);
+        }
+    }
+
+    private async Task AfterTableActionAsync(Guid storeId)
+    {
+        await _table!.ReloadAsync();
+        if (_selectedId == storeId && _panel is not null)
+        {
+            await _panel.ReloadAsync();
+        }
+    }
+
+    private static string DateLine(AdminStoreListItem store) => store.Status switch
+    {
+        StoreStatus.Active when store.ValidatedAt is { } validated => $"Depuis le {AdminFormats.ShortDate(validated)}",
+        StoreStatus.Suspended => $"Suspendu le {AdminFormats.ShortDate(store.UpdatedAt)}",
+        StoreStatus.Rejected => $"Refusé le {AdminFormats.ShortDate(store.UpdatedAt)}",
+        _ => $"Inscrit le {AdminFormats.ShortDate(store.CreatedAt)}",
+    };
+}

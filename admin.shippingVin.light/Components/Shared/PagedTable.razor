@@ -39,6 +39,23 @@
     /// <summary>Recharge la page courante (après une action : validation, suppression…).</summary>
     public Task ReloadAsync() => _table?.ReloadServerData() ?? Task.CompletedTask;
 
+    /// <summary>Revient à la 1re page et recharge (après un changement de filtre ou de recherche).</summary>
+    public Task FirstPageAsync()
+    {
+        if (_table is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (_table.CurrentPage == 0)
+        {
+            return _table.ReloadServerData();
+        }
+
+        _table.NavigateTo(0); // recharge les données de la nouvelle page
+        return Task.CompletedTask;
+    }
+
     private async Task<TableData<TItem>> LoadAsync(TableState state, CancellationToken cancellationToken)
     {
         try

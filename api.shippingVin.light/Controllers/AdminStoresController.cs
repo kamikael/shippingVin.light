@@ -19,43 +19,20 @@ namespace api.shippingVin.light.Controllers;
 [Authorize(Roles = AppRoles.Admin)]
 [Produces("application/json")]
 [Tags("Admin · Magasins")]
-public sealed class AdminStoresController(AppDbContext db, TimeProvider time) : ControllerBase
+public sealed class AdminStoresController(AppDbContext db, TimeProvider time, IStoreDecisionNotifier notifier) : ControllerBase
 {
     private static readonly StoreDocumentType[] RequiredDocuments = Enum.GetValues<StoreDocumentType>();
 
+    /// <summary>Tableau A2 : filtres statut / ville / nom, compteurs par statut, pagination.</summary>
     [HttpGet(ApiRoutes.Admin.Stores)]
-    public async Task<IReadOnlyList<AdminStoreListItem>> GetStores(
+    public Task<AdminStoresResponse> GetStores(
         [FromQuery] StoreStatus? status,
         [FromQuery] Guid? cityId,
-        CancellationToken cancellationToken)
-    {
-        var query = db.Stores.AsNoTracking();
-        if (status is not null)
-        {
-            query = query.Where(s => s.Status == status);
-        }
-
-        if (cityId is not null)
-        {
-            query = query.Where(s => s.CityId == cityId);
-        }
-
-        return await query
-            .OrderByDescending(s => s.CreatedAt)
-            .Select(s => new AdminStoreListItem(
-                s.Id,
-                s.Name,
-                s.City.Name,
-                s.Address,
-                s.Status,
-                s.Owner.FullName,
-                s.PhoneNumber,
-                s.Documents.Count,
-                s.RejectionReason,
-                s.CreatedAt,
-                s.ValidatedAt))
-            .ToListAsync(cancellationToken);
-    }
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        AdminStoreQueries.ListAsync(db, status, cityId, search, page, pageSize, cancellationToken);
 
     [HttpGet(ApiRoutes.Admin.StoreById)]
     [ProducesResponseType<AdminStoreDetailResponse>(StatusCodes.Status200OK)]
@@ -84,6 +61,7 @@ public sealed class AdminStoresController(AppDbContext db, TimeProvider time) : 
         store.ValidatedAt = time.GetUtcNow().UtcDateTime;
 
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.NotifyAsync(store, StoreDecision.Approved, cancellationToken);
         return ToDetail(store);
     }
 
@@ -101,6 +79,7 @@ public sealed class AdminStoresController(AppDbContext db, TimeProvider time) : 
         store.RejectionReason = request.Reason.Trim();
 
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.NotifyAsync(store, StoreDecision.Rejected, cancellationToken);
         return ToDetail(store);
     }
 
@@ -115,6 +94,7 @@ public sealed class AdminStoresController(AppDbContext db, TimeProvider time) : 
 
         store.Status = StoreStatus.Suspended;
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.NotifyAsync(store, StoreDecision.Suspended, cancellationToken);
         return ToDetail(store);
     }
 
@@ -128,6 +108,7 @@ public sealed class AdminStoresController(AppDbContext db, TimeProvider time) : 
 
         store.Status = StoreStatus.Active;
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.NotifyAsync(store, StoreDecision.Reactivated, cancellationToken);
         return ToDetail(store);
     }
 

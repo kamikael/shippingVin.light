@@ -8,6 +8,7 @@ using api.shippingVin.light.OpenApi;
 using api.shippingVin.light.RateLimiting;
 using api.shippingVin.light.Settings;
 using api.shippingVin.light.Storage;
+using api.shippingVin.light.Stores;
 using api.shippingVin.light.Validation;
 using shared.shippingVin.light.Storage;
 using FluentValidation;
@@ -86,6 +87,7 @@ builder.Services.AddSingleton<LocalFileStorage>();
 builder.Services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalFileStorage>()); // stockage cloud plus tard : changer cette ligne
 builder.Services.AddSingleton<UploadProcessor>();
 builder.Services.AddSingleton<FileUrls>();
+builder.Services.AddSingleton<IStoreDecisionNotifier, LoggingStoreDecisionNotifier>(); // SHIP-64 : notifications réelles
 
 // ---------- MVC, validation, erreurs ----------
 builder.Services.AddApiRateLimiting(builder.Configuration);
