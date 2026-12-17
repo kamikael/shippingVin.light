@@ -4,5 +4,8 @@
   </Folder>
   <Project Path="admin.shippingVin.light/admin.shippingVin.light.csproj" />
   <Project Path="api.shippingVin.light/api.shippingVin.light.csproj" />
+  <Project Path="mobile.shippingVin.light/mobile.shippingVin.light.csproj">
+    <Deploy />
+  </Project>
   <Project Path="shared.shippingVin.light/shared.shippingVin.light.csproj" />
 </Solution>
