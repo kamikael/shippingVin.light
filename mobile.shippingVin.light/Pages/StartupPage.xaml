@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Démarrage : logo pendant la lecture de la session (stockage sécurisé), puis espace de l'utilisateur ou accueil. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.StartupPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    BackgroundColor="{StaticResource Ink900}">
+    <Grid RowDefinitions="*,Auto" Padding="24,0,24,48">
+        <Image
+            Source="brand_logo.png"
+            WidthRequest="280"
+            HeightRequest="280"
+            Aspect="AspectFit"
+            SemanticProperties.Description="BOIT EXPRESS" />
+        <ActivityIndicator Grid.Row="1" IsRunning="True" Color="{StaticResource Gold300}" />
+    </Grid>
+</ContentPage>

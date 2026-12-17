@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
+using shared.shippingVin.light.Auth;
 
 namespace admin.shippingVin.light.Auth;
 

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Profil (maquette 14), commun aux espaces client, livreur et magasin. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.ProfilePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels"
+    x:DataType="vm:ProfileViewModel"
+    Title="Profil">
+
+    <ContentPage.Resources>
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+        <Style x:Key="Row" TargetType="Grid">
+            <Setter Property="Padding" Value="4,16" />
+            <Setter Property="ColumnSpacing" Value="12" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="*,Auto" Padding="16,8,16,16">
+        <ScrollView>
+            <VerticalStackLayout Spacing="0">
+                <!-- Identité -->
+                <Border Style="{StaticResource CardDark}" Padding="18">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                        <Border WidthRequest="60" HeightRequest="60" StrokeThickness="0" StrokeShape="RoundRectangle 30"
+                                BackgroundColor="{StaticResource Primary}" VerticalOptions="Center">
+                            <Label Text="{Binding Initials}" FontSize="22" FontFamily="MontserratExtraBold" TextColor="{StaticResource OnPrimary}"
+                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                            <Label Text="{Binding FullName}" FontSize="18" FontFamily="MontserratExtraBold" TextColor="{StaticResource Ivory}" />
+                            <Label Text="{Binding Contact}" FontSize="13" TextColor="{StaticResource Smoke}"
+                                   IsVisible="{Binding Contact, Converter={StaticResource IsNotNull}}" />
+                            <Border Style="{StaticResource BadgeSuccess}" HorizontalOptions="Start">
+                                <Label Style="{StaticResource BadgeTextOnDark}" Text="{Binding SpaceLabel}" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <!-- Ville (client) : modifiable -->
+                <Grid Style="{StaticResource Row}" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0" IsVisible="{Binding IsClient}">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ChangeCityCommand}" />
+                    </Grid.GestureRecognizers>
+                    <Label Style="{StaticResource BodyStrong}" Text="Ma ville" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Style="{StaticResource Muted}" Text="{Binding CityName}" VerticalOptions="Center" />
+                    <Label Grid.Column="2" Text="›" FontSize="22" TextColor="{StaticResource TextMuted}" VerticalOptions="Center" />
+                </Grid>
+                <BoxView HeightRequest="1" Color="{StaticResource Divider}" IsVisible="{Binding IsClient}" />
+
+                <!-- Déconnexion -->
+                <Grid Style="{StaticResource Row}" ColumnDefinitions="*,Auto">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding SignOutCommand}" />
+                    </Grid.GestureRecognizers>
+                    <Label Style="{StaticResource BodyStrong}" Text="Se déconnecter" TextColor="{StaticResource Danger}" />
+                    <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="20" />
+                </Grid>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Label Grid.Row="1" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" Text="{Binding Version}" />
+    </Grid>
+</ContentPage>

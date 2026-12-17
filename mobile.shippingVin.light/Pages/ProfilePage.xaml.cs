@@ -2,16 +2,17 @@ using mobile.shippingVin.light.ViewModels;
 
 namespace mobile.shippingVin.light.Pages;
 
-public partial class WelcomePage : ContentPage
+public partial class ProfilePage : ContentPage
 {
-    private readonly WelcomeViewModel _viewModel;
+    private readonly ProfileViewModel _viewModel;
 
-    public WelcomePage(WelcomeViewModel viewModel)
+    public ProfilePage(ProfileViewModel viewModel)
     {
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
     }
 
+    /// <summary>À chaque affichage : la ville a pu changer (écran 04).</summary>
     protected override async void OnAppearing()
     {
         base.OnAppearing();

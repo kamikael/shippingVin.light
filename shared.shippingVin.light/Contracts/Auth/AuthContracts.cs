@@ -22,6 +22,10 @@ public sealed record LogoutRequest(string RefreshToken);
 
 public sealed record UpdateProfileRequest(string FullName);
 
+/// <param name="CityId">Ville active (liste de l'écran 04).</param>
+public sealed record SetCityRequest(Guid CityId);
+
+/// <param name="CityId">Ville du client (écran 04) ; null tant qu'elle n'est pas choisie.</param>
 public sealed record UserProfileResponse(
     Guid Id,
     string FullName,
@@ -29,7 +33,9 @@ public sealed record UserProfileResponse(
     string? PhoneNumber,
     DateOnly? DateOfBirth,
     IReadOnlyList<UserRole> Roles,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    Guid? CityId = null,
+    string? CityName = null);
 
 /// <summary>Jetons renvoyés par l'inscription, la connexion et le rafraîchissement.</summary>
 /// <param name="AccessToken">JWT courte durée, à envoyer dans l'en-tête Authorization: Bearer.</param>

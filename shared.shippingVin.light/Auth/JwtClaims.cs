@@ -2,11 +2,14 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 
-namespace admin.shippingVin.light.Auth;
+using shared.shippingVin.light.Enums;
+
+namespace shared.shippingVin.light.Auth;
 
 /// <summary>
 /// Lit les claims du JWT émis par l'API (sub, name, role…), sans vérifier la signature : la vérification est faite
-/// par l'API à chaque appel. Ici, les claims servent seulement à l'affichage et au routage des pages.
+/// par l'API à chaque appel. Ici, les claims servent seulement à l'affichage et au routage (pages du back office,
+/// choix du Shell dans l'app mobile).
 /// </summary>
 public static class JwtClaims
 {
@@ -37,6 +40,28 @@ public static class JwtClaims
         }
 
         return new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "jwt", nameType: Name, roleType: Role));
+    }
+
+    /// <summary>Rôles portés par le jeton (claim « role », valeur simple ou tableau). Liste vide si le jeton est illisible.</summary>
+    public static IReadOnlyList<UserRole> Roles(string? jwt)
+    {
+        if (string.IsNullOrWhiteSpace(jwt))
+        {
+            return [];
+        }
+
+        try
+        {
+            return ToPrincipal(jwt).FindAll(Role)
+                .Select(c => Enum.TryParse<UserRole>(c.Value, ignoreCase: false, out var role) && Enum.IsDefined(role) ? role : (UserRole?)null)
+                .OfType<UserRole>()
+                .Distinct()
+                .ToList();
+        }
+        catch (Exception e) when (e is FormatException or JsonException or ArgumentException)
+        {
+            return [];
+        }
     }
 
     private static string ValueOf(JsonElement value) =>

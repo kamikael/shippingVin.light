@@ -2,7 +2,9 @@ using Microsoft.Extensions.Logging;
 using System.Net;
 using Refit;
 using shared.shippingVin.light.Api;
+using shared.shippingVin.light.Auth;
 using shared.shippingVin.light.Contracts.Auth;
+using shared.shippingVin.light.Enums;
 using mobile.shippingVin.light.Services.Api;
 
 namespace mobile.shippingVin.light.Services.Auth;
@@ -28,6 +30,30 @@ public sealed class AuthSession(ApiHttpClients clients, SessionStore store, Time
 
     public async Task<bool> IsSignedInAsync() =>
         await store.GetAsync() is { } session && session.RefreshTokenExpiresAt > Now;
+
+    /// <summary>
+    /// Rôles de l'utilisateur connecté, lus dans le JWT (source de vérité de l'API) ; à défaut, ceux du profil enregistré.
+    /// Le JWT peut être expiré : il ne sert ici qu'à choisir l'espace, l'API revérifie à chaque appel.
+    /// </summary>
+    public async Task<IReadOnlyList<UserRole>> GetRolesAsync()
+    {
+        if (await store.GetAsync() is not { } session)
+        {
+            return [];
+        }
+
+        var roles = JwtClaims.Roles(session.AccessToken);
+        return roles.Count > 0 ? roles : session.User.Roles;
+    }
+
+    /// <summary>Met à jour le profil gardé avec la session (ex. ville choisie), sans toucher aux jetons.</summary>
+    public async Task UpdateUserAsync(UserProfileResponse user)
+    {
+        if (await store.GetAsync() is { } session)
+        {
+            await store.SaveAsync(session with { User = user });
+        }
+    }
 
     /// <summary>À appeler après une connexion ou une inscription réussie.</summary>
     public Task SignInAsync(AuthResponse response) => store.SaveAsync(StoredSession.From(response));

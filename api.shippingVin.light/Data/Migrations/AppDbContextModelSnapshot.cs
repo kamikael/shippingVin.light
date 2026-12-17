@@ -484,6 +484,10 @@ namespace api.shippingVin.light.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("access_failed_count");
 
+                    b.Property<Guid?>("CityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("city_id");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text")
@@ -562,6 +566,9 @@ namespace api.shippingVin.light.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_users");
+
+                    b.HasIndex("CityId")
+                        .HasDatabaseName("ix_users_city_id");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
@@ -1022,6 +1029,17 @@ namespace api.shippingVin.light.Data.Migrations
                         .HasConstraintName("fk_refresh_tokens_users_user_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Data.Identity.AppUser", b =>
+                {
+                    b.HasOne("api.shippingVin.light.Cities.City", "City")
+                        .WithMany()
+                        .HasForeignKey("CityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_users_cities_city_id");
+
+                    b.Navigation("City");
                 });
 
             modelBuilder.Entity("api.shippingVin.light.Products.Product", b =>

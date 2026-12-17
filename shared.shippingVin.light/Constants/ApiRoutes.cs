@@ -17,6 +17,7 @@ public static class ApiRoutes
         public const string Refresh = Base + "/refresh";
         public const string Logout = Base + "/logout";
         public const string Me = Base + "/me";
+        public const string MyCity = Me + "/city";
     }
 
     /// <summary>Envoi de fichiers (POST sur Base) et lecture des documents privés.</summary>

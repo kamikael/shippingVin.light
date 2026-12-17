@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Espace magasin : Tableau, Commandes, Produits, Ventes, Profil. -->
+<Shell
+    x:Class="mobile.shippingVin.light.Shells.StoreShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:pages="clr-namespace:mobile.shippingVin.light.Pages"
+    xmlns:store="clr-namespace:mobile.shippingVin.light.Pages.Store"
+    FlyoutBehavior="Disabled">
+    <TabBar>
+        <ShellContent Title="Tableau" Icon="tab_dashboard.png" Route="store-dashboard">
+            <pages:PlaceholderPage Title="Tableau" Message="Le résumé de votre journée (commandes, ventes) apparaîtra ici." />
+        </ShellContent>
+        <ShellContent Title="Commandes" Icon="tab_orders.png" Route="store-orders">
+            <pages:PlaceholderPage Title="Commandes" Message="Les commandes de vos clients apparaîtront ici." />
+        </ShellContent>
+        <ShellContent Title="Produits" Icon="tab_products.png" Route="store-products" ContentTemplate="{DataTemplate store:StoreProductsPage}" />
+        <ShellContent Title="Ventes" Icon="tab_sales.png" Route="store-sales">
+            <pages:PlaceholderPage Title="Ventes" Message="Vos ventes et vos reversements apparaîtront ici." />
+        </ShellContent>
+        <ShellContent Title="Profil" Icon="tab_profile.png" Route="store-profile" ContentTemplate="{DataTemplate pages:ProfilePage}" />
+    </TabBar>
+</Shell>

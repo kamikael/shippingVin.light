@@ -58,6 +58,10 @@
 
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
+		<!-- Logo de l'accueil (même visuel que le démarrage), affiché sur 342 px de large dans la maquette 01. -->
+		<MauiImage Update="Resources\Images\brand_logo.png" BaseSize="342,342" />
+		<!-- Icônes des onglets (teintées par le Shell). -->
+		<MauiImage Update="Resources\Images\tab_*.svg" BaseSize="24,24" />
 		
 		<!-- Custom Fonts -->
 		<MauiFont Include="Resources\Fonts\*" />

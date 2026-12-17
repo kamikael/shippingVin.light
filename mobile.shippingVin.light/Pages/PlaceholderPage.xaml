@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Onglet dont l'écran arrive dans une prochaine version (commandes, missions, ventes…). -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.PlaceholderPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:pages="clr-namespace:mobile.shippingVin.light.Pages"
+    x:DataType="pages:PlaceholderPage"
+    x:Name="Root">
+    <VerticalStackLayout Padding="24" Spacing="10" VerticalOptions="Center" BindingContext="{x:Reference Root}">
+        <Label Style="{StaticResource H2}" HorizontalTextAlignment="Center" Text="{Binding Title}" />
+        <Label Style="{StaticResource Muted}" HorizontalTextAlignment="Center" Text="{Binding Message}" />
+    </VerticalStackLayout>
+</ContentPage>

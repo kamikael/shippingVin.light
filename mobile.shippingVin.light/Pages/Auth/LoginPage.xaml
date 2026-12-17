@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Écran 02 Connexion. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Auth.LoginPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Auth"
+    x:DataType="vm:LoginViewModel"
+    Title="">
+
+    <ContentPage.Resources>
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24,8,24,32" Spacing="0">
+            <Label FontSize="20" FontFamily="MontserratExtraBold">
+                <Label.FormattedText>
+                    <FormattedString>
+                        <Span Text="BOIT " TextColor="{StaticResource TextPrimary}" />
+                        <Span Text="EXPRESS" TextColor="{StaticResource GoldText}" FontAttributes="Italic" />
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
+
+            <Label Style="{StaticResource H1}" Margin="0,32,0,8" Text="{Binding Heading}" />
+            <Label Style="{StaticResource Muted}" Margin="0,0,0,28" Text="{Binding Subtitle}" />
+
+            <VerticalStackLayout Spacing="4">
+                <Label Style="{StaticResource FieldLabel}" Text="Téléphone ou e-mail" />
+                <Border Style="{StaticResource Field}">
+                    <Entry
+                        x:Name="IdentifierEntry"
+                        Text="{Binding Identifier}"
+                        Keyboard="Email"
+                        IsSpellCheckEnabled="False"
+                        IsTextPredictionEnabled="False"
+                        ReturnType="Next"
+                        Completed="OnIdentifierCompleted"
+                        SemanticProperties.Description="Téléphone ou e-mail" />
+                </Border>
+                <Label Style="{StaticResource ErrorText}" Text="{Binding IdentifierError}" IsVisible="{Binding IdentifierError, Converter={StaticResource IsNotNull}}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4" Margin="0,16,0,0">
+                <Label Style="{StaticResource FieldLabel}" Text="Mot de passe" />
+                <Border Style="{StaticResource Field}">
+                    <Entry
+                        x:Name="PasswordEntry"
+                        Text="{Binding Password}"
+                        IsPassword="True"
+                        ReturnType="Go"
+                        ReturnCommand="{Binding SignInCommand}"
+                        SemanticProperties.Description="Mot de passe" />
+                </Border>
+                <Label Style="{StaticResource ErrorText}" Text="{Binding PasswordError}" IsVisible="{Binding PasswordError, Converter={StaticResource IsNotNull}}" />
+            </VerticalStackLayout>
+
+            <Button
+                Style="{StaticResource TextButton}"
+                HorizontalOptions="End"
+                FontSize="13"
+                Text="Mot de passe oublié ?"
+                Command="{Binding ForgotPasswordCommand}" />
+
+            <Label Style="{StaticResource ErrorText}" Margin="0,8,0,0" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+
+            <Grid Margin="0,20,0,0">
+                <Button Text="Se connecter" Command="{Binding SignInCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="{StaticResource OnPrimary}" HeightRequest="24" />
+            </Grid>
+
+            <VerticalStackLayout IsVisible="{Binding CanRegister}" Spacing="0">
+                <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="12" Margin="0,28">
+                    <BoxView HeightRequest="1" Color="{StaticResource Divider}" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Style="{StaticResource Caption}" Text="Pas encore de compte ?" />
+                    <BoxView Grid.Column="2" HeightRequest="1" Color="{StaticResource Divider}" VerticalOptions="Center" />
+                </Grid>
+                <Button Style="{StaticResource SecondaryButton}" Text="Créer un compte" Command="{Binding RegisterCommand}" />
+            </VerticalStackLayout>
+
+            <Label
+                Style="{StaticResource Caption}"
+                Margin="0,32,0,0"
+                HorizontalTextAlignment="Center"
+                Text="En continuant, vous acceptez les conditions d'utilisation et la politique de confidentialité." />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

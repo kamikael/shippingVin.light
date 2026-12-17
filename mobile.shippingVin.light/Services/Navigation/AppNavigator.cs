@@ -1,0 +1,143 @@
+using CommunityToolkit.Maui.Alerts;
+using Microsoft.Extensions.Logging;
+using mobile.shippingVin.light.Services.Auth;
+using mobile.shippingVin.light.Shells;
+using shared.shippingVin.light.Auth;
+using shared.shippingVin.light.Contracts.Auth;
+
+namespace mobile.shippingVin.light.Services.Navigation;
+
+/// <summary>
+/// Aiguillage entre les espaces de l'app : accueil / connexion (AuthShell) puis, selon le rôle du JWT,
+/// ClientShell, DriverShell ou StoreShell. Change la page racine de la fenêtre.
+/// </summary>
+public sealed class AppNavigator
+{
+    public const string AdminNotSupported =
+        "Ce compte est un compte administrateur : utilisez le back office BOIT EXPRESS sur ordinateur.";
+
+    private readonly IServiceProvider _services;
+    private readonly AuthSession _session;
+    private readonly IEnumerable<ISignOutCleanup> _cleanups;
+    private readonly ILogger<AppNavigator> _logger;
+
+    public AppNavigator(IServiceProvider services, AuthSession session, IEnumerable<ISignOutCleanup> cleanups, ILogger<AppNavigator> logger)
+    {
+        _services = services;
+        _session = session;
+        _cleanups = cleanups;
+        _logger = logger;
+
+        // Refresh token expiré ou révoqué pendant l'utilisation : retour à l'accueil.
+        _session.SessionExpired += (_, _) => MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            await CleanUpAsync();
+            ShowAuth();
+            await Toast.Make("Votre session a expiré. Reconnectez-vous.").Show();
+        });
+    }
+
+    /// <summary>
+    /// Démarrage : session gardée (refresh token encore valide) → espace de l'utilisateur, sans appel réseau
+    /// (fonctionne hors ligne) ; sinon accueil. Un jeton révoqué entre-temps sera refusé au premier appel → SessionExpired.
+    /// </summary>
+    public async Task StartAsync()
+    {
+        if (await _session.IsSignedInAsync())
+        {
+            await OpenSpaceAsync();
+            return;
+        }
+
+        if (await _session.GetUserAsync() is not null)
+        {
+            await _session.SignOutAsync(); // session expirée : on nettoie ce qui reste
+            await CleanUpAsync();
+        }
+
+        ShowAuth();
+    }
+
+    /// <summary>Après une connexion ou une inscription réussie.</summary>
+    public async Task SignedInAsync(AuthResponse response)
+    {
+        await _session.SignInAsync(response);
+        await OpenSpaceAsync();
+    }
+
+    /// <summary>Déconnexion : révocation (si réseau), stockage sécurisé, panier et cache vidés, retour à l'accueil.</summary>
+    public async Task SignOutAsync()
+    {
+        await _session.SignOutAsync();
+        await CleanUpAsync();
+        ShowAuth();
+    }
+
+    /// <summary>Ville du client enregistrée à l'inscription : entrée dans l'espace client.</summary>
+    public Task CityChosenAsync() => OpenSpaceAsync();
+
+    private async Task OpenSpaceAsync()
+    {
+        var space = AppSpaces.For(await _session.GetRolesAsync());
+        switch (space)
+        {
+            case AppSpace.Client:
+                if ((await _session.GetUserAsync())?.CityId is null)
+                {
+                    ShowAuth(_services.GetRequiredService<AuthShell>().WithCityOnboarding());
+                }
+                else
+                {
+                    SetRoot(_services.GetRequiredService<ClientShell>());
+                }
+
+                break;
+
+            case AppSpace.Driver:
+                SetRoot(_services.GetRequiredService<DriverShell>());
+                break;
+
+            case AppSpace.Store:
+                SetRoot(_services.GetRequiredService<StoreShell>());
+                break;
+
+            default:
+                _logger.LogInformation("Compte sans espace mobile (administrateur) : déconnexion.");
+                await _session.SignOutAsync();
+                await CleanUpAsync();
+                var shell = ShowAuth();
+                await shell.DisplayAlertAsync("Espace non disponible", AdminNotSupported, "OK");
+                break;
+        }
+    }
+
+    private AuthShell ShowAuth(AuthShell? shell = null)
+    {
+        shell ??= _services.GetRequiredService<AuthShell>();
+        SetRoot(shell);
+        return shell;
+    }
+
+    private static void SetRoot(Page page)
+    {
+        var window = Application.Current?.Windows.FirstOrDefault()
+            ?? throw new InvalidOperationException("Aucune fenêtre ouverte.");
+        window.Page = page;
+    }
+
+    private async Task CleanUpAsync()
+    {
+        foreach (var cleanup in _cleanups)
+        {
+            try
+            {
+                await cleanup.CleanAsync();
+            }
+            catch (Exception ex)
+            {
+                // Un nettoyage raté ne doit pas bloquer la déconnexion.
+                _logger.LogWarning(ex, "Nettoyage {Cleanup} en échec.", cleanup.GetType().Name);
+            }
+        }
+    }
+}

@@ -1,11 +1,16 @@
 using Microsoft.Extensions.Logging;
 using CommunityToolkit.Maui;
 using mobile.shippingVin.light.Pages;
+using mobile.shippingVin.light.Pages.Auth;
 using mobile.shippingVin.light.Pages.Store;
 using mobile.shippingVin.light.Services;
 using mobile.shippingVin.light.Services.Api;
+using mobile.shippingVin.light.Services.Auth;
+using mobile.shippingVin.light.Services.Navigation;
 using mobile.shippingVin.light.Services.Photos;
+using mobile.shippingVin.light.Shells;
 using mobile.shippingVin.light.ViewModels;
+using mobile.shippingVin.light.ViewModels.Auth;
 using mobile.shippingVin.light.ViewModels.Store;
 
 namespace mobile.shippingVin.light;
@@ -44,11 +49,29 @@ public static class MauiProgram
         services.AddSingleton<IPhotoPicker, PhotoPicker>();
         services.AddSingleton<IPhotoUploader, PhotoUploader>();
 
-        // Navigation, pages et ViewModels (une page par écran : transitoires)
-        services.AddSingleton<AppShell>();
+        // Déconnexion : données locales à effacer (le panier ajoutera la sienne).
+        services.AddSingleton<ISignOutCleanup, CacheDirectoryCleanup>();
+
+        // Navigation : un Shell par espace, choisi selon le rôle du JWT (pages et ViewModels transitoires)
+        services.AddSingleton<AppNavigator>();
+        services.AddTransient<AuthShell>();
+        services.AddTransient<ClientShell>();
+        services.AddTransient<DriverShell>();
+        services.AddTransient<StoreShell>();
         services.AddSingleton<ConnectivityBannerViewModel>();
+        services.AddTransient<StartupPage>();
+
+        // Accueil, connexion, inscription, ville (écrans 01 à 04) et profil
         services.AddTransient<WelcomePage>();
         services.AddTransient<WelcomeViewModel>();
+        services.AddTransient<LoginPage>();
+        services.AddTransient<LoginViewModel>();
+        services.AddTransient<RegisterPage>();
+        services.AddTransient<RegisterViewModel>();
+        services.AddTransient<CityPage>();
+        services.AddTransient<CityViewModel>();
+        services.AddTransient<ProfilePage>();
+        services.AddTransient<ProfileViewModel>();
 
         // Espace magasin
         services.AddTransient<StoreProductsPage>();

@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Auth;
+using shared.shippingVin.light.Enums;
 
 namespace api.shippingVin.light.Controllers;
 
@@ -96,6 +97,7 @@ public sealed class AuthController(
     public async Task<UserProfileResponse> GetProfile()
     {
         var user = await GetCurrentUserAsync();
+        await db.LoadCityAsync(user);
         return user.ToProfile(await userManager.GetRolesAsync(user));
     }
 
@@ -109,6 +111,26 @@ public sealed class AuthController(
     {
         var user = await GetCurrentUserAsync();
         user.FullName = request.FullName.Trim();
+        AccountService.ThrowIfFailed(await userManager.UpdateAsync(user));
+
+        await db.LoadCityAsync(user);
+        return user.ToProfile(await userManager.GetRolesAsync(user));
+    }
+
+    /// <summary>Ville du compte (écran 04, puis Profil). Seule une ville active peut être choisie.</summary>
+    [HttpPut(ApiRoutes.Auth.MyCity)]
+    [Authorize]
+    [ProducesResponseType<UserProfileResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<UserProfileResponse> SetCity(SetCityRequest request, CancellationToken cancellationToken)
+    {
+        var city = await db.Cities.SingleOrDefaultAsync(c => c.Id == request.CityId && c.Status == CityStatus.Active, cancellationToken)
+            ?? throw ApiException.BadRequest("Cette ville n'est pas encore desservie. Choisissez une autre ville.", "city_unavailable");
+
+        var user = await GetCurrentUserAsync();
+        user.CityId = city.Id;
+        user.City = city;
         AccountService.ThrowIfFailed(await userManager.UpdateAsync(user));
 
         return user.ToProfile(await userManager.GetRolesAsync(user));

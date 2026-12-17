@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Espace livreur : ouvre directement sur les missions. -->
+<Shell
+    x:Class="mobile.shippingVin.light.Shells.DriverShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:pages="clr-namespace:mobile.shippingVin.light.Pages"
+    FlyoutBehavior="Disabled">
+    <TabBar>
+        <ShellContent Title="Missions" Icon="tab_missions.png" Route="driver-missions">
+            <pages:PlaceholderPage Title="Missions" Message="Vos missions de livraison apparaîtront ici." />
+        </ShellContent>
+        <ShellContent Title="Profil" Icon="tab_profile.png" Route="driver-profile" ContentTemplate="{DataTemplate pages:ProfilePage}" />
+    </TabBar>
+</Shell>

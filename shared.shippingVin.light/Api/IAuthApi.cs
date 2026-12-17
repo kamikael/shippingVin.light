@@ -28,6 +28,11 @@ public interface IAuthApi
     [Headers("Authorization: Bearer")]
     Task<UserProfileResponse> GetProfileAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Ville du compte (écran 04 et Profil) ; ville active uniquement.</summary>
+    [Put("/" + ApiRoutes.Auth.MyCity)]
+    [Headers("Authorization: Bearer")]
+    Task<UserProfileResponse> SetCityAsync([Body] SetCityRequest request, CancellationToken cancellationToken = default);
+
     [Put("/" + ApiRoutes.Auth.Me)]
     [Headers("Authorization: Bearer")]
     Task<UserProfileResponse> UpdateProfileAsync([Body] UpdateProfileRequest request, CancellationToken cancellationToken = default);

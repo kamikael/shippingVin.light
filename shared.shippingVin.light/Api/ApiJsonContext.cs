@@ -26,6 +26,7 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(RefreshTokenRequest))]
 [JsonSerializable(typeof(LogoutRequest))]
 [JsonSerializable(typeof(UpdateProfileRequest))]
+[JsonSerializable(typeof(SetCityRequest))]
 [JsonSerializable(typeof(UserProfileResponse))]
 [JsonSerializable(typeof(AuthResponse))]
 // Catégories, villes, paramètres

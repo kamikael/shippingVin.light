@@ -1,8 +1,41 @@
 namespace mobile.shippingVin.light;
 
-/// <summary>Routes Shell de l'app (enregistrées dans AppShell).</summary>
+/// <summary>Routes Shell de l'app. Racines (« // ») déclarées dans les Shells ; pages empilées enregistrées dans <see cref="RouteRegistry"/>.</summary>
 public static class Routes
 {
+    // Accueil et connexion (AuthShell)
+    public const string Welcome = "welcome";
+    public const string OnboardingCity = "onboarding-city";
+    public const string Login = "login";
+    public const string Register = "register";
+
+    /// <summary>Changement de ville depuis le Profil (page empilée).</summary>
+    public const string ChangeCity = "change-city";
+
+    // Espace magasin
     public const string StoreProducts = "store-products";
     public const string StoreProductForm = "store-product-form";
+
+    /// <summary>Paramètre de <see cref="Login"/> : espace visé depuis les liens « Je suis livreur / un magasin ».</summary>
+    public const string LoginSpaceParameter = "space";
+}
+
+/// <summary>Enregistrement unique (global) des pages empilées.</summary>
+public static class RouteRegistry
+{
+    private static bool _registered;
+
+    public static void RegisterOnce()
+    {
+        if (_registered)
+        {
+            return;
+        }
+
+        _registered = true;
+        Routing.RegisterRoute(Routes.Login, typeof(Pages.Auth.LoginPage));
+        Routing.RegisterRoute(Routes.Register, typeof(Pages.Auth.RegisterPage));
+        Routing.RegisterRoute(Routes.ChangeCity, typeof(Pages.Auth.CityPage));
+        Routing.RegisterRoute(Routes.StoreProductForm, typeof(Pages.Store.StoreProductFormPage));
+    }
 }

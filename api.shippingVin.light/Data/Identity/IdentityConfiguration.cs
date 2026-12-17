@@ -18,6 +18,9 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 
         // Connexion possible par téléphone : un numéro = un compte.
         builder.HasIndex(u => u.PhoneNumber).IsUnique();
+
+        // Ville du client : une ville choisie par des clients ne peut pas être supprimée (la passer en « Inactive »).
+        builder.HasOne(u => u.City).WithMany().HasForeignKey(u => u.CityId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

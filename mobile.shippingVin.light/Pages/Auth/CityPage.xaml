@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Écran 04 Choix de la ville : villes actives, pas de quartier ni de géolocalisation ici. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Auth.CityPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Auth"
+    x:DataType="vm:CityViewModel"
+    Title="">
+
+    <ContentPage.Resources>
+        <toolkit:InvertedBoolConverter x:Key="InvertBool" />
+        <Style x:Key="CityCard" TargetType="Border">
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Stroke" Value="{StaticResource DividerBrush}" />
+            <Setter Property="BackgroundColor" Value="{StaticResource White}" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="*,Auto" Padding="24,0,24,24">
+        <ScrollView>
+            <VerticalStackLayout Spacing="12">
+                <Label Style="{StaticResource H1}" Text="Dans quelle ville êtes-vous ?" />
+                <Label Style="{StaticResource Muted}" Margin="0,0,0,12" Text="Vous verrez tous les magasins partenaires de votre ville." />
+
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Cities}" Spacing="12">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CityChoice">
+                            <Border Style="{StaticResource CityCard}" SemanticProperties.Description="{Binding Name}">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="Stroke" Value="{StaticResource Accent}" />
+                                        <Setter Property="StrokeThickness" Value="2" />
+                                        <Setter Property="BackgroundColor" Value="{StaticResource Cream100}" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Command="{Binding SelectCommand, Source={RelativeSource AncestorType={x:Type vm:CityViewModel}}, x:DataType=vm:CityViewModel}"
+                                        CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <RadioButton IsChecked="{Binding IsSelected}" InputTransparent="True" VerticalOptions="Center" />
+                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                        <Label FontSize="17" FontFamily="MontserratExtraBold" Text="{Binding Name}" />
+                                        <Label Style="{StaticResource Caption}" Text="Disponible" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <Label Style="{StaticResource Muted}" IsVisible="{Binding IsEmpty}" Text="Aucune ville n'est encore desservie. Revenez bientôt !" />
+
+                <!-- Villes pas encore ouvertes : information seulement. -->
+                <Border Style="{StaticResource CityCard}" Opacity="0.6" IsVisible="{Binding IsLoaded}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <RadioButton IsEnabled="False" InputTransparent="True" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label FontSize="17" FontFamily="MontserratBold" TextColor="{StaticResource TextMuted}" Text="Autres villes" />
+                            <Label Style="{StaticResource Caption}" Text="Bientôt disponible" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <Border BackgroundColor="{StaticResource Cream100}" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="14" Margin="0,12,0,0">
+                    <Label FontSize="13" Text="Votre position exacte vous sera demandée seulement au moment de vous faire livrer." />
+                </Border>
+
+                <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+                <!-- « Réessayer » seulement si la liste n'a pas pu être chargée. -->
+                <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" HorizontalOptions="Start"
+                        IsVisible="False" Command="{Binding LoadCommand}">
+                    <Button.Triggers>
+                        <MultiTrigger TargetType="Button">
+                            <MultiTrigger.Conditions>
+                                <BindingCondition Binding="{Binding HasError}" Value="True" />
+                                <BindingCondition Binding="{Binding IsLoaded}" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter Property="IsVisible" Value="True" />
+                        </MultiTrigger>
+                    </Button.Triggers>
+                </Button>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="1" Spacing="4" Padding="0,12,0,0">
+            <Button Text="{Binding SubmitText}" Command="{Binding SubmitCommand}" IsEnabled="{Binding IsNotBusy}" />
+            <Button Style="{StaticResource TextButton}" FontSize="13" Text="Ce n'est pas mon compte · Se déconnecter"
+                    IsVisible="{Binding IsChange, Converter={StaticResource InvertBool}}" Command="{Binding SignOutCommand}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

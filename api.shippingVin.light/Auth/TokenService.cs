@@ -119,6 +119,7 @@ public sealed class TokenService(
     private async Task<AuthResponse> BuildResponseAsync(AppUser user, string rawRefresh, RefreshToken refresh, DateTime now)
     {
         var roles = await userManager.GetRolesAsync(user);
+        await db.LoadCityAsync(user);
         var accessExpiresAt = now.AddMinutes(_jwt.AccessTokenMinutes);
         var accessToken = CreateAccessToken(user, roles, now, accessExpiresAt);
 

@@ -6,6 +6,7 @@ using admin.shippingVin.light.Auth;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using shared.shippingVin.light.Api;
+using shared.shippingVin.light.Auth;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Admin;
 using shared.shippingVin.light.Contracts.Auth;

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Écran 03 Inscription client : erreurs sous chaque champ ; l'âge minimum est contrôlé par l'API (paramètre du back office). -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Auth.RegisterPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Auth"
+    x:DataType="vm:RegisterViewModel"
+    Title="">
+
+    <ContentPage.Resources>
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24,0,24,32" Spacing="12">
+            <Label Style="{StaticResource H1}" Text="Créer mon compte" />
+            <Label Style="{StaticResource Muted}" Margin="0,0,0,8" Text="Quelques informations pour vous livrer en toute sécurité." />
+
+            <VerticalStackLayout Spacing="4">
+                <Label Style="{StaticResource FieldLabel}" Text="Nom complet" />
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding FullName}" Keyboard="Text" MaxLength="150" ReturnType="Next" SemanticProperties.Description="Nom complet" />
+                </Border>
+                <Label Style="{StaticResource ErrorText}" Text="{Binding FullNameError}" IsVisible="{Binding FullNameError, Converter={StaticResource IsNotNull}}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Style="{StaticResource FieldLabel}" Text="Téléphone" />
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding PhoneNumber}" Keyboard="Telephone" Placeholder="+237 6 77 45 89 12" MaxLength="20" ReturnType="Next" SemanticProperties.Description="Téléphone" />
+                </Border>
+                <Label Style="{StaticResource ErrorText}" Text="{Binding PhoneNumberError}" IsVisible="{Binding PhoneNumberError, Converter={StaticResource IsNotNull}}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Style="{StaticResource FieldLabel}" Text="E-mail" />
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding Email}" Keyboard="Email" MaxLength="256" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" ReturnType="Next" SemanticProperties.Description="E-mail" />
+                </Border>
+                <Label Style="{StaticResource ErrorText}" Text="{Binding EmailError}" IsVisible="{Binding EmailError, Converter={StaticResource IsNotNull}}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Style="{StaticResource FieldLabel}" Text="Date de naissance" />
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding BirthDay}" Placeholder="JJ" Keyboard="Numeric" MaxLength="2" HorizontalTextAlignment="Center" SemanticProperties.Description="Jour de naissance" />
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding BirthMonth}" Placeholder="MM" Keyboard="Numeric" MaxLength="2" HorizontalTextAlignment="Center" SemanticProperties.Description="Mois de naissance" />
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource Field}">
+                        <Entry Text="{Binding BirthYear}" Placeholder="AAAA" Keyboard="Numeric" MaxLength="4" HorizontalTextAlignment="Center" SemanticProperties.Description="Année de naissance" />
+                    </Border>
+                </Grid>
+                <Label Style="{StaticResource Caption}" Text="Vous devez avoir l'âge légal pour commander." />
+                <!-- Refus pour âge insuffisant (« Vous devez avoir au moins 18 ans… ») : bien visible sous la date. -->
+                <Label Style="{StaticResource ErrorText}" Text="{Binding DateOfBirthError}" IsVisible="{Binding DateOfBirthError, Converter={StaticResource IsNotNull}}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Style="{StaticResource FieldLabel}" Text="Mot de passe" />
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding Password}" IsPassword="True" ReturnType="Done" SemanticProperties.Description="Mot de passe" />
+                </Border>
+                <Label Style="{StaticResource Caption}" Text="8 caractères minimum, avec au moins une lettre et un chiffre." />
+                <Label Style="{StaticResource ErrorText}" Text="{Binding PasswordError}" IsVisible="{Binding PasswordError, Converter={StaticResource IsNotNull}}" />
+            </VerticalStackLayout>
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,6,0,0">
+                <CheckBox IsChecked="{Binding AcceptTerms}" VerticalOptions="Start" SemanticProperties.Description="Je certifie être majeur(e) et j'accepte les conditions d'utilisation" />
+                <Label Grid.Column="1" FontSize="13" VerticalOptions="Center"
+                       Text="Je certifie être majeur(e) et j'accepte les conditions d'utilisation. Une pièce d'identité me sera demandée à la livraison.">
+                    <Label.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnTermsTapped" />
+                    </Label.GestureRecognizers>
+                </Label>
+            </Grid>
+            <Label Style="{StaticResource ErrorText}" Text="{Binding AcceptTermsError}" IsVisible="{Binding AcceptTermsError, Converter={StaticResource IsNotNull}}" />
+
+            <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+
+            <Grid Margin="0,12,0,0">
+                <Button Text="Créer mon compte" Command="{Binding RegisterCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="{StaticResource OnPrimary}" HeightRequest="24" />
+            </Grid>
+
+            <Button Style="{StaticResource TextButton}" Text="J'ai déjà un compte" Command="{Binding LoginCommand}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

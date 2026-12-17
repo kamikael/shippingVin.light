@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Espace client : Accueil, Commandes, Profil. -->
+<Shell
+    x:Class="mobile.shippingVin.light.Shells.ClientShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:pages="clr-namespace:mobile.shippingVin.light.Pages"
+    FlyoutBehavior="Disabled">
+    <TabBar>
+        <ShellContent Title="Accueil" Icon="tab_home.png" Route="client-home">
+            <pages:PlaceholderPage Title="Accueil" Message="Les magasins de votre ville arrivent ici très bientôt." />
+        </ShellContent>
+        <ShellContent Title="Commandes" Icon="tab_orders.png" Route="client-orders">
+            <pages:PlaceholderPage Title="Commandes" Message="Vos commandes et leur suivi apparaîtront ici." />
+        </ShellContent>
+        <ShellContent Title="Profil" Icon="tab_profile.png" Route="client-profile" ContentTemplate="{DataTemplate pages:ProfilePage}" />
+    </TabBar>
+</Shell>

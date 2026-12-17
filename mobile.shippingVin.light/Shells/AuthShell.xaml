@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Avant la connexion : Bienvenue (01) → Connexion (02) / Inscription (03) ; choix de la ville (04) après l'inscription. -->
+<Shell
+    x:Class="mobile.shippingVin.light.Shells.AuthShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:auth="clr-namespace:mobile.shippingVin.light.Pages.Auth"
+    FlyoutBehavior="Disabled"
+    Shell.TabBarIsVisible="False">
+
+    <ShellItem x:Name="WelcomeItem" Route="welcome">
+        <ShellContent ContentTemplate="{DataTemplate auth:WelcomePage}" />
+    </ShellItem>
+
+    <!-- Racine (pas de retour vers l'inscription : le compte est déjà créé). -->
+    <ShellItem x:Name="CityItem" Route="onboarding-city">
+        <ShellContent ContentTemplate="{DataTemplate auth:CityPage}" />
+    </ShellItem>
+</Shell>

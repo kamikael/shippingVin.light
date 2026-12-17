@@ -50,6 +50,33 @@ public static class ApiErrors
         return errors;
     }
 
+    /// <summary>Code d'erreur métier de l'API (extension « code » du ProblemDetails, ex. « phone_taken »), ou null.</summary>
+    public static string? Code(Exception exception)
+    {
+        if (exception is not ApiException { Content: { Length: > 0 } content })
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("code", out var code)
+                && code.ValueKind == JsonValueKind.String
+                    ? code.GetString()
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Message (« title ») renvoyé par l'API pour une erreur métier, ou null.</summary>
+    public static string? Title(Exception exception) =>
+        exception is ApiException api ? ReadProblem(api.Content).Title : null;
+
     private static string DescribeApiError(ApiException exception)
     {
         var (title, fieldErrors) = ReadProblem(exception.Content);

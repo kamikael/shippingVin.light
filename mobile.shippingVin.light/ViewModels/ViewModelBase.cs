@@ -43,6 +43,33 @@ public abstract partial class ViewModelBase(IApiErrorPresenter errors) : Observa
         }
     }
 
+    /// <summary>
+    /// Envoi d'un formulaire : comme <see cref="RunAsync{T}(Func{Task{T}})"/>, mais <paramref name="handle"/> traite
+    /// d'abord l'erreur (ex. erreurs de validation affichées sous les champs) ; s'il renvoie false, message général.
+    /// </summary>
+    protected async Task<T?> SubmitAsync<T>(Func<Task<T>> call, Func<Exception, bool> handle)
+    {
+        IsBusy = true;
+        ErrorMessage = null;
+        try
+        {
+            return await call();
+        }
+        catch (Exception ex) when (ApiErrors.IsCancellation(ex) || ApiErrors.Describe(ex) is not null)
+        {
+            if (!ApiErrors.IsCancellation(ex) && !handle(ex))
+            {
+                ErrorMessage = await errors.ShowAsync(ex);
+            }
+
+            return default;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     protected async Task<bool> RunAsync(Func<Task> call) =>
         await RunAsync(async () =>
         {
