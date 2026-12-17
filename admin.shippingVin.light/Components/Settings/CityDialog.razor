@@ -1,0 +1,103 @@
+@* Ajout ou modification d'une ville (écran A6). Enregistre directement et renvoie la ville à jour. *@
+@using shared.shippingVin.light.Contracts.Cities
+@inject IAdminReferenceDataApi ReferenceData
+@inject ApiErrorHandler Errors
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h3">@(City is null ? "Ajouter une ville" : $"Modifier {City.Name}")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <div class="be-form">
+            <MudTextField T="string" @bind-Value="_name" Label="Nom de la ville" Variant="Variant.Outlined" Required="true"
+                          MaxLength="80" Error="@(_errors.ContainsKey("Name"))" ErrorText="@Error("Name")" />
+            <MudNumericField T="decimal?" @bind-Value="_fee" Label="Frais de livraison" Variant="Variant.Outlined"
+                             Adornment="Adornment.End" AdornmentText="FCFA" HideSpinButtons="true" Format="N0" Culture="@French"
+                             Error="@(_errors.ContainsKey("DeliveryFee"))" ErrorText="@Error("DeliveryFee")" />
+            <MudSelect T="CityStatus" @bind-Value="_status" Label="Statut" Variant="Variant.Outlined">
+                <MudSelectItem Value="CityStatus.Active">Active : visible dans l'app</MudSelectItem>
+                <MudSelectItem Value="CityStatus.ComingSoon">Bientôt : annoncée, pas encore ouverte</MudSelectItem>
+                <MudSelectItem Value="CityStatus.Inactive">Inactive : masquée</MudSelectItem>
+            </MudSelect>
+            <div class="be-form__row">
+                <MudNumericField T="double?" @bind-Value="_latitude" Label="Latitude du centre" Variant="Variant.Outlined" HideSpinButtons="true"
+                                 Error="@(_errors.ContainsKey("Latitude"))" ErrorText="@Error("Latitude")" HelperText="Ex. 4,0511" Culture="@French" />
+                <MudNumericField T="double?" @bind-Value="_longitude" Label="Longitude du centre" Variant="Variant.Outlined" HideSpinButtons="true"
+                                 Error="@(_errors.ContainsKey("Longitude"))" ErrorText="@Error("Longitude")" HelperText="Ex. 9,7679" Culture="@French" />
+            </div>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="() => Dialog.Cancel()">Annuler</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveAsync">Enregistrer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly System.Globalization.CultureInfo French = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    /// <summary>null : nouvelle ville.</summary>
+    [Parameter] public AdminCityResponse? City { get; set; }
+
+    private string? _name;
+    private decimal? _fee;
+    private CityStatus _status = CityStatus.ComingSoon;
+    private double? _latitude;
+    private double? _longitude;
+    private Dictionary<string, string> _errors = new(StringComparer.OrdinalIgnoreCase);
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        if (City is { } c)
+        {
+            (_name, _fee, _status, _latitude, _longitude) = (c.Name, c.DeliveryFee, c.Status, c.Latitude, c.Longitude);
+        }
+    }
+
+    private string? Error(string field) => _errors.GetValueOrDefault(field);
+
+    private bool Validate()
+    {
+        _errors = new(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(_name)) _errors["Name"] = "Le nom de la ville est obligatoire.";
+        if (_fee is null) _errors["DeliveryFee"] = "Indiquez les frais de livraison (0 si gratuits).";
+        else if (_fee < 0) _errors["DeliveryFee"] = "Les frais de livraison ne peuvent pas être négatifs.";
+        else if (_fee != decimal.Truncate(_fee.Value)) _errors["DeliveryFee"] = "Les frais sont en FCFA, sans décimales.";
+        if (_latitude is null or < -90 or > 90) _errors["Latitude"] = "Latitude invalide (entre -90 et 90).";
+        if (_longitude is null or < -180 or > 180) _errors["Longitude"] = "Longitude invalide (entre -180 et 180).";
+        return _errors.Count == 0;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!Validate())
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var request = new SaveCityRequest(_name!.Trim(), _fee!.Value, _status, _latitude!.Value, _longitude!.Value,
+                City?.CountryCode, City?.TimeZoneId);
+            var saved = City is null
+                ? await ReferenceData.CreateCityAsync(request)
+                : await ReferenceData.UpdateCityAsync(City.Id, request);
+            Dialog.Close(DialogResult.Ok(saved));
+        }
+        catch (Exception ex) when (ApiErrors.FieldErrors(ex) is { Count: > 0 } fields)
+        {
+            _errors = new(fields, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (Errors.Handle(ex))
+        {
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

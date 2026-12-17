@@ -33,12 +33,14 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(IReadOnlyList<AdminCategoryResponse>))]
 [JsonSerializable(typeof(AdminCategoryResponse))]
 [JsonSerializable(typeof(SaveCategoryRequest))]
+[JsonSerializable(typeof(ReorderCategoriesRequest))]
 [JsonSerializable(typeof(IReadOnlyList<CityResponse>))]
 [JsonSerializable(typeof(IReadOnlyList<AdminCityResponse>))]
 [JsonSerializable(typeof(AdminCityResponse))]
 [JsonSerializable(typeof(SaveCityRequest))]
 [JsonSerializable(typeof(PlatformSettingsResponse))]
 [JsonSerializable(typeof(UpdatePlatformSettingsRequest))]
+[JsonSerializable(typeof(IReadOnlyList<PaymentMethodResponse>))]
 // Fichiers
 [JsonSerializable(typeof(FileUploadResponse))]
 // Magasins

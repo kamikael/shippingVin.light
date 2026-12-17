@@ -7,5 +7,8 @@ public sealed record CategoryResponse(Guid Id, string Name, CategoryGroup Group,
 
 public sealed record AdminCategoryResponse(Guid Id, string Name, CategoryGroup Group, int DisplayOrder, bool IsActive);
 
+/// <param name="CategoryIds">Toutes les catégories, dans le nouvel ordre d'affichage.</param>
+public sealed record ReorderCategoriesRequest(IReadOnlyList<Guid> CategoryIds);
+
 /// <summary>Création ou modification d'une catégorie.</summary>
 public sealed record SaveCategoryRequest(string Name, CategoryGroup Group, int DisplayOrder, bool IsActive);

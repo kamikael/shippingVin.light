@@ -8,6 +8,7 @@ namespace shared.shippingVin.light.Contracts.Cities;
 public sealed record CityResponse(Guid Id, string Name, string CountryCode, decimal DeliveryFee, double Latitude, double Longitude);
 
 /// <summary>Ville vue par l'admin (écran A6), tous statuts confondus.</summary>
+/// <param name="DriversCount">Livreurs de la ville ; null tant que les livreurs n'existent pas (affiché « — »).</param>
 public sealed record AdminCityResponse(
     Guid Id,
     string Name,
@@ -17,7 +18,8 @@ public sealed record AdminCityResponse(
     CityStatus Status,
     double Latitude,
     double Longitude,
-    int StoresCount);
+    int StoresCount,
+    int? DriversCount);
 
 /// <summary>Création ou modification d'une ville.</summary>
 /// <param name="DeliveryFee">FCFA, sans décimales.</param>

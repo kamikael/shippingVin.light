@@ -1,0 +1,79 @@
+@* Ajout ou renommage d'une catégorie (écran A6). Enregistre directement et renvoie la catégorie à jour. *@
+@using shared.shippingVin.light.Contracts.Catalog
+@inject IAdminReferenceDataApi ReferenceData
+@inject ApiErrorHandler Errors
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h3">@(Category is null ? "Nouvelle catégorie" : "Modifier la catégorie")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <div class="be-form">
+            <MudTextField T="string" @bind-Value="_name" Label="Nom" Variant="Variant.Outlined" MaxLength="60" Immediate="true"
+                          Error="@(_error is not null)" ErrorText="@_error" />
+            <MudSelect T="CategoryGroup" @bind-Value="_group" Label="Filtre de l'app" Variant="Variant.Outlined"
+                       HelperText="Sous quel filtre la catégorie apparaît pour les clients.">
+                <MudSelectItem Value="CategoryGroup.Wine">Vins</MudSelectItem>
+                <MudSelectItem Value="CategoryGroup.Beer">Bières</MudSelectItem>
+                <MudSelectItem Value="CategoryGroup.Champagne">Champagnes</MudSelectItem>
+                <MudSelectItem Value="CategoryGroup.Other">Autre (visible dans « Tout »)</MudSelectItem>
+            </MudSelect>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="() => Dialog.Cancel()">Annuler</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveAsync">Enregistrer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    /// <summary>null : nouvelle catégorie (placée en dernier).</summary>
+    [Parameter] public AdminCategoryResponse? Category { get; set; }
+
+    [Parameter] public string? InitialName { get; set; }
+    [Parameter] public int NextDisplayOrder { get; set; }
+
+    private string? _name;
+    private CategoryGroup _group = CategoryGroup.Wine;
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        _name = Category?.Name ?? InitialName;
+        _group = Category?.Group ?? CategoryGroup.Wine;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            _error = "Le nom de la catégorie est obligatoire.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var request = new SaveCategoryRequest(_name.Trim(), _group, Category?.DisplayOrder ?? NextDisplayOrder, Category?.IsActive ?? true);
+            var saved = Category is null
+                ? await ReferenceData.CreateCategoryAsync(request)
+                : await ReferenceData.UpdateCategoryAsync(Category.Id, request);
+            Dialog.Close(DialogResult.Ok(saved));
+        }
+        catch (Exception ex) when (ApiErrors.FieldErrors(ex) is { Count: > 0 } fields)
+        {
+            _error = fields.Values.First();
+        }
+        catch (Exception ex) when (Errors.Describe(ex) is { } message)
+        {
+            _error = message; // ex. « La catégorie « Bière » existe déjà. »
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

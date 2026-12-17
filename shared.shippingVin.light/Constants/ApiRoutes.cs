@@ -75,6 +75,9 @@ public static class ApiRoutes
         public const string Initiate = Root + "/orders/{id}/pay";
         public const string Webhook = Base + "/webhooks/{provider}";
 
+        /// <summary>Moyens de paiement activés (écran 09).</summary>
+        public const string Methods = Base + "/methods";
+
         public static string InitiateFor(Guid orderId) => $"{Root}/orders/{orderId}/pay";
     }
 
@@ -163,6 +166,7 @@ public static class ApiRoutes
         public const string CityById = Cities + "/{id}";
         public const string Categories = Base + "/categories";
         public const string CategoryById = Categories + "/{id}";
+        public const string CategoriesOrder = Categories + "/order";
         public const string Settings = Base + "/settings";
 
         public static string StoreFor(Guid id) => $"{Stores}/{id}";

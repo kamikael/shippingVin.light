@@ -1,20 +1,22 @@
 using api.shippingVin.light.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using api.shippingVin.light.Settings;
 using Microsoft.EntityFrameworkCore;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Catalog;
 using shared.shippingVin.light.Contracts.Cities;
+using shared.shippingVin.light.Contracts.Settings;
 using shared.shippingVin.light.Enums;
 
 namespace api.shippingVin.light.Controllers;
 
-/// <summary>Données de référence publiques : villes actives et catégories actives.</summary>
+/// <summary>Données de référence publiques : villes actives, catégories actives, moyens de paiement activés.</summary>
 [ApiController]
 [AllowAnonymous]
 [Produces("application/json")]
 [Tags("Référentiels")]
-public sealed class ReferenceDataController(AppDbContext db) : ControllerBase
+public sealed class ReferenceDataController(AppDbContext db, ISettingsService settings) : ControllerBase
 {
     /// <summary>Villes actives uniquement (écran 04). Les villes « bientôt » ou inactives ne sont jamais renvoyées.</summary>
     [HttpGet(ApiRoutes.Cities.Base)]
@@ -33,4 +35,17 @@ public sealed class ReferenceDataController(AppDbContext db) : ControllerBase
             .OrderBy(c => c.DisplayOrder).ThenBy(c => c.Name)
             .Select(c => new CategoryResponse(c.Id, c.Name, c.Group, c.DisplayOrder))
             .ToListAsync(cancellationToken);
+
+    /// <summary>
+    /// Moyens de paiement activés dans le back office (écran 09). Un moyen désactivé disparaît dès la modification :
+    /// le cache des paramètres est vidé à chaque enregistrement.
+    /// </summary>
+    [HttpGet(ApiRoutes.Payments.Methods)]
+    public async Task<IReadOnlyList<PaymentMethodResponse>> GetPaymentMethods(CancellationToken cancellationToken)
+    {
+        var current = await settings.GetAsync(cancellationToken);
+        return PaymentMethods.All
+            .Where(m => current.IsEnabled(m.Method))
+            .ToList();
+    }
 }

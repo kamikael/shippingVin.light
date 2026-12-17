@@ -36,6 +36,10 @@ public interface IAdminReferenceDataApi
     [Put("/" + ApiRoutes.Admin.CategoryById)]
     Task<AdminCategoryResponse> UpdateCategoryAsync(Guid id, [Body] SaveCategoryRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Nouvel ordre d'affichage (puces de l'écran A6) : toutes les catégories, chacune une fois.</summary>
+    [Put("/" + ApiRoutes.Admin.CategoriesOrder)]
+    Task<IReadOnlyList<AdminCategoryResponse>> ReorderCategoriesAsync([Body] ReorderCategoriesRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>409 si la catégorie est utilisée : la désactiver à la place.</summary>
     [Delete("/" + ApiRoutes.Admin.CategoryById)]
     Task DeleteCategoryAsync(Guid id, CancellationToken cancellationToken = default);

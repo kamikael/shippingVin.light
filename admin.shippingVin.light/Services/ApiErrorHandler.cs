@@ -68,11 +68,14 @@ public sealed class ApiErrorHandler(ISnackbar snackbar, ILogger<ApiErrorHandler>
         return message is "Vous n'avez pas accès à cette action." ? "Action réservée aux administrateurs." : message;
     }
 
-    private void ShowSuccess(string? message)
+    public void ShowSuccess(string? message)
     {
         if (message is not null)
         {
             snackbar.Add(message, Severity.Success);
         }
     }
+
+    /// <summary>Saisie refusée (valeur invalide) : message d'avertissement, le détail est sous chaque champ.</summary>
+    public void ShowValidation(string message) => snackbar.Add(message, Severity.Warning);
 }

@@ -71,6 +71,17 @@ public sealed class SettingsService(AppDbContext db, IMemoryCache cache) : ISett
         s.UpdatedBy?.FullName);
 }
 
+/// <summary>Moyens de paiement et leur libellé, dans l'ordre d'affichage de l'écran 09.</summary>
+public static class PaymentMethods
+{
+    public static readonly IReadOnlyList<PaymentMethodResponse> All =
+    [
+        new(PaymentMethod.MtnMobileMoney, "MTN Mobile Money"),
+        new(PaymentMethod.OrangeMoney, "Orange Money"),
+        new(PaymentMethod.CashOnDelivery, "Paiement à la livraison"),
+    ];
+}
+
 public static class PlatformSettingsExtensions
 {
     public static bool IsEnabled(this PlatformSettingsResponse settings, PaymentMethod method) => method switch

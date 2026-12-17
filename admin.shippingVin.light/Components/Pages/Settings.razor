@@ -1,7 +1,437 @@
 @page "/parametres"
+@using System.Globalization
+@using admin.shippingVin.light.Components.Settings
+@using shared.shippingVin.light.Contracts.Catalog
+@using shared.shippingVin.light.Contracts.Cities
+@using shared.shippingVin.light.Contracts.Settings
+@inject IAdminReferenceDataApi ReferenceData
+@inject ApiErrorHandler Errors
+@inject IDialogService Dialogs
 
 <PageTitle>Villes et paramètres · BOIT EXPRESS</PageTitle>
 
-<PageHeader Title="Villes et paramètres" Subtitle="Villes desservies, catégories, commission, âge minimum et délais." />
+<NavigationLock ConfirmExternalNavigation="IsDirty" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
 
-<ComingSoon />
+<PageHeader Title="Villes et paramètres" Subtitle="Réglages appliqués à toute l'application">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsDirty || _saving)" OnClick="SaveAsync"
+                   title="@(IsDirty ? null : "Aucune modification à enregistrer")">
+            Enregistrer les modifications
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_settings is not null)
+{
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="be-history">
+        Paramètres modifiés le @AdminFormats.DateAndTime(_settings.UpdatedAt) par @(_settings.UpdatedByName ?? "l'installation initiale").
+        @if (IsDirty)
+        {
+            <strong class="be-history__dirty"> · Modifications non enregistrées</strong>
+        }
+    </MudText>
+}
+
+<div class="be-settings">
+    @* ---------- Villes ---------- *@
+    <section class="be-card be-settings__cities">
+        <div class="be-card__header">
+            <MudText Typo="Typo.h2">Villes desservies</MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => EditCityAsync(null)">
+                Ajouter une ville
+            </MudButton>
+        </div>
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="be-simple-table">
+            <thead>
+                <tr><th>Ville</th><th class="be-num">Frais de livraison</th><th class="be-num">Magasins</th><th class="be-num">Livreurs</th><th>Statut</th><th><span class="be-sr-only">Modifier</span></th></tr>
+            </thead>
+            <tbody>
+                @if (_cities is null)
+                {
+                    <tr><td colspan="6"><MudText Color="Color.Secondary">Chargement…</MudText></td></tr>
+                }
+                else if (_cities.Count == 0)
+                {
+                    <tr><td colspan="6"><MudText Color="Color.Secondary">Aucune ville.</MudText></td></tr>
+                }
+                else
+                {
+                    @foreach (var city in _cities)
+                    {
+                        <tr>
+                            <th scope="row">@city.Name</th>
+                            <td class="be-num">@Fcfa(city.DeliveryFee)</td>
+                            <td class="be-num">@city.StoresCount</td>
+                            <td class="be-num">@(city.DriversCount?.ToString() ?? "—")</td>
+                            <td><StatusBadge CityStatus="city.Status" /></td>
+                            <td class="be-num">
+                                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => EditCityAsync(city)"
+                                               aria-label="@($"Modifier {city.Name}")" />
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </MudSimpleTable>
+    </section>
+
+    @if (_form is not null)
+    {
+        @* ---------- Commission et règles ---------- *@
+        <section class="be-card">
+            <MudText Typo="Typo.h2" Class="mb-3">Commission et règles</MudText>
+            <div class="be-form">
+                <MudNumericField T="decimal?" Value="_form.CommissionPercent" ValueChanged="v => Set(() => _form.CommissionPercent = v)"
+                                 Label="Commission sur chaque vente" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentText="%"
+                                 HideSpinButtons="true" Culture="@French" Immediate="true"
+                                 Error="@HasError(nameof(UpdatePlatformSettingsRequest.CommissionPercent))"
+                                 ErrorText="@Error(nameof(UpdatePlatformSettingsRequest.CommissionPercent))"
+                                 HelperText="S'applique aux nouvelles commandes uniquement." />
+                <MudNumericField T="int?" Value="_form.MinimumAge" ValueChanged="v => Set(() => _form.MinimumAge = v)"
+                                 Label="Âge minimum pour commander" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentText="ans"
+                                 HideSpinButtons="true" Immediate="true"
+                                 Error="@HasError(nameof(UpdatePlatformSettingsRequest.MinimumAge))"
+                                 ErrorText="@Error(nameof(UpdatePlatformSettingsRequest.MinimumAge))" />
+                <MudNumericField T="int?" Value="_form.StoreAcceptanceTimeoutMinutes" ValueChanged="v => Set(() => _form.StoreAcceptanceTimeoutMinutes = v)"
+                                 Label="Délai max d'acceptation par le magasin" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentText="min"
+                                 HideSpinButtons="true" Immediate="true"
+                                 Error="@HasError(nameof(UpdatePlatformSettingsRequest.StoreAcceptanceTimeoutMinutes))"
+                                 ErrorText="@Error(nameof(UpdatePlatformSettingsRequest.StoreAcceptanceTimeoutMinutes))" />
+                <MudNumericField T="int?" Value="_form.DriverSearchTimeoutMinutes" ValueChanged="v => Set(() => _form.DriverSearchTimeoutMinutes = v)"
+                                 Label="Délai max de recherche d'un livreur" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentText="min"
+                                 HideSpinButtons="true" Immediate="true"
+                                 Error="@HasError(nameof(UpdatePlatformSettingsRequest.DriverSearchTimeoutMinutes))"
+                                 ErrorText="@Error(nameof(UpdatePlatformSettingsRequest.DriverSearchTimeoutMinutes))" />
+            </div>
+        </section>
+
+        @* ---------- Moyens de paiement ---------- *@
+        <section class="be-card">
+            <MudText Typo="Typo.h2" Class="mb-3">Moyens de paiement</MudText>
+            <div class="be-switches">
+                <MudSwitch T="bool" Value="_form.MtnMobileMoneyEnabled" ValueChanged="v => Set(() => _form.MtnMobileMoneyEnabled = v)"
+                           Color="Color.Success" Label="MTN Mobile Money" LabelPlacement="Placement.Start" />
+                <MudSwitch T="bool" Value="_form.OrangeMoneyEnabled" ValueChanged="v => Set(() => _form.OrangeMoneyEnabled = v)"
+                           Color="Color.Success" Label="Orange Money" LabelPlacement="Placement.Start" />
+                <MudSwitch T="bool" Value="_form.CashOnDeliveryEnabled" ValueChanged="v => Set(() => _form.CashOnDeliveryEnabled = v)"
+                           Color="Color.Success" Label="Paiement à la livraison" LabelPlacement="Placement.Start" />
+            </div>
+            @if (Error("PaymentMethods") is { } paymentError)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error" Class="mt-2">@paymentError</MudText>
+            }
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
+                Un moyen désactivé disparaît de l'écran de paiement de l'app dès l'enregistrement.
+            </MudText>
+        </section>
+    }
+
+    @* ---------- Catégories ---------- *@
+    <section class="be-card be-settings__categories">
+        <MudText Typo="Typo.h2" Class="mb-1">Catégories de produits</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+            Enregistrées tout de suite. Cliquez sur une catégorie pour la renommer, la déplacer ou la désactiver.
+        </MudText>
+        <div class="be-category-chips">
+            @foreach (var (category, index) in (_categories ?? []).Select((c, i) => (c, i)))
+            {
+                <MudMenu AnchorOrigin="Origin.BottomLeft" Dense="true">
+                    <ActivatorContent>
+                        <button type="button" class="be-category-chip @(category.IsActive ? null : "be-category-chip--off")"
+                                aria-label="@($"{category.Name}{(category.IsActive ? "" : ", désactivée")} : actions")">
+                            <span class="be-category-chip__order">@(index + 1)</span>
+                            @category.Name
+                            @if (!category.IsActive)
+                            {
+                                <span class="be-category-chip__state">désactivée</span>
+                            }
+                        </button>
+                    </ActivatorContent>
+                    <ChildContent>
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="() => EditCategoryAsync(category)">Renommer</MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Outlined.ArrowBack" Disabled="@(index == 0)" OnClick="() => MoveCategoryAsync(index, -1)">Avancer</MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Outlined.ArrowForward" Disabled="@(index == _categories!.Count - 1)" OnClick="() => MoveCategoryAsync(index, +1)">Reculer</MudMenuItem>
+                        @if (category.IsActive)
+                        {
+                            <MudMenuItem Icon="@Icons.Material.Outlined.VisibilityOff" OnClick="() => SetCategoryActiveAsync(category, false)">Désactiver</MudMenuItem>
+                        }
+                        else
+                        {
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Visibility" OnClick="() => SetCategoryActiveAsync(category, true)">Réactiver</MudMenuItem>
+                        }
+                    </ChildContent>
+                </MudMenu>
+            }
+        </div>
+        <div class="be-category-add">
+            <MudTextField T="string" @bind-Value="_newCategory" Placeholder="Nouvelle catégorie" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          aria-label="Nouvelle catégorie" MaxLength="60" Immediate="true" OnKeyUp="OnNewCategoryKeyUp" />
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@string.IsNullOrWhiteSpace(_newCategory)"
+                       OnClick="AddCategoryAsync">Ajouter</MudButton>
+        </div>
+    </section>
+</div>
+
+@code {
+    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
+
+    /// <summary>Formulaire des paramètres (valeurs saisies, null = champ vide).</summary>
+    private sealed class SettingsForm
+    {
+        public decimal? CommissionPercent { get; set; }
+        public int? MinimumAge { get; set; }
+        public int? StoreAcceptanceTimeoutMinutes { get; set; }
+        public int? DriverSearchTimeoutMinutes { get; set; }
+        public bool MtnMobileMoneyEnabled { get; set; }
+        public bool OrangeMoneyEnabled { get; set; }
+        public bool CashOnDeliveryEnabled { get; set; }
+
+        public static SettingsForm From(PlatformSettingsResponse s) => new()
+        {
+            CommissionPercent = s.CommissionPercent,
+            MinimumAge = s.MinimumAge,
+            StoreAcceptanceTimeoutMinutes = s.StoreAcceptanceTimeoutMinutes,
+            DriverSearchTimeoutMinutes = s.DriverSearchTimeoutMinutes,
+            MtnMobileMoneyEnabled = s.MtnMobileMoneyEnabled,
+            OrangeMoneyEnabled = s.OrangeMoneyEnabled,
+            CashOnDeliveryEnabled = s.CashOnDeliveryEnabled,
+        };
+
+        public bool SameAs(PlatformSettingsResponse s) =>
+            CommissionPercent == s.CommissionPercent
+            && MinimumAge == s.MinimumAge
+            && StoreAcceptanceTimeoutMinutes == s.StoreAcceptanceTimeoutMinutes
+            && DriverSearchTimeoutMinutes == s.DriverSearchTimeoutMinutes
+            && MtnMobileMoneyEnabled == s.MtnMobileMoneyEnabled
+            && OrangeMoneyEnabled == s.OrangeMoneyEnabled
+            && CashOnDeliveryEnabled == s.CashOnDeliveryEnabled;
+    }
+
+    private PlatformSettingsResponse? _settings;
+    private SettingsForm? _form;
+    private List<AdminCityResponse>? _cities;
+    private List<AdminCategoryResponse>? _categories;
+    private Dictionary<string, string> _errors = new(StringComparer.OrdinalIgnoreCase);
+    private string? _newCategory;
+    private bool _saving;
+
+    private bool IsDirty => _settings is not null && _form is not null && !_form.SameAs(_settings);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = Errors.RunAsync(() => ReferenceData.GetSettingsAsync());
+        var cities = Errors.RunAsync(() => ReferenceData.GetCitiesAsync());
+        var categories = Errors.RunAsync(() => ReferenceData.GetCategoriesAsync());
+
+        _settings = await settings;
+        _form = _settings is null ? null : SettingsForm.From(_settings);
+        _cities = (await cities)?.ToList() ?? [];
+        _categories = (await categories)?.ToList() ?? [];
+    }
+
+    private string? Error(string field) => _errors.GetValueOrDefault(field);
+    private bool HasError(string field) => _errors.ContainsKey(field);
+
+    /// <summary>Modifie un champ : l'erreur affichée se met à jour aussitôt.</summary>
+    private void Set(Action change)
+    {
+        change();
+        if (_errors.Count > 0)
+        {
+            Validate();
+        }
+    }
+
+    // ---------- Paramètres ----------
+
+    /// <summary>Mêmes règles que l'API ; l'API vérifie de nouveau à l'enregistrement.</summary>
+    private bool Validate()
+    {
+        var f = _form!;
+        var errors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        if (f.CommissionPercent is not { } commission)
+            errors[nameof(f.CommissionPercent)] = "Indiquez la commission (0 si aucune).";
+        else if (commission is < 0 or > 100)
+            errors[nameof(f.CommissionPercent)] = "La commission doit être comprise entre 0 et 100 %.";
+        else if (decimal.Round(commission, 2) != commission)
+            errors[nameof(f.CommissionPercent)] = "La commission accepte au plus 2 décimales.";
+
+        if (f.MinimumAge is not (>= 16 and <= 25))
+            errors[nameof(f.MinimumAge)] = "L'âge minimum doit être compris entre 16 et 25 ans.";
+        if (f.StoreAcceptanceTimeoutMinutes is not (>= 1 and <= 120))
+            errors[nameof(f.StoreAcceptanceTimeoutMinutes)] = "Le délai d'acceptation doit être compris entre 1 et 120 minutes.";
+        if (f.DriverSearchTimeoutMinutes is not (>= 1 and <= 120))
+            errors[nameof(f.DriverSearchTimeoutMinutes)] = "Le délai de recherche d'un livreur doit être compris entre 1 et 120 minutes.";
+        if (!f.MtnMobileMoneyEnabled && !f.OrangeMoneyEnabled && !f.CashOnDeliveryEnabled)
+            errors["PaymentMethods"] = "Au moins un moyen de paiement doit rester actif.";
+
+        _errors = errors;
+        return errors.Count == 0;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!IsDirty || !Validate())
+        {
+            if (_errors.Count > 0)
+            {
+                Errors.ShowValidation("Certaines valeurs sont invalides : corrigez les champs en rouge.");
+            }
+
+            return;
+        }
+
+        if (!await Dialogs.ConfirmAsync("Enregistrer les modifications ?", ChangesSummary(), "Enregistrer"))
+        {
+            return;
+        }
+
+        var f = _form!;
+        var request = new UpdatePlatformSettingsRequest(
+            f.CommissionPercent!.Value, f.MinimumAge!.Value, f.StoreAcceptanceTimeoutMinutes!.Value, f.DriverSearchTimeoutMinutes!.Value,
+            f.MtnMobileMoneyEnabled, f.OrangeMoneyEnabled, f.CashOnDeliveryEnabled);
+
+        _saving = true;
+        try
+        {
+            _settings = await ReferenceData.UpdateSettingsAsync(request);
+            _form = SettingsForm.From(_settings);
+            _errors = new(StringComparer.OrdinalIgnoreCase);
+            Errors.ShowSuccess("Paramètres enregistrés : ils s'appliquent dès maintenant dans l'app.");
+        }
+        catch (Exception ex) when (ApiErrors.FieldErrors(ex) is { Count: > 0 } fields)
+        {
+            _errors = new(fields, StringComparer.OrdinalIgnoreCase);
+            Errors.ShowValidation(string.Join(" ", fields.Values));
+        }
+        catch (Exception ex) when (Errors.Handle(ex))
+        {
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    /// <summary>Résumé des changements pour la confirmation (« Commission : 10 % → 12 % »).</summary>
+    private string ChangesSummary()
+    {
+        var (s, f) = (_settings!, _form!);
+        var changes = new List<string>();
+        void Add<T>(string label, T before, T after, Func<T, string> format)
+        {
+            if (!EqualityComparer<T>.Default.Equals(before, after)) changes.Add($"{label} : {format(before)} → {format(after)}");
+        }
+
+        string OnOff(bool v) => v ? "activé" : "désactivé";
+        Add("Commission", (decimal?)s.CommissionPercent, f.CommissionPercent, v => $"{v?.ToString("0.##", French)} %");
+        Add("Âge minimum", (int?)s.MinimumAge, f.MinimumAge, v => $"{v} ans");
+        Add("Délai d'acceptation magasin", (int?)s.StoreAcceptanceTimeoutMinutes, f.StoreAcceptanceTimeoutMinutes, v => $"{v} min");
+        Add("Délai de recherche livreur", (int?)s.DriverSearchTimeoutMinutes, f.DriverSearchTimeoutMinutes, v => $"{v} min");
+        Add("MTN Mobile Money", s.MtnMobileMoneyEnabled, f.MtnMobileMoneyEnabled, OnOff);
+        Add("Orange Money", s.OrangeMoneyEnabled, f.OrangeMoneyEnabled, OnOff);
+        Add("Paiement à la livraison", s.CashOnDeliveryEnabled, f.CashOnDeliveryEnabled, OnOff);
+        return string.Join(" · ", changes) + ". Les changements s'appliquent immédiatement à toute l'application.";
+    }
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (IsDirty && !await Dialogs.ConfirmAsync("Quitter sans enregistrer ?",
+                "Vos modifications des paramètres seront perdues.", "Quitter", danger: true))
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    // ---------- Villes ----------
+
+    private async Task EditCityAsync(AdminCityResponse? city)
+    {
+        var parameters = new DialogParameters<CityDialog> { { d => d.City, city } };
+        var dialog = await Dialogs.ShowAsync<CityDialog>(city is null ? "Ajouter une ville" : "Modifier la ville", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        if (await dialog.Result is { Canceled: false, Data: AdminCityResponse saved })
+        {
+            _cities = (await Errors.RunAsync(() => ReferenceData.GetCitiesAsync()))?.ToList() ?? _cities;
+            Errors.ShowSuccess(city is null ? $"Ville « {saved.Name} » ajoutée." : $"Ville « {saved.Name} » enregistrée.");
+        }
+    }
+
+    // ---------- Catégories ----------
+
+    private Task OnNewCategoryKeyUp(KeyboardEventArgs e) => e.Key == "Enter" ? AddCategoryAsync() : Task.CompletedTask;
+
+    private async Task AddCategoryAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newCategory))
+        {
+            return;
+        }
+
+        var next = (_categories?.Count > 0 ? _categories.Max(c => c.DisplayOrder) : 0) + 10;
+        var parameters = new DialogParameters<CategoryDialog>
+        {
+            { d => d.InitialName, _newCategory.Trim() },
+            { d => d.NextDisplayOrder, Math.Min(next, 1000) },
+        };
+        var dialog = await Dialogs.ShowAsync<CategoryDialog>("Nouvelle catégorie", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true });
+        if (await dialog.Result is { Canceled: false, Data: AdminCategoryResponse saved })
+        {
+            _newCategory = null;
+            await ReloadCategoriesAsync();
+            Errors.ShowSuccess($"Catégorie « {saved.Name} » ajoutée.");
+        }
+    }
+
+    private async Task EditCategoryAsync(AdminCategoryResponse category)
+    {
+        var parameters = new DialogParameters<CategoryDialog> { { d => d.Category, category } };
+        var dialog = await Dialogs.ShowAsync<CategoryDialog>("Modifier la catégorie", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true });
+        if (await dialog.Result is { Canceled: false, Data: AdminCategoryResponse saved })
+        {
+            await ReloadCategoriesAsync();
+            Errors.ShowSuccess($"Catégorie « {saved.Name} » enregistrée.");
+        }
+    }
+
+    private async Task MoveCategoryAsync(int index, int offset)
+    {
+        var order = _categories!.Select(c => c.Id).ToList();
+        (order[index], order[index + offset]) = (order[index + offset], order[index]);
+        var reordered = await Errors.RunAsync(() => ReferenceData.ReorderCategoriesAsync(new ReorderCategoriesRequest(order)));
+        if (reordered is not null)
+        {
+            _categories = reordered.ToList();
+        }
+        else
+        {
+            await ReloadCategoriesAsync();
+        }
+    }
+
+    private async Task SetCategoryActiveAsync(AdminCategoryResponse category, bool active)
+    {
+        if (!active && !await Dialogs.ConfirmAsync(
+                $"Désactiver « {category.Name} » ?",
+                "Elle n'apparaîtra plus dans les filtres de l'app et ne pourra plus être choisie pour un nouveau produit. Les produits existants restent visibles.",
+                "Désactiver", danger: true))
+        {
+            return;
+        }
+
+        var request = new SaveCategoryRequest(category.Name, category.Group, category.DisplayOrder, active);
+        if (await Errors.RunAsync(() => ReferenceData.UpdateCategoryAsync(category.Id, request),
+                active ? $"« {category.Name} » réactivée." : $"« {category.Name} » désactivée.") is not null)
+        {
+            await ReloadCategoriesAsync();
+        }
+    }
+
+    private async Task ReloadCategoriesAsync() =>
+        _categories = (await Errors.RunAsync(() => ReferenceData.GetCategoriesAsync()))?.ToList() ?? _categories;
+
+    private static string Fcfa(decimal amount) => $"{amount.ToString("N0", French).Replace('\u202F', ' ')} F";
+}

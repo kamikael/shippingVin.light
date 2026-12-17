@@ -119,3 +119,29 @@ a:hover { color: #5a0309; }
 .be-review__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .be-doc-viewer { width: 100%; height: 75vh; border: 0; border-radius: 8px; background: #f3eee4; }
 .be-doc-viewer--image { height: auto; max-height: 75vh; object-fit: contain; }
+
+/* ---------- Écran A6 : villes et paramètres ---------- */
+.be-history { margin-top: -8px; }
+.be-history__dirty { color: #79040c; }
+.be-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.be-settings__cities, .be-settings__categories { grid-column: 1 / -1; }
+@media (max-width: 900px) { .be-settings { grid-template-columns: minmax(0, 1fr); } }
+.be-card__header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.be-form { display: flex; flex-direction: column; gap: 14px; }
+.be-form__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.be-switches { display: flex; flex-direction: column; gap: 4px; }
+.be-switches .mud-switch { justify-content: space-between; width: 100%; margin: 0; }
+.be-simple-table th, .be-simple-table td { font-size: 14px; }
+.be-simple-table thead th { font-size: 12px; font-weight: 700; color: #5e5650; }
+.be-num { text-align: right !important; }
+.be-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.be-category-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.be-category-chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 6px; border-radius: 999px;
+                    border: 1px solid #e2e0e7; background: #fbf7ee; color: #0a0402; font: 600 13px Montserrat, sans-serif; cursor: pointer; }
+.be-category-chip:hover { border-color: #79040c; }
+.be-category-chip:focus-visible { outline: 2px solid #79040c; outline-offset: 2px; }
+.be-category-chip__order { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px;
+                           background: #0a0402; color: #f9c74b; font-size: 11px; font-weight: 800; }
+.be-category-chip--off { background: #fff; color: #5e5650; border-style: dashed; }
+.be-category-chip__state { font-size: 11px; font-weight: 500; }
+.be-category-add { display: flex; gap: 8px; align-items: center; margin-top: 14px; max-width: 480px; }

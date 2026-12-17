@@ -35,7 +35,8 @@ public sealed class AdminReferenceDataController(AppDbContext db, ISettingsServi
             .OrderBy(c => c.Status).ThenBy(c => c.Name)
             .Select(c => new AdminCityResponse(
                 c.Id, c.Name, c.CountryCode, c.TimeZoneId, c.DeliveryFee, c.Status, c.Latitude, c.Longitude,
-                db.Stores.Count(s => s.CityId == c.Id)))
+                db.Stores.Count(s => s.CityId == c.Id),
+                null)) // Livreurs : ajoutés avec l'Epic Livreurs.
             .ToListAsync(cancellationToken);
 
     [HttpPost(ApiRoutes.Admin.Cities)]
@@ -133,6 +134,29 @@ public sealed class AdminReferenceDataController(AppDbContext db, ISettingsServi
         return ToResponse(category);
     }
 
+    /// <summary>Range les catégories dans l'ordre donné (ordre d'affichage 0, 10, 20… pour laisser de la place).</summary>
+    [HttpPut(ApiRoutes.Admin.CategoriesOrder)]
+    [ProducesResponseType<IReadOnlyList<AdminCategoryResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IReadOnlyList<AdminCategoryResponse>> ReorderCategories(ReorderCategoriesRequest request, CancellationToken cancellationToken)
+    {
+        var categories = await db.Categories.ToListAsync(cancellationToken);
+        if (request.CategoryIds.Count != categories.Count || !categories.Select(c => c.Id).ToHashSet().SetEquals(request.CategoryIds))
+        {
+            throw new FluentValidation.ValidationException([new FluentValidation.Results.ValidationFailure(
+                nameof(ReorderCategoriesRequest.CategoryIds),
+                "La liste doit contenir toutes les catégories, chacune une seule fois. Rechargez la page.")]);
+        }
+
+        for (var i = 0; i < request.CategoryIds.Count; i++)
+        {
+            categories.Single(c => c.Id == request.CategoryIds[i]).DisplayOrder = i * 10;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return await GetCategories(cancellationToken);
+    }
+
     /// <summary>
     /// Supprime une catégorie jamais utilisée. Si des produits l'utilisent, la base refuse
     /// (clé étrangère en Restrict) et l'API répond 409 : la désactiver à la place.
@@ -211,7 +235,8 @@ public sealed class AdminReferenceDataController(AppDbContext db, ISettingsServi
             .Where(c => c.Id == id)
             .Select(c => new AdminCityResponse(
                 c.Id, c.Name, c.CountryCode, c.TimeZoneId, c.DeliveryFee, c.Status, c.Latitude, c.Longitude,
-                db.Stores.Count(s => s.CityId == c.Id)))
+                db.Stores.Count(s => s.CityId == c.Id),
+                null))
             .SingleAsync(cancellationToken);
 
     private static AdminCategoryResponse ToResponse(Category c) => new(c.Id, c.Name, c.Group, c.DisplayOrder, c.IsActive);
