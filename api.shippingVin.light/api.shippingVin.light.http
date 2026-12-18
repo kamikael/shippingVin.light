@@ -1,6 +1,13 @@
 @api.shippingVin.light_HostAddress = http://localhost:5046
 
-GET {{api.shippingVin.light_HostAddress}}/weatherforecast/
+# Villes desservies (publiques)
+GET {{api.shippingVin.light_HostAddress}}/api/v1/cities
+Accept: application/json
+
+###
+
+# Magasins de Douala (catalogue public)
+GET {{api.shippingVin.light_HostAddress}}/api/v1/catalog/stores?cityId=0193b6a0-0000-7000-8000-0000000000c1
 Accept: application/json
 
 ###

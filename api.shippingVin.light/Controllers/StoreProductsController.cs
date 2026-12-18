@@ -1,6 +1,7 @@
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Errors;
+using api.shippingVin.light.Storage;
 using api.shippingVin.light.Products;
 using FluentValidation;
 using FluentValidation.Results;
@@ -26,6 +27,7 @@ namespace api.shippingVin.light.Controllers;
 public sealed class StoreProductsController(
     AppDbContext db,
     IFileStorage storage,
+    FileUrls fileUrls,
     ILogger<StoreProductsController> logger) : ControllerBase
 {
     private const int MaxPageSize = 50;
@@ -92,7 +94,7 @@ public sealed class StoreProductsController(
         var product = new Product { StoreId = await GetMyStoreIdAsync(cancellationToken) };
         Apply(product, request);
         product.Photos = (request.PhotoUrls ?? [])
-            .Select((url, i) => new ProductPhoto { ProductId = product.Id, Url = url, SortOrder = i })
+            .Select((url, i) => new ProductPhoto { ProductId = product.Id, Url = fileUrls.ToStored(url), SortOrder = i })
             .ToList();
 
         db.Products.Add(product);
@@ -206,7 +208,8 @@ public sealed class StoreProductsController(
                 "too_many_photos");
         }
 
-        if (product.Photos.Any(ph => ph.Url == request.Url))
+        var url = fileUrls.ToStored(request.Url);
+        if (product.Photos.Any(ph => ph.Url == url))
         {
             throw ApiException.Conflict("Cette photo est déjà sur le produit.", "duplicate_photo");
         }
@@ -214,7 +217,7 @@ public sealed class StoreProductsController(
         product.Photos.Add(new ProductPhoto
         {
             ProductId = product.Id,
-            Url = request.Url,
+            Url = url,
             SortOrder = product.Photos.Count == 0 ? 0 : product.Photos.Max(ph => ph.SortOrder) + 1
         });
 

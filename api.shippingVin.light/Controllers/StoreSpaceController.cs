@@ -1,6 +1,7 @@
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Errors;
+using api.shippingVin.light.Storage;
 using api.shippingVin.light.Stores;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,7 @@ public sealed class StoreSpaceController(
     AccountService accounts,
     TokenService tokens,
     IFileStorage storage,
+    FileUrls fileUrls,
     TimeProvider time,
     ILogger<StoreSpaceController> logger) : ControllerBase
 {
@@ -79,7 +81,11 @@ public sealed class StoreSpaceController(
     public async Task<StoreProfileResponse> UpdateMyStore(UpdateStoreProfileRequest request, CancellationToken cancellationToken)
     {
         var store = await LoadMyStoreAsync(cancellationToken);
-        var replacedFiles = new[] { (store.LogoUrl, request.LogoUrl), (store.FacadePhotoUrl, request.FacadePhotoUrl) }
+        var logoUrl = request.LogoUrl is null ? null : fileUrls.ToStored(request.LogoUrl);
+        var facadePhotoUrl = request.FacadePhotoUrl is null ? null : fileUrls.ToStored(request.FacadePhotoUrl);
+
+        // Comparaison sur la forme enregistrée : la même image renvoyée en URL absolue n'est pas « remplacée ».
+        var replacedFiles = new[] { (store.LogoUrl, logoUrl), (store.FacadePhotoUrl, facadePhotoUrl) }
             .Where(f => f.Item1 is not null && f.Item1 != f.Item2)
             .Select(f => f.Item1!)
             .ToList();
@@ -90,8 +96,8 @@ public sealed class StoreSpaceController(
         store.CityId = request.CityId;
         store.Latitude = request.Latitude;
         store.Longitude = request.Longitude;
-        store.LogoUrl = request.LogoUrl;
-        store.FacadePhotoUrl = request.FacadePhotoUrl;
+        store.LogoUrl = logoUrl;
+        store.FacadePhotoUrl = facadePhotoUrl;
         ResubmitIfRejected(store);
 
         await db.SaveChangesAsync(cancellationToken);
@@ -153,15 +159,16 @@ public sealed class StoreSpaceController(
         var store = await LoadMyStoreAsync(cancellationToken);
         string? replacedFile = null;
 
+        var fileUrl = fileUrls.ToStored(request.FileUrl);
         var document = store.Documents.SingleOrDefault(d => d.Type == request.Type);
         if (document is null)
         {
-            store.Documents.Add(new StoreDocument { StoreId = store.Id, Type = request.Type, FileUrl = request.FileUrl });
+            store.Documents.Add(new StoreDocument { StoreId = store.Id, Type = request.Type, FileUrl = fileUrl });
         }
-        else if (document.FileUrl != request.FileUrl)
+        else if (document.FileUrl != fileUrl)
         {
             replacedFile = document.FileUrl;
-            document.FileUrl = request.FileUrl;
+            document.FileUrl = fileUrl;
         }
 
         ResubmitIfRejected(store);

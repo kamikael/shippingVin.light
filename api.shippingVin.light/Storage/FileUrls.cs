@@ -31,6 +31,14 @@ public sealed class FileUrls(IOptions<StorageOptions> options)
 
     public bool IsStoreImage(string? url) => IsPublicFile(url, FileFolders.Stores);
 
+    /// <summary>
+    /// Forme enregistrée en base d'une URL de fichier reçue d'un client : chemin seul (« /uploads/products/… »),
+    /// précédé de Storage:PublicBaseUrl si elle est configurée. Sans cela, l'adresse utilisée par le client
+    /// pour l'envoi (localhost, 10.0.2.2, IP du réseau local…) serait figée en base et l'image cassée ailleurs.
+    /// À appeler sur des URL déjà validées (IsPublicFile / IsPrivateFile).
+    /// </summary>
+    public string ToStored(string url) => options.Value.PublicBaseUrl.TrimEnd('/') + (PathOf(url) ?? url);
+
     private static string? PathOf(string? url)
     {
         if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.RelativeOrAbsolute, out var uri))

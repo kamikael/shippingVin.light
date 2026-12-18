@@ -105,6 +105,7 @@ var app = builder.Build();
 
 await app.MigrateDevelopmentDatabaseAsync();
 await app.SeedAdminAsync();
+await app.SeedDemoDataAsync(); // jeu de démo : DemoData:Enabled + DemoData:Password (Development uniquement)
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
