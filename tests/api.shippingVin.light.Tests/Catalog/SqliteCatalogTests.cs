@@ -52,10 +52,15 @@ public sealed class SqliteCatalogTests : IDisposable
     [InlineData("rose", "Rosé d'Anjou")]
     [InlineData("chateau", "Château Margaux")]
     [InlineData("Château", "Château Margaux")]
-    public async Task Search_ignores_case_and_accents(string term, string expected)
+    [InlineData("saint emilion", "Saint-Émilion Grand Cru")]
+    [InlineData("SAINT-ÉMILION", "Saint-Émilion Grand Cru")]
+    [InlineData("grand cru saint", "Saint-Émilion Grand Cru")]
+    [InlineData("rose d anjou", "Rosé d'Anjou")]
+    [InlineData("rosé d’anjou", "Rosé d'Anjou")]
+    public async Task Search_ignores_case_accents_and_separators(string term, string expected)
     {
         var store = await SeedStoreAsync("Cave Akwa");
-        await SeedProductsAsync(store, "Heineken 33 cl", "Rosé d'Anjou", "Château Margaux");
+        await SeedProductsAsync(store, "Heineken 33 cl", "Rosé d'Anjou", "Château Margaux", "Saint-Émilion Grand Cru");
 
         var names = await _db.Products.Where(p => p.StoreId == store.Id)
             .SearchByName(term, _db.Database)
@@ -63,6 +68,17 @@ public sealed class SqliteCatalogTests : IDisposable
             .ToListAsync();
 
         Assert.Equal([expected], names);
+    }
+
+    [Fact]
+    public async Task Every_word_must_be_in_the_name()
+    {
+        var store = await SeedStoreAsync("Cave Deido");
+        await SeedProductsAsync(store, "Heineken 33 cl", "Heineken 50 cl", "Castel 33 cl");
+
+        var names = await _db.Products.SearchByName("heineken 33", _db.Database).Select(p => p.Name).ToListAsync();
+
+        Assert.Equal(["Heineken 33 cl"], names);
     }
 
     [Fact]

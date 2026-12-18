@@ -40,6 +40,15 @@ public sealed class CatalogQueryTests : IDisposable
         Assert.Contains("%Heineken%", sql);
     }
 
+    [Theory]
+    [InlineData("saint-émilion", new[] { "%saint%", "%emilion%" })]
+    [InlineData("  rosé  d'anjou ", new[] { "%rose%", "%d%", "%anjou%" })]
+    [InlineData("Heineken heineken", new[] { "%Heineken%" })]
+    [InlineData("- ' /", new string[0])]
+    [InlineData("a b c d e f g", new[] { "%a%", "%b%", "%c%", "%d%", "%e%" })]
+    public void WordPatterns_split_on_separators(string term, string[] expected) =>
+        Assert.Equal(expected, ProductQueries.WordPatterns(term));
+
     [Fact]
     public void SearchByName_without_term_adds_no_filter()
     {

@@ -18,21 +18,41 @@ public static class ProductQueries
 
     /// <summary>
     /// Recherche « contient » dans le nom, insensible à la casse et aux accents (« heineken » trouve « Heineken 33 cl »,
-    /// « rose » trouve « Rosé »). Côté base : f_unaccent(name) ILIKE motif, accéléré par l'index trigramme.
+    /// « rose » trouve « Rosé »). Chaque mot saisi doit figurer dans le nom, dans n'importe quel ordre, et les tirets
+    /// ou apostrophes comptent comme des espaces (« saint emilion » trouve « Saint-Émilion »).
+    /// Côté base : f_unaccent(name) ILIKE motif (un par mot), accéléré par l'index trigramme.
     /// </summary>
     /// <remarks>SQLite (développement) : LIKE, déjà insensible à la casse pour les lettres sans accent.</remarks>
     public static IQueryable<Product> SearchByName(this IQueryable<Product> products, string? term, DatabaseFacade database)
     {
-        if (string.IsNullOrWhiteSpace(term))
+        foreach (var pattern in WordPatterns(term))
         {
-            return products;
+            products = database.IsNpgsql()
+                ? products.Where(p => EF.Functions.ILike(SearchFunctions.Unaccent(p.Name), pattern, @"\"))
+                : products.Where(p => EF.Functions.Like(SearchFunctions.Unaccent(p.Name), pattern, @"\"));
         }
 
-        var pattern = ContainsPattern(SearchFunctions.RemoveAccents(term));
-        return database.IsNpgsql()
-            ? products.Where(p => EF.Functions.ILike(SearchFunctions.Unaccent(p.Name), pattern, @"\"))
-            : products.Where(p => EF.Functions.Like(SearchFunctions.Unaccent(p.Name), pattern, @"\"));
+        return products;
     }
+
+    /// <summary>Nombre max de mots pris en compte (protège la base contre une saisie démesurée).</summary>
+    public const int MaxSearchWords = 5;
+
+    private static readonly char[] WordSeparators = [' ', '\t', '-', '\'', '’', '.', ',', '/'];
+
+    /// <summary>
+    /// Un motif « contient » par mot saisi (sans accents) ; aucun si la saisie est vide.
+    /// Les séparateurs (espace, tiret, apostrophe, point, virgule, barre) découpent ; % et _ restent littéraux.
+    /// </summary>
+    public static IReadOnlyList<string> WordPatterns(string? term) =>
+        string.IsNullOrWhiteSpace(term)
+            ? []
+            : SearchFunctions.RemoveAccents(term)
+                .Split(WordSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(MaxSearchWords)
+                .Select(ContainsPattern)
+                .ToList();
 
     /// <summary>Motif ILIKE « contient », avec échappement de % et _ saisis par l'utilisateur.</summary>
     public static string ContainsPattern(string term) =>

@@ -11,24 +11,17 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<Guid>(
-                name: "city_id",
-                table: "users",
-                type: "TEXT",
-                nullable: true);
+            // Écrit à la main : AddColumn + AddForeignKey font reconstruire toute la table « users » par EF
+            // (copie, suppression, renommage) hors transaction. SQLite sait ajouter directement une colonne
+            // nullable avec sa clé étrangère : même schéma, sans reconstruction.
+            migrationBuilder.Sql(
+                "ALTER TABLE \"users\" ADD COLUMN \"city_id\" TEXT NULL " +
+                "CONSTRAINT \"fk_users_cities_city_id\" REFERENCES \"cities\" (\"id\") ON DELETE RESTRICT;");
 
             migrationBuilder.CreateIndex(
                 name: "ix_users_city_id",
                 table: "users",
                 column: "city_id");
-
-            migrationBuilder.AddForeignKey(
-                name: "fk_users_cities_city_id",
-                table: "users",
-                column: "city_id",
-                principalTable: "cities",
-                principalColumn: "id",
-                onDelete: ReferentialAction.Restrict);
         }
 
         /// <inheritdoc />

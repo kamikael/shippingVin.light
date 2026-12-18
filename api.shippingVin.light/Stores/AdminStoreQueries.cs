@@ -15,15 +15,15 @@ public static class AdminStoreQueries
 
     public static IQueryable<Store> SearchByName(this IQueryable<Store> stores, string? term, DatabaseFacade database)
     {
-        if (string.IsNullOrWhiteSpace(term))
+        // Mêmes règles que la recherche de produits : chaque mot doit figurer, tirets et apostrophes = espaces.
+        foreach (var pattern in ProductQueries.WordPatterns(term))
         {
-            return stores;
+            stores = database.IsNpgsql()
+                ? stores.Where(s => EF.Functions.ILike(SearchFunctions.Unaccent(s.Name), pattern, @"\"))
+                : stores.Where(s => EF.Functions.Like(SearchFunctions.Unaccent(s.Name), pattern, @"\"));
         }
 
-        var pattern = ProductQueries.ContainsPattern(SearchFunctions.RemoveAccents(term));
-        return database.IsNpgsql()
-            ? stores.Where(s => EF.Functions.ILike(SearchFunctions.Unaccent(s.Name), pattern, @"\"))
-            : stores.Where(s => EF.Functions.Like(SearchFunctions.Unaccent(s.Name), pattern, @"\"));
+        return stores;
     }
 
     public static async Task<AdminStoresResponse> ListAsync(
