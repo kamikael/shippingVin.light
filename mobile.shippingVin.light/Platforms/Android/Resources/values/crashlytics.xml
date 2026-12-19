@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Exigé par Crashlytics sous .NET for Android (pas de fichier de mapping ProGuard/R8 à envoyer). -->
+    <string name="com.google.firebase.crashlytics.mapping_file_id" translatable="false">none</string>
+</resources>

@@ -1,3 +1,5 @@
+using api.shippingVin.light.Observability;
+
 namespace api.shippingVin.light.Stores;
 
 public enum StoreDecision
@@ -22,9 +24,8 @@ public sealed class LoggingStoreDecisionNotifier(ILogger<LoggingStoreDecisionNot
 {
     public Task NotifyAsync(Store store, StoreDecision decision, CancellationToken cancellationToken)
     {
-        logger.LogInformation(
-            "Décision magasin {StoreId} ({StoreName}) : {Decision}. Motif : {Reason}. Notification à envoyer (SHIP-64).",
-            store.Id, store.Name, decision, store.RejectionReason ?? "—");
+        // Notification à envoyer avec SHIP-64 ; en attendant, l'événement métier suffit à tracer la décision.
+        logger.StoreDecisionTaken(store.Id, store.Name, decision.ToString(), store.RejectionReason ?? "—");
         return Task.CompletedTask;
     }
 }

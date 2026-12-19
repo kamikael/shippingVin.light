@@ -28,6 +28,13 @@ public sealed partial class ProfileViewModel(
 
     public string Version => $"BOIT EXPRESS · version {AppInfo.Current.VersionString}";
 
+    /// <summary>Bouton de test Crashlytics : présent uniquement dans les builds Debug.</summary>
+#if DEBUG
+    public bool CanTestCrash => true;
+#else
+    public bool CanTestCrash => false;
+#endif
+
     /// <summary>Affiche le profil gardé avec la session, puis le rafraîchit en silence (hors ligne : on garde l'existant).</summary>
     [RelayCommand]
     private async Task LoadAsync()
@@ -87,6 +94,24 @@ public sealed partial class ProfileViewModel(
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Plantage volontaire (Debug uniquement) pour vérifier Crashlytics : l'app se ferme, le rapport part
+    /// au lancement suivant. Sur iOS, lancer l'app sans le débogueur attaché.
+    /// </summary>
+    [RelayCommand]
+    private async Task TestCrashAsync()
+    {
+        if (!CanTestCrash
+            || !await Shell.Current.DisplayAlertAsync("Tester Crashlytics", "L'app va se fermer volontairement. Relancez-la pour envoyer le rapport.", "Planter l'app", "Annuler"))
+        {
+            return;
+        }
+
+        // Hors de la commande (qui intercepte ses exceptions) : vraie exception non gérée sur le thread principal.
+        MainThread.BeginInvokeOnMainThread(() =>
+            throw new InvalidOperationException("Plantage forcé depuis le profil (test Crashlytics)."));
     }
 
     public static string InitialsOf(string fullName)

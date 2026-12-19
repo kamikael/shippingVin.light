@@ -1,0 +1,45 @@
+namespace api.shippingVin.light.Observability;
+
+/// <summary>
+/// Événements métier journalisés. Chacun a un EventId stable (Id + Name) : dans le fichier JSON,
+/// filtrer sur EventId.Name (ex. « CommandeCreee ») pour suivre un type d'événement.
+/// Les messages ne contiennent que des identifiants et des montants : jamais de mot de passe, jeton ni
+/// numéro de paiement en clair (masqués de toute façon par <see cref="SensitiveDataMasker"/>).
+/// </summary>
+public static partial class BusinessEvents
+{
+    // ---------- Magasins et produits (1xxx) ----------
+
+    [LoggerMessage(EventId = 1001, EventName = "DecisionMagasin", Level = LogLevel.Information,
+        Message = "Événement métier : magasin {MagasinId} ({MagasinNom}) → {Decision}. Motif : {Motif}")]
+    public static partial void StoreDecisionTaken(this ILogger logger, Guid magasinId, string magasinNom, string decision, string motif);
+
+    [LoggerMessage(EventId = 1101, EventName = "ProduitCree", Level = LogLevel.Information,
+        Message = "Événement métier : produit {ProduitId} créé par le magasin {MagasinId}")]
+    public static partial void ProductCreated(this ILogger logger, Guid produitId, Guid magasinId);
+
+    // ---------- Commandes (2xxx) : à appeler par le module Commandes (S3) ----------
+
+    [LoggerMessage(EventId = 2001, EventName = "CommandeCreee", Level = LogLevel.Information,
+        Message = "Événement métier : commande {CommandeId} créée par le client {ClientId} chez le magasin {MagasinId}, total {MontantFcfa} FCFA")]
+    public static partial void OrderCreated(this ILogger logger, Guid commandeId, Guid clientId, Guid magasinId, decimal montantFcfa);
+
+    [LoggerMessage(EventId = 2002, EventName = "CommandeAcceptee", Level = LogLevel.Information,
+        Message = "Événement métier : commande {CommandeId} acceptée par le magasin {MagasinId}")]
+    public static partial void OrderAccepted(this ILogger logger, Guid commandeId, Guid magasinId);
+
+    [LoggerMessage(EventId = 2003, EventName = "CommandeRefusee", Level = LogLevel.Information,
+        Message = "Événement métier : commande {CommandeId} refusée par le magasin {MagasinId}. Motif : {Motif}")]
+    public static partial void OrderRefused(this ILogger logger, Guid commandeId, Guid magasinId, string motif);
+
+    // ---------- Paiements (3xxx) : à appeler par le module Paiements ----------
+
+    [LoggerMessage(EventId = 3001, EventName = "PaiementRecu", Level = LogLevel.Information,
+        Message = "Événement métier : paiement reçu pour la commande {CommandeId} : {MontantFcfa} FCFA via {MoyenPaiement}, transaction {TransactionId}")]
+    public static partial void PaymentReceived(this ILogger logger, Guid commandeId, decimal montantFcfa, string moyenPaiement, string transactionId);
+
+    /// <summary>Webhook du prestataire refusé (signature invalide, montant incohérent, rejeu…) : à surveiller.</summary>
+    [LoggerMessage(EventId = 3002, EventName = "WebhookRejete", Level = LogLevel.Warning,
+        Message = "Événement métier : webhook {Prestataire} rejeté : {Motif}")]
+    public static partial void WebhookRejected(this ILogger logger, string prestataire, string motif);
+}

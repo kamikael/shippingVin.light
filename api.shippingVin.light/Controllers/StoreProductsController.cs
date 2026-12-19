@@ -1,6 +1,7 @@
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Errors;
+using api.shippingVin.light.Observability;
 using api.shippingVin.light.Storage;
 using api.shippingVin.light.Products;
 using FluentValidation;
@@ -99,6 +100,7 @@ public sealed class StoreProductsController(
 
         db.Products.Add(product);
         await db.SaveChangesAsync(cancellationToken);
+        logger.ProductCreated(product.Id, product.StoreId);
 
         var created = await LoadMyProductAsync(product.Id, cancellationToken);
         return CreatedAtAction(nameof(GetProduct), new { id = product.Id }, created.ToStoreResponse());

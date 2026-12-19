@@ -4,6 +4,7 @@ using api.shippingVin.light.Data;
 using api.shippingVin.light.Data.Identity;
 using api.shippingVin.light.Data.Seed;
 using api.shippingVin.light.Errors;
+using api.shippingVin.light.Observability;
 using api.shippingVin.light.OpenApi;
 using api.shippingVin.light.RateLimiting;
 using api.shippingVin.light.Settings;
@@ -17,129 +18,158 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+// Logger provisoire : un plantage au démarrage (configuration, base) est journalisé lui aussi.
+LoggingSetup.CreateBootstrapLogger();
 
-// ---------- Base de données ----------
-// PostgreSQL par défaut (production) ; SQLite en développement (Database:Provider, appsettings.Development.json).
-builder.AddAppDatabase();
+try
+{
+    var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton(TimeProvider.System);
+    // ---------- Journalisation (Serilog : console + fichier journalier JSON, 14 jours) ----------
+    builder.AddAppLogging();
 
-// ---------- Identity ----------
-builder.Services
-    .AddIdentityCore<AppUser>(options =>
-    {
-        options.User.RequireUniqueEmail = true;
-        options.Password.RequiredLength = 8;
-        options.Password.RequireNonAlphanumeric = false;
-        options.Password.RequireUppercase = false;
-        options.Lockout.AllowedForNewUsers = true;
-        options.Lockout.MaxFailedAccessAttempts = 5;
-        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-    })
-    .AddRoles<AppRole>()
-    .AddEntityFrameworkStores<AppDbContext>();
+    // ---------- Base de données ----------
+    // PostgreSQL par défaut (production) ; SQLite en développement (Database:Provider, appsettings.Development.json).
+    builder.AddAppDatabase();
 
-// ---------- JWT ----------
-builder.Services.AddOptions<JwtOptions>()
-    .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
-    .Validate(o => Encoding.UTF8.GetByteCount(o.SigningKey) >= 32,
-        "Jwt:SigningKey manquante ou trop courte (32 octets minimum). En local : dotnet user-secrets set \"Jwt:SigningKey\" \"...\"")
-    .ValidateOnStart();
+    builder.Services.AddSingleton(TimeProvider.System);
 
-var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
-
-builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.MapInboundClaims = false;
-        options.TokenValidationParameters = new TokenValidationParameters
+    // ---------- Identity ----------
+    builder.Services
+        .AddIdentityCore<AppUser>(options =>
         {
-            ValidIssuer = jwt.Issuer,
-            ValidAudience = jwt.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateIssuerSigningKey = true,
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromSeconds(30),
-            NameClaimType = AuthClaims.Name,
-            RoleClaimType = AuthClaims.Role
-        };
-    });
+            options.User.RequireUniqueEmail = true;
+            options.Password.RequiredLength = 8;
+            options.Password.RequireNonAlphanumeric = false;
+            options.Password.RequireUppercase = false;
+            options.Lockout.AllowedForNewUsers = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        })
+        .AddRoles<AppRole>()
+        .AddEntityFrameworkStores<AppDbContext>();
 
-builder.Services.AddAuthorization();
-builder.Services.AddScoped<TokenService>();
-builder.Services.AddScoped<AccountService>();
+    // ---------- JWT ----------
+    builder.Services.AddOptions<JwtOptions>()
+        .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+        .Validate(o => Encoding.UTF8.GetByteCount(o.SigningKey) >= 32,
+            "Jwt:SigningKey manquante ou trop courte (32 octets minimum). En local : dotnet user-secrets set \"Jwt:SigningKey\" \"...\"")
+        .ValidateOnStart();
 
-// ---------- Paramètres de la plateforme (cache mémoire vidé à chaque modification) ----------
-builder.Services.AddMemoryCache();
-builder.Services.AddScoped<ISettingsService, SettingsService>();
+    var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 
-// ---------- Règles métier configurables ----------
-builder.Services.Configure<PhoneOptions>(builder.Configuration.GetSection(PhoneOptions.SectionName));
+    builder.Services
+        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidIssuer = jwt.Issuer,
+                ValidAudience = jwt.Audience,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateIssuerSigningKey = true,
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.FromSeconds(30),
+                NameClaimType = AuthClaims.Name,
+                RoleClaimType = AuthClaims.Role
+            };
+        });
 
-// ---------- Stockage des fichiers ----------
-builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.SectionName));
-builder.Services.AddSingleton<LocalFileStorage>();
-builder.Services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalFileStorage>()); // stockage cloud plus tard : changer cette ligne
-builder.Services.AddSingleton<UploadProcessor>();
-builder.Services.AddSingleton<FileUrls>();
-builder.Services.AddSingleton<IStoreDecisionNotifier, LoggingStoreDecisionNotifier>(); // SHIP-64 : notifications réelles
+    builder.Services.AddAuthorization();
+    builder.Services.AddScoped<TokenService>();
+    builder.Services.AddScoped<AccountService>();
 
-// ---------- MVC, validation, erreurs ----------
-builder.Services.AddApiRateLimiting(builder.Configuration);
+    // ---------- Paramètres de la plateforme (cache mémoire vidé à chaque modification) ----------
+    builder.Services.AddMemoryCache();
+    builder.Services.AddScoped<ISettingsService, SettingsService>();
 
-builder.Services.AddValidatorsFromAssemblyContaining<Program>();
-builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>())
-    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = InvalidRequestResponse.Create);
-builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+    // ---------- Règles métier configurables ----------
+    builder.Services.Configure<PhoneOptions>(builder.Configuration.GetSection(PhoneOptions.SectionName));
 
-// ---------- OpenAPI / Swagger ----------
-builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
+    // ---------- Stockage des fichiers ----------
+    builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.SectionName));
+    builder.Services.AddSingleton<LocalFileStorage>();
+    builder.Services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalFileStorage>()); // stockage cloud plus tard : changer cette ligne
+    builder.Services.AddSingleton<UploadProcessor>();
+    builder.Services.AddSingleton<FileUrls>();
+    builder.Services.AddSingleton<IStoreDecisionNotifier, LoggingStoreDecisionNotifier>(); // SHIP-64 : notifications réelles
 
-var app = builder.Build();
+    // ---------- MVC, validation, erreurs ----------
+    builder.Services.AddApiRateLimiting(builder.Configuration);
 
-await app.MigrateDevelopmentDatabaseAsync();
-await app.SeedAdminAsync();
-await app.SeedDemoDataAsync(); // jeu de démo : DemoData:Enabled + DemoData:Password (Development uniquement)
+    builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+    builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>())
+        .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = InvalidRequestResponse.Create);
+    builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+        // Identifiant à communiquer au support : c'est le RequestId des logs.
+        context.ProblemDetails.Extensions["requestId"] = context.HttpContext.TraceIdentifier);
+    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-app.UseExceptionHandler();
-app.UseStatusCodePages();
+    // ---------- OpenAPI / Swagger ----------
+    builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-    app.UseSwaggerUI(options =>
+    var app = builder.Build();
+
+    await app.MigrateDevelopmentDatabaseAsync();
+    await app.SeedAdminAsync();
+    await app.SeedDemoDataAsync(); // jeu de démo : DemoData:Enabled + DemoData:Password (Development uniquement)
+
+    app.UseAppRequestLogging(); // en tête : voit le code final, y compris les 500 du gestionnaire d'erreurs
+    app.UseExceptionHandler();
+    app.UseStatusCodePages();
+
+    if (app.Environment.IsDevelopment())
     {
-        options.SwaggerEndpoint("/openapi/v1.json", "BOIT EXPRESS API v1");
-        options.DocumentTitle = "BOIT EXPRESS API";
-    });
-}
+        app.MapOpenApi();
+        app.UseSwaggerUI(options =>
+        {
+            options.SwaggerEndpoint("/openapi/v1.json", "BOIT EXPRESS API v1");
+            options.DocumentTitle = "BOIT EXPRESS API";
+        });
 
-app.UseHttpsRedirection();
-
-// Fichiers publics (wwwroot/uploads), servis en lecture seule avec cache long : un nom n'est jamais réutilisé.
-// Les documents privés sont hors de ce dossier et passent par GET /api/v1/files/private/{id} (admin).
-var storageOptions = app.Services.GetRequiredService<IOptions<StorageOptions>>().Value;
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<LocalFileStorage>().PublicRootPath),
-    RequestPath = storageOptions.RequestPath,
-    OnPrepareResponse = ctx =>
-    {
-        ctx.Context.Response.Headers.XContentTypeOptions = "nosniff";
-        ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        // Erreur volontaire pour vérifier la chaîne de logs (Development uniquement) :
+        // la réponse 500 donne un requestId, à retrouver dans logs/api-AAAAMMJJ.json.
+        app.MapGet("/api/v1/dev/erreur-test", IResult () =>
+            throw new InvalidOperationException("Erreur de test provoquée volontairement (GET /api/v1/dev/erreur-test)."))
+            .ExcludeFromDescription();
     }
-});
 
-app.UseAuthentication();
-app.UseAuthorization();
-app.UseRateLimiter(); // après l'authentification : un client connecté est limité par compte, un anonyme par IP
+    app.UseHttpsRedirection();
 
-app.MapControllers();
+    // Fichiers publics (wwwroot/uploads), servis en lecture seule avec cache long : un nom n'est jamais réutilisé.
+    // Les documents privés sont hors de ce dossier et passent par GET /api/v1/files/private/{id} (admin).
+    var storageOptions = app.Services.GetRequiredService<IOptions<StorageOptions>>().Value;
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<LocalFileStorage>().PublicRootPath),
+        RequestPath = storageOptions.RequestPath,
+        OnPrepareResponse = ctx =>
+        {
+            ctx.Context.Response.Headers.XContentTypeOptions = "nosniff";
+            ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        }
+    });
 
-app.Run();
+    app.UseAuthentication();
+    app.UseRequestLogContext(); // UtilisateurId connu à partir d'ici
+    app.UseAuthorization();
+    app.UseRateLimiter(); // après l'authentification : un client connecté est limité par compte, un anonyme par IP
+
+    app.MapControllers();
+
+    app.Run();
+}
+catch (Exception ex) when (ex is not HostAbortedException) // HostAbortedException : outils EF (dotnet ef), pas une erreur
+{
+    Log.Fatal(ex, "L'API s'est arrêtée sur une erreur au démarrage.");
+    throw;
+}
+finally
+{
+    Log.CloseAndFlush();
+}

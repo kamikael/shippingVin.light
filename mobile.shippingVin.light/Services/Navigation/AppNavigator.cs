@@ -1,6 +1,7 @@
 using CommunityToolkit.Maui.Alerts;
 using Microsoft.Extensions.Logging;
 using mobile.shippingVin.light.Services.Auth;
+using mobile.shippingVin.light.Services.Diagnostics;
 using mobile.shippingVin.light.Shells;
 using shared.shippingVin.light.Auth;
 using shared.shippingVin.light.Contracts.Auth;
@@ -19,13 +20,20 @@ public sealed class AppNavigator
     private readonly IServiceProvider _services;
     private readonly AuthSession _session;
     private readonly IEnumerable<ISignOutCleanup> _cleanups;
+    private readonly ICrashReporter _crashes;
     private readonly ILogger<AppNavigator> _logger;
 
-    public AppNavigator(IServiceProvider services, AuthSession session, IEnumerable<ISignOutCleanup> cleanups, ILogger<AppNavigator> logger)
+    public AppNavigator(
+        IServiceProvider services,
+        AuthSession session,
+        IEnumerable<ISignOutCleanup> cleanups,
+        ICrashReporter crashes,
+        ILogger<AppNavigator> logger)
     {
         _services = services;
         _session = session;
         _cleanups = cleanups;
+        _crashes = crashes;
         _logger = logger;
 
         // Refresh token expiré ou révoqué pendant l'utilisation : retour à l'accueil.
@@ -79,6 +87,11 @@ public sealed class AppNavigator
     private async Task OpenSpaceAsync()
     {
         var space = AppSpaces.For(await _session.GetRolesAsync());
+        if (space != AppSpace.None && await _session.GetUserAsync() is { } user)
+        {
+            _crashes.SetUser(user.Id, space); // id anonymisé + rôle dans les rapports de plantage
+        }
+
         switch (space)
         {
             case AppSpace.Client:
@@ -127,6 +140,7 @@ public sealed class AppNavigator
 
     private async Task CleanUpAsync()
     {
+        _crashes.ClearUser();
         foreach (var cleanup in _cleanups)
         {
             try

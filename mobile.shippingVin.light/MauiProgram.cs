@@ -6,6 +6,7 @@ using mobile.shippingVin.light.Pages.Store;
 using mobile.shippingVin.light.Services;
 using mobile.shippingVin.light.Services.Api;
 using mobile.shippingVin.light.Services.Auth;
+using mobile.shippingVin.light.Services.Diagnostics;
 using mobile.shippingVin.light.Services.Navigation;
 using mobile.shippingVin.light.Services.Photos;
 using mobile.shippingVin.light.Shells;
@@ -23,6 +24,7 @@ public static class MauiProgram
         builder
             .UseMauiApp<App>()
             .UseMauiCommunityToolkit()
+            .UseCrashReporting() // Firebase Crashlytics (Android, iOS) si la configuration Firebase est présente
             .ConfigureFonts(fonts =>
             {
                 fonts.AddFont("Montserrat-Regular.ttf", "MontserratRegular");
@@ -83,6 +85,6 @@ public static class MauiProgram
         builder.Logging.AddDebug();
 #endif
 
-        return builder.Build();
+        return builder.Build().RegisterGlobalExceptionHandlers();
     }
 }

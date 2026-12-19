@@ -77,6 +77,32 @@
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 	</ItemGroup>
 
+	<!-- Firebase Crashlytics (SHIP observabilité) : Android et iOS uniquement.
+	     Les fichiers de configuration Firebase ne sont jamais commités (.gitignore) : à déposer à la main.
+	     Absents → pas de constante FIREBASE, l'app démarre sans Crashlytics. -->
+	<PropertyGroup>
+		<FirebaseConfigAndroid>$(MSBuildThisFileDirectory)Platforms\Android\google-services.json</FirebaseConfigAndroid>
+		<FirebaseConfigiOS>$(MSBuildThisFileDirectory)Platforms\iOS\GoogleService-Info.plist</FirebaseConfigiOS>
+	</PropertyGroup>
+
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+		<PackageReference Include="Plugin.Firebase.Crashlytics" Version="4.0.0" />
+	</ItemGroup>
+
+	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and Exists('$(FirebaseConfigAndroid)')">
+		<DefineConstants>$(DefineConstants);FIREBASE</DefineConstants>
+	</PropertyGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and Exists('$(FirebaseConfigAndroid)')">
+		<GoogleServicesJson Include="Platforms\Android\google-services.json" />
+	</ItemGroup>
+
+	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' and Exists('$(FirebaseConfigiOS)')">
+		<DefineConstants>$(DefineConstants);FIREBASE</DefineConstants>
+	</PropertyGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' and Exists('$(FirebaseConfigiOS)')">
+		<BundleResource Include="Platforms\iOS\GoogleService-Info.plist" Link="GoogleService-Info.plist" />
+	</ItemGroup>
+
 	<ItemGroup>
 	  <ProjectReference Include="..\shared.shippingVin.light\shared.shippingVin.light.csproj" />
 	</ItemGroup>

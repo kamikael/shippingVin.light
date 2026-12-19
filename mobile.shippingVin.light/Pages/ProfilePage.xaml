@@ -58,6 +58,14 @@
                     <Label Style="{StaticResource BodyStrong}" Text="Se déconnecter" TextColor="{StaticResource Danger}" />
                     <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="20" />
                 </Grid>
+
+                <!-- Test Crashlytics : builds Debug uniquement -->
+                <Grid Style="{StaticResource Row}" IsVisible="{Binding CanTestCrash}">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding TestCrashCommand}" />
+                    </Grid.GestureRecognizers>
+                    <Label Style="{StaticResource Muted}" Text="Tester un plantage (Crashlytics)" />
+                </Grid>
             </VerticalStackLayout>
         </ScrollView>
 

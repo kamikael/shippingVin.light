@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using api.shippingVin.light.Data;
+using api.shippingVin.light.Observability;
 
 namespace api.shippingVin.light.Errors;
 
@@ -11,12 +12,16 @@ namespace api.shippingVin.light.Errors;
 /// - ApiException → son code HTTP et son message ;
 /// - ValidationException (FluentValidation) → 400 avec le détail par champ ;
 /// - le reste → 500 générique, détail uniquement dans les logs.
+/// Le client ne reçoit jamais de message d'exception ni de pile d'appels : seulement un titre et le « requestId »
+/// (aussi dans l'en-tête X-Request-Id) qui permet de retrouver l'erreur complète dans le fichier de log.
 /// </summary>
 public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetailsService, ILogger<GlobalExceptionHandler> logger)
     : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        // Le middleware de contexte est déjà sorti de la pile : on remet RequestId / UtilisateurId / CommandeId.
+        using var _ = RequestLogContext.Push(httpContext);
         ProblemDetails problem;
 
         switch (exception)
@@ -41,6 +46,7 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
                 break;
 
             case DbUpdateException db when db.IsUniqueViolation():
+                logger.LogWarning(exception, "Doublon refusé par la base sur {Method:l} {Path:l}", httpContext.Request.Method, httpContext.Request.Path);
                 // Doublon détecté par un index unique (ex. deux inscriptions simultanées avec le même numéro).
                 problem = new ProblemDetails
                 {
@@ -51,6 +57,7 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
                 break;
 
             case DbUpdateException db when db.IsForeignKeyViolation():
+                logger.LogWarning(exception, "Suppression refusée (élément référencé) sur {Method:l} {Path:l}", httpContext.Request.Method, httpContext.Request.Path);
                 // Suppression d'un élément encore référencé (catégorie avec produits, ville avec livreurs…).
                 problem = new ProblemDetails
                 {
@@ -61,7 +68,7 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
                 break;
 
             default:
-                logger.LogError(exception, "Erreur non gérée sur {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                logger.LogError(exception, "Erreur non gérée sur {Method:l} {Path:l}", httpContext.Request.Method, httpContext.Request.Path);
                 problem = new ProblemDetails
                 {
                     Status = StatusCodes.Status500InternalServerError,
