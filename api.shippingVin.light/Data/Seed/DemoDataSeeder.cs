@@ -74,17 +74,56 @@ public static class DemoDataSeeder
             return;
         }
 
+        // Mot de passe vérifié avant de créer quoi que ce soit (mêmes règles que les vrais comptes).
+        var passwordErrors = new List<string>();
+        foreach (var validator in userManager.PasswordValidators)
+        {
+            var result = await validator.ValidateAsync(userManager, new AppUser { UserName = "demo" + suffix }, options.Password);
+            passwordErrors.AddRange(result.Errors.Select(e => e.Description));
+        }
+
+        if (passwordErrors.Count > 0)
+        {
+            logger.LogWarning(
+                "DemoData:Password refusé ({Errors}) : jeu de démo non chargé. "
+                + "Il faut au moins 8 caractères, une lettre et un chiffre.",
+                string.Join(" ; ", passwordErrors));
+            return;
+        }
+
         var categories = await db.Categories.ToDictionaryAsync(c => c.Name);
         var seeder = new Run(db, userManager, storage, options.Password, categories);
 
-        foreach (var store in Stores)
+        // Tout ou rien : en cas d'échec, ni comptes à moitié créés (qui bloqueraient le prochain essai)
+        // ni fichiers orphelins. L'API démarre quand même.
+        // (Stratégie d'exécution : obligatoire avec les nouvelles tentatives de Npgsql.)
+        try
         {
-            await seeder.AddStoreAsync(store);
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                db.ChangeTracker.Clear();
+                await seeder.DeleteSavedFilesAsync(); // tentative précédente éventuelle
+
+                await using var transaction = await db.Database.BeginTransactionAsync();
+                foreach (var store in Stores)
+                {
+                    await seeder.AddStoreAsync(store);
+                }
+
+                await seeder.AddClientAsync("Aïcha Ngono", "client" + suffix, "+237670000010", CityConfiguration.DoualaId);
+
+                await db.SaveChangesAsync();
+                await transaction.CommitAsync();
+            });
+        }
+        catch (Exception ex)
+        {
+            db.ChangeTracker.Clear();
+            await seeder.DeleteSavedFilesAsync();
+            logger.LogError(ex, "Jeu de démo non chargé (rien n'a été enregistré).");
+            return;
         }
 
-        await seeder.AddClientAsync("Aïcha Ngono", "client" + suffix, "+237670000010", CityConfiguration.DoualaId);
-
-        await db.SaveChangesAsync();
         logger.LogInformation(
             "Jeu de démo chargé : {Stores} magasins, {Products} produits, {Photos} photos. Comptes : *{Domain}.",
             Stores.Length, seeder.Products, seeder.Photos, suffix);
@@ -188,12 +227,29 @@ public static class DemoDataSeeder
             return user;
         }
 
+        private readonly List<string> _savedFiles = [];
+
         private async Task<string> SaveAsync(MemoryStream content, string folder)
         {
             await using (content)
             {
-                return await storage.SaveAsync(content, folder, $"{Guid.CreateVersion7()}.jpg");
+                var url = await storage.SaveAsync(content, folder, $"{Guid.CreateVersion7()}.jpg");
+                _savedFiles.Add(url);
+                return url;
             }
+        }
+
+        /// <summary>Supprime les fichiers déjà écrits et remet les compteurs à zéro.</summary>
+        public async Task DeleteSavedFilesAsync()
+        {
+            foreach (var url in _savedFiles)
+            {
+                await storage.DeleteAsync(url);
+            }
+
+            _savedFiles.Clear();
+            Products = 0;
+            Photos = 0;
         }
 
         private static void Check(IdentityResult result, string email)
