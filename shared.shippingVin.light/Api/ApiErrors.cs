@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.IO;
 using Refit;
 
 namespace shared.shippingVin.light.Api;
@@ -17,8 +18,19 @@ public static class ApiErrors
     public const string Unreachable = "Impossible de joindre le serveur. Réessayez dans un instant.";
     public const string Timeout = "Le serveur met trop de temps à répondre. Réessayez.";
 
+    /// <summary>
+    /// Refit (v18+) emballe dans <see cref="ApiRequestException"/> tout ce qui échoue avant la réponse
+    /// (réseau, annulation, délai dépassé, NoConnectionException levée par un handler). Renvoie l'erreur d'origine.
+    /// </summary>
+    public static Exception Unwrap(Exception exception) =>
+        exception is ApiRequestException { InnerException: { } inner } ? Unwrap(inner) : exception;
+
+    /// <summary>Appel qui n'a pas atteint le serveur (pas de réseau, serveur injoignable, délai dépassé).</summary>
+    public static bool IsNetworkError(Exception exception) =>
+        Unwrap(exception) is HttpRequestException { StatusCode: null } or TaskCanceledException { InnerException: TimeoutException } or IOException;
+
     /// <summary>Message pour l'utilisateur, ou null si l'exception n'est pas une erreur d'appel API.</summary>
-    public static string? Describe(Exception exception) => exception switch
+    public static string? Describe(Exception exception) => Unwrap(exception) switch
     {
         NoConnectionException => NoConnection,
         ApiException api => DescribeApiError(api),
@@ -29,7 +41,7 @@ public static class ApiErrors
 
     /// <summary>Annulation volontaire (page quittée, rechargement) : rien à afficher.</summary>
     public static bool IsCancellation(Exception exception) =>
-        exception is OperationCanceledException and not TaskCanceledException { InnerException: TimeoutException };
+        Unwrap(exception) is OperationCanceledException and not TaskCanceledException { InnerException: TimeoutException };
 
     /// <summary>
     /// Erreurs de validation (400) par champ, pour les afficher sous chaque champ d'un formulaire.

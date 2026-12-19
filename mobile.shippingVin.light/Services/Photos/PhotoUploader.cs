@@ -59,10 +59,7 @@ public sealed class PhotoUploader(IFilesApi files, IConnectivityService connecti
 
     private static bool IsNetworkLoss(Exception ex, CancellationToken cancellationToken) =>
         !cancellationToken.IsCancellationRequested
-        && ex is NoConnectionException
-            or HttpRequestException { StatusCode: null }
-            or TaskCanceledException { InnerException: TimeoutException }
-            or IOException;
+        && (ApiErrors.IsNetworkError(ex) || ApiErrors.Unwrap(ex) is NoConnectionException);
 
     private static bool IsTransientServerError(Exception ex) =>
         ex is ApiException { StatusCode: >= HttpStatusCode.InternalServerError or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests };

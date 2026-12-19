@@ -138,7 +138,7 @@ public sealed class AdminAuthService(
         {
             await _anonymous.LogoutAsync(new LogoutRequest(refreshToken));
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is ApiException or ApiRequestException or HttpRequestException or TaskCanceledException)
         {
             logger.LogWarning(ex, "Révocation du refresh token impossible (session supprimée localement quand même).");
         }

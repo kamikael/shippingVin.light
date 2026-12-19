@@ -60,7 +60,7 @@ public sealed class ApiErrorHandler(ISnackbar snackbar, ILogger<ApiErrorHandler>
     public string? Describe(Exception exception)
     {
         var message = ApiErrors.Describe(exception);
-        if (message is not null && exception is HttpRequestException or TaskCanceledException)
+        if (message is not null && ApiErrors.IsNetworkError(exception))
         {
             logger.LogWarning(exception, "API injoignable.");
         }

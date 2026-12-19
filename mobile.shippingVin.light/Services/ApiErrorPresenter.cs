@@ -30,7 +30,7 @@ public sealed class ApiErrorPresenter(ILogger<ApiErrorPresenter> logger) : IApiE
             return null;
         }
 
-        if (exception is HttpRequestException and not NoConnectionException)
+        if (ApiErrors.Unwrap(exception) is HttpRequestException and not NoConnectionException)
         {
             logger.LogWarning(exception, "Appel API en échec.");
         }

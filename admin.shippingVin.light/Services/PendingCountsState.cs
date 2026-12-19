@@ -20,10 +20,13 @@ public sealed class PendingCountsState(IAdminApi adminApi, ILogger<PendingCounts
             Counts = await adminApi.GetPendingCountsAsync(cancellationToken);
             Changed?.Invoke();
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
-            // Pastilles secondaires : une erreur ici ne doit pas déranger l'admin.
-            logger.LogWarning(ex, "Compteurs à valider indisponibles.");
+            // Pastilles secondaires : une erreur ici ne doit jamais déranger l'admin ni faire tomber la page.
+            if (!ApiErrors.IsCancellation(ex))
+            {
+                logger.LogWarning(ex, "Compteurs à valider indisponibles.");
+            }
         }
     }
 }
