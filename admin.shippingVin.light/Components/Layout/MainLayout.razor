@@ -67,7 +67,11 @@
     private static readonly TimeSpan CountsRefreshInterval = TimeSpan.FromMinutes(1);
 
     private bool _drawerOpen = true;
+
+    // Annulée (jamais libérée) à la fermeture du layout : des événements de navigation peuvent encore
+    // arriver juste après (déconnexion, changement de layout) et lire le jeton sans risque.
     private readonly CancellationTokenSource _cts = new();
+    private bool _disposed;
 
     protected override async Task OnInitializedAsync()
     {
@@ -93,14 +97,21 @@
         }
     }
 
+    // async void (gestionnaire d'événement) : aucune exception ne doit en sortir, sinon le circuit Blazor tombe.
     private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         try
         {
             await PendingCounts.RefreshAsync(_cts.Token);
         }
         catch (OperationCanceledException)
         {
+            // layout fermé pendant l'appel
         }
     }
 
@@ -120,9 +131,9 @@
 
     public void Dispose()
     {
+        _disposed = true;
         PendingCounts.Changed -= OnCountsChanged;
         Navigation.LocationChanged -= OnLocationChanged;
         _cts.Cancel();
-        _cts.Dispose();
     }
 }

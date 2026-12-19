@@ -50,7 +50,9 @@
 
     private string? _url;
     private bool _failed;
+    // Annulée (jamais libérée) à la fermeture : le chargement en cours peut encore lire le jeton.
     private readonly CancellationTokenSource _cts = new();
+    private bool _disposed;
 
     private string ContentType => ApiUrls.ContentType(FileUrl);
     private bool IsPdf => ContentType == "application/pdf";
@@ -69,9 +71,23 @@
             using var reference = new DotNetStreamReference(stream, leaveOpen: true);
             _url = await JS.InvokeAsync<string>("boitExpress.files.createObjectUrl", _cts.Token, reference, ContentType);
         }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            return; // visionneuse fermée pendant le chargement
+        }
+        catch (JSDisconnectedException)
+        {
+            return; // onglet fermé
+        }
         catch (Exception ex) when (Errors.Handle(ex) || ex is JSException)
         {
             _failed = true;
+        }
+
+        if (_disposed)
+        {
+            await RevokeAsync(); // fermée juste après la création de l'URL : on la libère quand même
+            return;
         }
 
         StateHasChanged();
@@ -81,18 +97,27 @@
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         await _cts.CancelAsync();
-        _cts.Dispose();
-        if (_url is not null)
+        await RevokeAsync();
+    }
+
+    private async Task RevokeAsync()
+    {
+        if (_url is null)
         {
-            try
-            {
-                await JS.InvokeVoidAsync("boitExpress.files.revokeObjectUrl", _url);
-            }
-            catch (JSDisconnectedException)
-            {
-                // Onglet fermé : le navigateur libère déjà l'URL.
-            }
+            return;
+        }
+
+        var url = _url;
+        _url = null;
+        try
+        {
+            await JS.InvokeVoidAsync("boitExpress.files.revokeObjectUrl", url);
+        }
+        catch (JSDisconnectedException)
+        {
+            // Onglet fermé : le navigateur libère déjà l'URL.
         }
     }
 }
