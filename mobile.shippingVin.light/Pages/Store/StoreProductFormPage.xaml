@@ -8,6 +8,8 @@
     xmlns:catalog="clr-namespace:shared.shippingVin.light.Contracts.Catalog;assembly=shared.shippingVin.light"
     xmlns:store="clr-namespace:mobile.shippingVin.light.ViewModels.Store"
     x:DataType="store:StoreProductFormViewModel"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    Shell.NavBarIsVisible="False"
     Title="{Binding Title}">
 
     <ContentPage.Resources>
@@ -21,7 +23,11 @@
 
     <Grid RowDefinitions="*,Auto">
         <ScrollView>
-            <VerticalStackLayout Padding="16,12,16,24" Spacing="14">
+            <VerticalStackLayout Padding="16,8,16,24" Spacing="14">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                    <controls:BackButton />
+                    <Label Grid.Column="1" Style="{StaticResource H2}" Text="{Binding Title}" VerticalOptions="Center" />
+                </Grid>
                 <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
                 <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
                 <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" IsVisible="{Binding HasError}" Command="{Binding LoadCommand}" HorizontalOptions="Start" />

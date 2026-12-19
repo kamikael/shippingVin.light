@@ -5,8 +5,10 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
     xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Auth"
     x:DataType="vm:RegisterViewModel"
+    Shell.NavBarIsVisible="False"
     Title="">
 
     <ContentPage.Resources>
@@ -14,7 +16,8 @@
     </ContentPage.Resources>
 
     <ScrollView>
-        <VerticalStackLayout Padding="24,0,24,32" Spacing="12">
+        <VerticalStackLayout Padding="24,8,24,32" Spacing="12">
+            <controls:BackButton />
             <Label Style="{StaticResource H1}" Text="Créer mon compte" />
             <Label Style="{StaticResource Muted}" Margin="0,0,0,8" Text="Quelques informations pour vous livrer en toute sécurité." />
 

@@ -99,6 +99,30 @@ public sealed partial class CityViewModel(
         }
     }
 
+    /// <summary>
+    /// Flèche retour. Depuis le Profil : page précédente. Après l'inscription, il n'y a pas de page précédente
+    /// (le compte existe) : retour à l'accueil, déconnecté ; la ville sera redemandée à la prochaine connexion.
+    /// </summary>
+    [RelayCommand]
+    private async Task BackAsync()
+    {
+        if (IsChange)
+        {
+            await Shell.Current.GoToAsync("..");
+            return;
+        }
+
+        var leave = await Shell.Current.DisplayAlertAsync(
+            "Revenir à l'accueil ?",
+            "Votre compte est créé. Vous choisirez votre ville à votre prochaine connexion.",
+            "Revenir à l'accueil",
+            "Rester");
+        if (leave)
+        {
+            await navigator.SignOutAsync();
+        }
+    }
+
     /// <summary>Inscription : sortir sans choisir (autre compte).</summary>
     [RelayCommand]
     private Task SignOutAsync() => navigator.SignOutAsync();

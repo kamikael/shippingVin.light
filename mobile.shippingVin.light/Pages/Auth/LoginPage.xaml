@@ -5,8 +5,10 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
     xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Auth"
     x:DataType="vm:LoginViewModel"
+    Shell.NavBarIsVisible="False"
     Title="">
 
     <ContentPage.Resources>
@@ -15,6 +17,7 @@
 
     <ScrollView>
         <VerticalStackLayout Padding="24,8,24,32" Spacing="0">
+            <controls:BackButton Margin="-10,0,0,16" />
             <Label FontSize="20" FontFamily="MontserratExtraBold">
                 <Label.FormattedText>
                     <FormattedString>

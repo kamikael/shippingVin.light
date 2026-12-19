@@ -5,8 +5,10 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
     xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Auth"
     x:DataType="vm:CityViewModel"
+    Shell.NavBarIsVisible="False"
     Title="">
 
     <ContentPage.Resources>
@@ -20,9 +22,11 @@
         </Style>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="*,Auto" Padding="24,0,24,24">
+    <Grid RowDefinitions="*,Auto" Padding="24,8,24,24">
         <ScrollView>
             <VerticalStackLayout Spacing="12">
+                <!-- Depuis le Profil : page précédente. Après l'inscription : retour à l'accueil (après confirmation). -->
+                <controls:BackButton Command="{Binding BackCommand}" />
                 <Label Style="{StaticResource H1}" Text="Dans quelle ville êtes-vous ?" />
                 <Label Style="{StaticResource Muted}" Margin="0,0,0,12" Text="Vous verrez tous les magasins partenaires de votre ville." />
 
