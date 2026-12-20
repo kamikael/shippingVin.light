@@ -18,21 +18,36 @@ public static class CrashReportingSetup
 
 #if FIREBASE && ANDROID
         builder.ConfigureLifecycleEvents(events => events.AddAndroid(android => android.OnCreate((activity, _) =>
-        {
-            Plugin.Firebase.Core.Platforms.Android.CrossFirebase.Initialize(activity, () => Platform.CurrentActivity!);
-            CrossFirebaseCrashlytics.Current.SetCrashlyticsCollectionEnabled(true);
-        })));
+            StartFirebase(() => Plugin.Firebase.Core.Platforms.Android.CrossFirebase.Initialize(activity, () => Platform.CurrentActivity!)))));
 #elif FIREBASE && IOS
         builder.ConfigureLifecycleEvents(events => events.AddiOS(ios => ios.WillFinishLaunching((_, _) =>
         {
-            Plugin.Firebase.Core.Platforms.iOS.CrossFirebase.Initialize();
-            CrossFirebaseCrashlytics.Current.SetCrashlyticsCollectionEnabled(true);
+            StartFirebase(() => Plugin.Firebase.Core.Platforms.iOS.CrossFirebase.Initialize());
             return false;
         })));
 #endif
 
         return builder;
     }
+
+#if FIREBASE
+    /// <summary>
+    /// Firebase mal configuré (ressource absente, fichier d'un autre projet…) : l'app démarre quand même,
+    /// sans Crashlytics. Un outil de diagnostic ne doit jamais empêcher l'utilisation de l'app.
+    /// </summary>
+    private static void StartFirebase(Action initialize)
+    {
+        try
+        {
+            initialize();
+            CrossFirebaseCrashlytics.Current.SetCrashlyticsCollectionEnabled(true);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Crashlytics désactivé : Firebase n'a pas pu démarrer. {ex}");
+        }
+    }
+#endif
 
     /// <summary>À appeler une fois l'app construite : branche les événements d'exception sur le rapporteur.</summary>
     public static MauiApp RegisterGlobalExceptionHandlers(this MauiApp app)

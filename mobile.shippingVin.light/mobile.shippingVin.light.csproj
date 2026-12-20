@@ -96,6 +96,13 @@
 		<GoogleServicesJson Include="Platforms\Android\google-services.json" />
 	</ItemGroup>
 
+	<!-- Le traitement de google-services.json est sauté si son marqueur existe, même quand la ressource générée
+	     a été effacée (nettoyage partiel d'obj) : Firebase démarre alors sans configuration. On force le retraitement. -->
+	<Target Name="EnsureGoogleServicesJsonResources" BeforeTargets="ProcessGoogleServicesJson" Condition="'@(GoogleServicesJson)' != ''">
+		<Delete Files="$(IntermediateOutputPath)googsvcsjson.stamp"
+		        Condition="!Exists('$(IntermediateOutputPath)googsvcsjson\values\goog_svcs_json.xml')" />
+	</Target>
+
 	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' and Exists('$(FirebaseConfigiOS)')">
 		<DefineConstants>$(DefineConstants);FIREBASE</DefineConstants>
 	</PropertyGroup>
