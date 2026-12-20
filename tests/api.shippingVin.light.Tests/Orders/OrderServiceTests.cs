@@ -1,0 +1,488 @@
+using System.Text.Json;
+using api.shippingVin.light.Auth;
+using api.shippingVin.light.Cities;
+using api.shippingVin.light.Data;
+using api.shippingVin.light.Data.Identity;
+using api.shippingVin.light.Errors;
+using api.shippingVin.light.Orders;
+using api.shippingVin.light.Products;
+using api.shippingVin.light.Settings;
+using api.shippingVin.light.Stores;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using shared.shippingVin.light.Api;
+using shared.shippingVin.light.Contracts.Orders;
+using shared.shippingVin.light.Contracts.Settings;
+using shared.shippingVin.light.Enums;
+
+namespace api.shippingVin.light.Tests.Orders;
+
+/// <summary>
+/// Création et transitions de commandes sur une vraie base SQLite (fichier temporaire, migrations appliquées) :
+/// une connexion par contexte, pour tester aussi deux commandes simultanées.
+/// </summary>
+public sealed class OrderServiceTests : IDisposable
+{
+    /// <summary>Mercredi 16/12/2026, 12:00 à Douala (UTC+1) : magasins ouverts (9 h – 21 h).</summary>
+    private static readonly DateTimeOffset OpenNow = new(2026, 12, 16, 11, 0, 0, TimeSpan.Zero);
+
+    /// <summary>Même jour, 23:00 à Douala : fermé.</summary>
+    private static readonly DateTimeOffset ClosedNow = new(2026, 12, 16, 22, 0, 0, TimeSpan.Zero);
+
+    private readonly string _path = Path.Combine(Path.GetTempPath(), $"orders-{Guid.NewGuid():N}.db");
+    private readonly List<SqliteAppDbContext> _contexts = [];
+    private readonly List<SqliteConnection> _connections = [];
+    private readonly SqliteAppDbContext _db;
+
+    public OrderServiceTests()
+    {
+        _db = NewContext();
+        _db.Database.Migrate();
+    }
+
+    public void Dispose()
+    {
+        foreach (var context in _contexts)
+        {
+            context.Dispose();
+        }
+
+        foreach (var connection in _connections)
+        {
+            connection.Dispose();
+        }
+
+        SqliteConnection.ClearAllPools();
+        File.Delete(_path);
+    }
+
+    // ---------- Création ----------
+
+    [Fact]
+    public async Task Totals_and_commission_are_computed_from_database_prices()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+        var beer = await AddProductAsync(store, "Heineken 33 cl", price: 1_000, promoPrice: 800, stock: 50);
+
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 2), (beer, 6)), default);
+
+        Assert.Equal(OrderStatus.Placed, order.Status);
+        Assert.Matches(@"^BX-\d{4,}$", order.Reference);
+        Assert.Equal(2 * 25_000 + 6 * 800, order.Subtotal); // promo appliquée
+        Assert.Equal(1_000, order.DeliveryFee); // frais de Douala
+        Assert.Equal(order.Subtotal + 1_000, order.Total);
+        Assert.Equal(10m, order.CommissionPercent); // taux des paramètres, copié
+        Assert.Equal(5_480, order.CommissionAmount); // 10 % de 54 800 (hors frais de livraison)
+        Assert.Equal("+237690000099", order.DeliveryPhone); // normalisé
+    }
+
+    [Fact]
+    public async Task Prices_sent_by_the_client_are_ignored()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+
+        // Requête trafiquée : prix et total ajoutés à la main. Ces champs n'existent pas dans le contrat : ignorés.
+        var json = $$"""
+            {
+              "storeId": "{{store.Id}}",
+              "paymentMethod": "CashOnDelivery",
+              "lines": [ { "productId": "{{wine.Id}}", "quantity": 1, "unitPrice": 1, "price": 1 } ],
+              "subtotal": 1, "total": 1,
+              "delivery": { "latitude": 4.05, "longitude": 9.76, "landmark": "Face pharmacie", "phone": "690000099" }
+            }
+            """;
+        var request = JsonSerializer.Deserialize(json, ApiJsonContext.Default.CreateOrderRequest)!;
+
+        var order = await Service().CreateAsync(client.Id, request, default);
+
+        Assert.Equal(25_000, Assert.Single(order.Lines).UnitPrice);
+        Assert.Equal(26_000, order.Total);
+    }
+
+    [Fact]
+    public async Task Stock_is_reserved_and_history_starts()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 3)), default);
+
+        Assert.Equal(2, await StockOf(wine));
+        var change = Assert.Single(await Fresh().OrderStatusChanges.Where(h => h.OrderId == order.Id).ToListAsync());
+        Assert.Null(change.FromStatus);
+        Assert.Equal(OrderStatus.Placed, change.ToStatus);
+        Assert.Equal(client.Id, change.ByUserId);
+    }
+
+    [Fact]
+    public async Task Same_product_on_two_lines_is_merged()
+    {
+        var (client, store) = await SeedAsync();
+        var beer = await AddProductAsync(store, "Castel 65 cl", price: 700, stock: 10);
+
+        var order = await Service().CreateAsync(client.Id, Request(store, (beer, 2), (beer, 3)), default);
+
+        Assert.Equal(5, Assert.Single(order.Lines).Quantity);
+        Assert.Equal(5, await StockOf(beer));
+    }
+
+    [Fact]
+    public async Task References_follow_each_other()
+    {
+        var (client, store) = await SeedAsync();
+        var beer = await AddProductAsync(store, "Castel 65 cl", price: 700, stock: 10);
+
+        var first = await Service().CreateAsync(client.Id, Request(store, (beer, 1)), default);
+        var second = await Service().CreateAsync(client.Id, Request(store, (beer, 1)), default);
+
+        Assert.Equal("BX-1001", first.Reference);
+        Assert.Equal("BX-1002", second.Reference);
+    }
+
+    [Fact]
+    public async Task Cannot_order_from_a_closed_store()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service(ClosedNow).CreateAsync(client.Id, Request(store, (wine, 1)), default));
+
+        Assert.Equal("store_closed", error.Code);
+        Assert.Equal(5, await StockOf(wine)); // rien réservé
+    }
+
+    [Fact]
+    public async Task Cannot_order_from_a_store_paused_by_its_owner()
+    {
+        var (client, store) = await SeedAsync(acceptingOrders: false);
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().CreateAsync(client.Id, Request(store, (wine, 1)), default));
+
+        Assert.Equal("store_closed", error.Code);
+    }
+
+    [Theory]
+    [InlineData(StoreStatus.Pending)]
+    [InlineData(StoreStatus.Suspended)]
+    public async Task Cannot_order_from_an_inactive_store(StoreStatus status)
+    {
+        var (client, store) = await SeedAsync(storeStatus: status);
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().CreateAsync(client.Id, Request(store, (wine, 1)), default));
+
+        Assert.Equal("store_unavailable", error.Code);
+    }
+
+    [Fact]
+    public async Task Cannot_order_from_a_store_in_another_city()
+    {
+        var (client, store) = await SeedAsync(clientCity: CityConfiguration.YaoundeId);
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().CreateAsync(client.Id, Request(store, (wine, 1)), default));
+
+        Assert.Equal("store_other_city", error.Code);
+    }
+
+    [Fact]
+    public async Task Inactive_or_foreign_products_are_refused_and_nothing_is_reserved()
+    {
+        var (client, store) = await SeedAsync();
+        var (_, otherStore) = await SeedAsync();
+        var ok = await AddProductAsync(store, "Heineken 33 cl", price: 1_000, stock: 10);
+        var inactive = await AddProductAsync(store, "Ancien vin", price: 5_000, stock: 10, active: false);
+        var foreign = await AddProductAsync(otherStore, "Vin d'ailleurs", price: 5_000, stock: 10);
+
+        foreach (var product in new[] { inactive, foreign })
+        {
+            var error = await Assert.ThrowsAsync<ApiException>(() =>
+                Service().CreateAsync(client.Id, Request(store, (ok, 1), (product, 1)), default));
+            Assert.Equal("product_unavailable", error.Code);
+        }
+
+        Assert.Equal(10, await StockOf(ok));
+    }
+
+    [Fact]
+    public async Task Insufficient_stock_is_refused_and_the_whole_order_is_rolled_back()
+    {
+        var (client, store) = await SeedAsync();
+        var a = await AddProductAsync(store, "Produit A", price: 1_000, stock: 10);
+        var b = await AddProductAsync(store, "Produit B", price: 1_000, stock: 1);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().CreateAsync(client.Id, Request(store, (a, 2), (b, 2)), default));
+
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal("out_of_stock", error.Code);
+        Assert.Equal(10, await StockOf(a)); // décrément de A annulé avec la transaction
+        Assert.Equal(1, await StockOf(b));
+        Assert.Empty(await Fresh().Orders.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Disabled_payment_method_is_refused()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+        var settings = new SettingsService(Fresh(), new MemoryCache(new MemoryCacheOptions()));
+        var current = await settings.GetAsync();
+        await settings.UpdateAsync(new UpdatePlatformSettingsRequest(
+            current.CommissionPercent, current.MinimumAge, current.StoreAcceptanceTimeoutMinutes, current.DriverSearchTimeoutMinutes,
+            MtnMobileMoneyEnabled: false, current.OrangeMoneyEnabled, current.CashOnDeliveryEnabled), client.Id);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default));
+
+        Assert.Equal("payment_method_disabled", error.Code);
+    }
+
+    [Fact]
+    public async Task Client_without_city_must_choose_one()
+    {
+        var (_, store) = await SeedAsync();
+        var client = await AddClientAsync(cityId: null);
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().CreateAsync(client.Id, Request(store, (wine, 1)), default));
+
+        Assert.Equal("city_required", error.Code);
+    }
+
+    [Fact]
+    public async Task Two_clients_ordering_the_last_bottle_only_one_succeeds()
+    {
+        var (first, store) = await SeedAsync();
+        var second = await AddClientAsync(CityConfiguration.DoualaId);
+        var lastBottle = await AddProductAsync(store, "Dom Pérignon 2015", price: 150_000, stock: 1);
+
+        // Deux contextes, deux connexions : comme deux requêtes HTTP en parallèle.
+        var results = await Task.WhenAll(
+            Attempt(() => Service().CreateAsync(first.Id, Request(store, (lastBottle, 1)), default)),
+            Attempt(() => Service().CreateAsync(second.Id, Request(store, (lastBottle, 1)), default)));
+
+        Assert.Single(results, r => r is null); // une seule commande créée
+        var refused = Assert.Single(results, r => r is not null)!;
+        Assert.Equal("out_of_stock", refused.Code);
+        Assert.Equal(0, await StockOf(lastBottle));
+        Assert.Single(await Fresh().Orders.ToListAsync());
+    }
+
+    // ---------- Transitions ----------
+
+    [Fact]
+    public async Task Cancelling_returns_the_stock_and_records_who_and_why()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 3)), default);
+
+        var cancelled = await Service().TransitionAsync(order.Id, OrderStatus.Cancelled, client.Id, "  Erreur de produit  ",
+            o => o.ClientId == client.Id, default);
+
+        Assert.Equal(OrderStatus.Cancelled, cancelled.Status);
+        Assert.Equal(5, await StockOf(wine));
+        var last = (await Fresh().OrderStatusChanges.Where(h => h.OrderId == order.Id).ToListAsync()).OrderBy(h => h.At).Last();
+        Assert.Equal(OrderStatus.Placed, last.FromStatus);
+        Assert.Equal(OrderStatus.Cancelled, last.ToStatus);
+        Assert.Equal(client.Id, last.ByUserId);
+        Assert.Equal("Erreur de produit", last.Reason);
+    }
+
+    [Fact]
+    public async Task Rejection_by_the_store_keeps_the_reason_and_returns_the_stock()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 2)), default);
+
+        var rejected = await Service().TransitionAsync(order.Id, OrderStatus.RejectedByStore, store.OwnerId, "Rupture réelle",
+            o => o.StoreId == store.Id, default);
+
+        Assert.Equal("Rupture réelle", rejected.RejectionReason);
+        Assert.Equal(5, await StockOf(wine));
+    }
+
+    [Fact]
+    public async Task Cannot_cancel_after_payment()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.OrangeMoney, (wine, 1)), default);
+        foreach (var step in new[] { OrderStatus.AcceptedByStore, OrderStatus.AwaitingPayment, OrderStatus.Paid })
+        {
+            await Service().TransitionAsync(order.Id, step, null, null, _ => true, default);
+        }
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().TransitionAsync(order.Id, OrderStatus.Cancelled, client.Id, null, o => o.ClientId == client.Id, default));
+
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal(4, await StockOf(wine)); // toujours réservé
+        var paid = await Fresh().Orders.SingleAsync(o => o.Id == order.Id);
+        Assert.NotNull(paid.StoreAcceptedAt);
+        Assert.NotNull(paid.DriverAcceptedAt);
+        Assert.NotNull(paid.PaidAt);
+    }
+
+    [Fact]
+    public async Task Another_clients_order_is_not_found()
+    {
+        var (client, store) = await SeedAsync();
+        var stranger = await AddClientAsync(CityConfiguration.DoualaId);
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().TransitionAsync(order.Id, OrderStatus.Cancelled, stranger.Id, null, o => o.ClientId == stranger.Id, default));
+
+        Assert.Equal(404, error.StatusCode);
+        Assert.Equal(OrderStatus.Placed, (await Fresh().Orders.SingleAsync(o => o.Id == order.Id)).Status);
+    }
+
+    [Fact]
+    public async Task Concurrent_change_on_a_stale_order_is_refused()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+
+        // Deux lecteurs de la même version ; le premier enregistre, le second doit échouer.
+        var a = Fresh();
+        var b = Fresh();
+        var copyA = await a.Orders.SingleAsync(o => o.Id == order.Id);
+        var copyB = await b.Orders.SingleAsync(o => o.Id == order.Id);
+        copyA.Status = OrderStatus.AcceptedByStore;
+        await a.SaveChangesAsync();
+        copyB.Status = OrderStatus.Cancelled;
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => b.SaveChangesAsync());
+    }
+
+    [Fact]
+    public void Commission_is_rounded_to_the_franc()
+    {
+        Assert.Equal(1_235, OrderService.CommissionOf(12_345, 10m)); // 1 234,5 → 1 235 (demi au-dessus)
+        Assert.Equal(0, OrderService.CommissionOf(12_345, 0m));
+        Assert.Equal(926, OrderService.CommissionOf(12_345, 7.5m)); // 925,875
+    }
+
+    // ---------- Outils ----------
+
+    private SqliteAppDbContext NewContext()
+    {
+        var connection = new SqliteConnection($"Data Source={_path};Default Timeout=30");
+        connection.Open();
+        _connections.Add(connection);
+        SqliteFunctionsInterceptor.Register(connection);
+        var context = new SqliteAppDbContext(new DbContextOptionsBuilder<SqliteAppDbContext>()
+            .UseSqlite(connection)
+            .UseSnakeCaseNamingConvention()
+            .Options);
+        _contexts.Add(context);
+        return context;
+    }
+
+    private SqliteAppDbContext Fresh() => NewContext();
+
+    private OrderService Service(DateTimeOffset? now = null)
+    {
+        var db = NewContext();
+        return new OrderService(
+            db,
+            new SettingsService(db, new MemoryCache(new MemoryCacheOptions())),
+            new FixedTime(now ?? OpenNow),
+            Options.Create(new PhoneOptions()),
+            NullLogger<OrderService>.Instance);
+    }
+
+    private static async Task<ApiException?> Attempt(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            return null;
+        }
+        catch (ApiException ex)
+        {
+            return ex;
+        }
+    }
+
+    private async Task<(AppUser Client, Store Store)> SeedAsync(
+        Guid? clientCity = default,
+        StoreStatus storeStatus = StoreStatus.Active,
+        bool acceptingOrders = true)
+    {
+        var client = await AddClientAsync(clientCity == default ? CityConfiguration.DoualaId : clientCity);
+        var owner = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Gérant" };
+        var store = new Store
+        {
+            Owner = owner,
+            Name = "Cave " + Random.Shared.Next(1000, 9999),
+            PhoneNumber = "+2376" + Random.Shared.Next(10000000, 99999999),
+            Address = "Akwa, Douala",
+            CityId = CityConfiguration.DoualaId,
+            Status = storeStatus,
+            IsAcceptingOrders = acceptingOrders,
+            OpeningHours = StoreMapping.DefaultOpeningHours(),
+        };
+        _db.Stores.Add(store);
+        await _db.SaveChangesAsync();
+        return (client, store);
+    }
+
+    private async Task<AppUser> AddClientAsync(Guid? cityId)
+    {
+        var client = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Client", CityId = cityId };
+        _db.Users.Add(client);
+        await _db.SaveChangesAsync();
+        return client;
+    }
+
+    private async Task<Product> AddProductAsync(Store store, string name, decimal price, int stock, decimal? promoPrice = null, bool active = true)
+    {
+        var product = new Product
+        {
+            StoreId = store.Id,
+            CategoryId = await _db.Categories.Select(c => c.Id).FirstAsync(),
+            Name = name,
+            Price = price,
+            PromoPrice = promoPrice,
+            Stock = stock,
+            IsActive = active,
+        };
+        _db.Products.Add(product);
+        await _db.SaveChangesAsync();
+        return product;
+    }
+
+    private Task<int> StockOf(Product product) =>
+        Fresh().Products.Where(p => p.Id == product.Id).Select(p => p.Stock).SingleAsync();
+
+    private static CreateOrderRequest Request(Store store, params (Product Product, int Quantity)[] lines) =>
+        Request(store, PaymentMethod.CashOnDelivery, lines);
+
+    private static CreateOrderRequest Request(Store store, PaymentMethod method, params (Product Product, int Quantity)[] lines) => new(
+        store.Id,
+        lines.Select(l => new OrderLineRequest(l.Product.Id, l.Quantity)).ToList(),
+        method,
+        new DeliveryAddressRequest(4.0511, 9.7679, "Face pharmacie du Rond-point", "690000099"));
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}

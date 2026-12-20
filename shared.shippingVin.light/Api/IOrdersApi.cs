@@ -1,0 +1,31 @@
+using Refit;
+using shared.shippingVin.light.Constants;
+using shared.shippingVin.light.Contracts.Common;
+using shared.shippingVin.light.Contracts.Orders;
+
+namespace shared.shippingVin.light.Api;
+
+/// <summary>Client Refit des commandes du client connecté (rôle Client).</summary>
+public interface IOrdersApi
+{
+    /// <summary>
+    /// Passe la commande (écran 09). Erreurs possibles (code) : store_closed, store_unavailable, store_other_city,
+    /// product_unavailable, out_of_stock, payment_method_disabled, city_required.
+    /// </summary>
+    [Post("/" + ApiRoutes.Orders.Base)]
+    Task<OrderResponse> CreateAsync([Body] CreateOrderRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Mes commandes, les plus récentes d'abord.</summary>
+    [Get("/" + ApiRoutes.Orders.Mine)]
+    Task<PagedResponse<OrderSummaryResponse>> GetMineAsync(
+        [Query] int page = 1,
+        [Query] int pageSize = 20,
+        CancellationToken cancellationToken = default);
+
+    [Get("/" + ApiRoutes.Orders.ById)]
+    Task<OrderResponse> GetAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Annulation par le client, seulement avant paiement (sinon 409 « invalid_transition »).</summary>
+    [Post("/" + ApiRoutes.Orders.Cancel)]
+    Task<OrderResponse> CancelAsync(Guid id, [Body] CancelOrderRequest request, CancellationToken cancellationToken = default);
+}

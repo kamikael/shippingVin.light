@@ -56,10 +56,11 @@ public static class ApiRoutes
         public static string ProductFor(Guid id) => $"{Products}/{id}";
     }
 
-    /// <summary>Commandes du client connecté.</summary>
+    /// <summary>Commandes du client connecté (création : POST sur Base).</summary>
     public static class Orders
     {
         public const string Base = Root + "/orders";
+        public const string Mine = Base + "/mine";
         public const string ById = Base + "/{id}";
         public const string Cancel = ById + "/cancel";
         public const string Location = ById + "/location";

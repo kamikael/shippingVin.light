@@ -1,0 +1,79 @@
+using api.shippingVin.light.Errors;
+using shared.shippingVin.light.Enums;
+
+namespace api.shippingVin.light.Orders;
+
+/// <summary>
+/// Transitions autorisées d'une commande. Toute autre transition est refusée (409 « invalid_transition »).
+///
+///   Placed ─► AcceptedByStore ─► AwaitingPayment ─► Paid ─► Preparing ─► InDelivery ─► Delivered   (Mobile Money)
+///                            └─────────────────────────────► Preparing                              (paiement à la livraison)
+///
+/// Sorties : Placed → RejectedByStore ; Placed / AcceptedByStore / AwaitingPayment → Cancelled ou Expired
+/// (avant paiement) ; InDelivery → DeliveryFailed. Les états finaux n'ont aucune sortie.
+/// La route dépend du moyen de paiement : une commande payée à la livraison ne passe jamais par AwaitingPayment / Paid.
+/// </summary>
+public static class OrderStateMachine
+{
+    /// <summary>États avant paiement : le client peut encore annuler, le système faire expirer.</summary>
+    private static readonly OrderStatus[] BeforePayment = [OrderStatus.Placed, OrderStatus.AcceptedByStore, OrderStatus.AwaitingPayment];
+
+    /// <summary>Retour du stock réservé : la commande ne sera jamais préparée.</summary>
+    public static bool ReleasesStock(OrderStatus status) =>
+        status is OrderStatus.RejectedByStore or OrderStatus.Cancelled or OrderStatus.Expired;
+
+    public static bool IsFinal(OrderStatus status) => AllowedTargets(status, PaymentMethod.MtnMobileMoney).Count == 0
+        && AllowedTargets(status, PaymentMethod.CashOnDelivery).Count == 0;
+
+    public static bool IsMobileMoney(PaymentMethod method) =>
+        method is PaymentMethod.MtnMobileMoney or PaymentMethod.OrangeMoney;
+
+    public static bool CanCancelByClient(OrderStatus status) => BeforePayment.Contains(status);
+
+    public static IReadOnlyList<OrderStatus> AllowedTargets(OrderStatus from, PaymentMethod method)
+    {
+        var mobileMoney = IsMobileMoney(method);
+        return from switch
+        {
+            OrderStatus.Placed => [OrderStatus.AcceptedByStore, OrderStatus.RejectedByStore, OrderStatus.Cancelled, OrderStatus.Expired],
+            OrderStatus.AcceptedByStore => mobileMoney
+                ? [OrderStatus.AwaitingPayment, OrderStatus.Cancelled, OrderStatus.Expired]
+                : [OrderStatus.Preparing, OrderStatus.Cancelled, OrderStatus.Expired],
+            OrderStatus.AwaitingPayment when mobileMoney => [OrderStatus.Paid, OrderStatus.Cancelled, OrderStatus.Expired],
+            OrderStatus.Paid when mobileMoney => [OrderStatus.Preparing],
+            OrderStatus.Preparing => [OrderStatus.InDelivery],
+            OrderStatus.InDelivery => [OrderStatus.Delivered, OrderStatus.DeliveryFailed],
+            _ => [],
+        };
+    }
+
+    public static bool CanTransition(OrderStatus from, OrderStatus to, PaymentMethod method) =>
+        AllowedTargets(from, method).Contains(to);
+
+    /// <summary>Lève une erreur 409 si la transition est interdite.</summary>
+    public static void EnsureCanTransition(OrderStatus from, OrderStatus to, PaymentMethod method)
+    {
+        if (!CanTransition(from, to, method))
+        {
+            throw ApiException.Conflict(
+                $"Action impossible : la commande est « {Label(from)} » et ne peut pas passer à « {Label(to)} ».",
+                "invalid_transition");
+        }
+    }
+
+    public static string Label(OrderStatus status) => status switch
+    {
+        OrderStatus.Placed => "en attente du magasin",
+        OrderStatus.AcceptedByStore => "en recherche de livreur",
+        OrderStatus.AwaitingPayment => "en attente de paiement",
+        OrderStatus.Paid => "payée",
+        OrderStatus.Preparing => "en préparation",
+        OrderStatus.InDelivery => "en livraison",
+        OrderStatus.Delivered => "livrée",
+        OrderStatus.RejectedByStore => "refusée par le magasin",
+        OrderStatus.Cancelled => "annulée",
+        OrderStatus.Expired => "expirée",
+        OrderStatus.DeliveryFailed => "livraison échouée",
+        _ => status.ToString(),
+    };
+}

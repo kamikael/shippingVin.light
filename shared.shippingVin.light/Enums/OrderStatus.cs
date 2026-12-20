@@ -3,10 +3,11 @@ using System.Text.Json.Serialization;
 namespace shared.shippingVin.light.Enums;
 
 /// <summary>
-/// Étape d'une commande (une commande = un magasin).
-/// Mobile Money : Placed → AcceptedByStore → AwaitingPayment → Preparing → InDelivery → Delivered.
+/// Étape d'une commande (une commande = un magasin). Transitions autorisées : OrderStateMachine (API).
+/// Mobile Money : Placed → AcceptedByStore → AwaitingPayment → Paid → Preparing → InDelivery → Delivered.
 /// Paiement à la livraison : Placed → AcceptedByStore → Preparing → InDelivery → Delivered.
 /// Le paiement Mobile Money n'est demandé qu'après l'accord du magasin ET d'un livreur.
+/// Sorties : RejectedByStore (depuis Placed), Cancelled et Expired (avant paiement), DeliveryFailed (en livraison).
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<OrderStatus>))]
 public enum OrderStatus
@@ -20,7 +21,7 @@ public enum OrderStatus
     /// <summary>Magasin et livreur d'accord, en attente du paiement Mobile Money.</summary>
     AwaitingPayment = 3,
 
-    /// <summary>Payée (ou paiement à la livraison) : le magasin prépare.</summary>
+    /// <summary>Magasin et livreur d'accord (et payée pour Mobile Money) : le magasin prépare.</summary>
     Preparing = 4,
 
     /// <summary>Confiée au livreur, en cours de livraison.</summary>
@@ -28,6 +29,9 @@ public enum OrderStatus
 
     /// <summary>Remise au client après vérification de l'âge.</summary>
     Delivered = 6,
+
+    /// <summary>Paiement Mobile Money confirmé par l'opérateur ; le magasin va préparer.</summary>
+    Paid = 7,
 
     // --- États finaux d'échec ---
 

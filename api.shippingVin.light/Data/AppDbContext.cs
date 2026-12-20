@@ -1,5 +1,6 @@
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Catalog;
+using api.shippingVin.light.Orders;
 using api.shippingVin.light.Cities;
 using api.shippingVin.light.Products;
 using api.shippingVin.light.Settings;
@@ -49,6 +50,9 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<StoreDocument> StoreDocuments => Set<StoreDocument>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductPhoto> ProductPhotos => Set<ProductPhoto>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<OrderStatusChange> OrderStatusChanges => Set<OrderStatusChange>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -62,6 +66,8 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
         {
             modelBuilder.HasPostgresExtension("pg_trgm"); // recherche par nom (index trigramme)
             modelBuilder.HasPostgresExtension("unaccent"); // recherche insensible aux accents
+            modelBuilder.HasSequence<long>(OrderConfiguration.ReferenceSequence) // références BX-1001, BX-1002…
+                .StartsAt(OrderConfiguration.FirstReferenceNumber);
         }
 
         modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.Unaccent))!)

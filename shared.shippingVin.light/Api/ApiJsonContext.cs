@@ -6,6 +6,7 @@ using shared.shippingVin.light.Contracts.Catalog;
 using shared.shippingVin.light.Contracts.Cities;
 using shared.shippingVin.light.Contracts.Common;
 using shared.shippingVin.light.Contracts.Files;
+using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Contracts.Products;
 using shared.shippingVin.light.Contracts.Settings;
 using shared.shippingVin.light.Contracts.Stores;
@@ -56,6 +57,11 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(AdminStoresResponse))]
 [JsonSerializable(typeof(AdminStoreDetailResponse))]
 [JsonSerializable(typeof(RejectStoreRequest))]
+// Commandes
+[JsonSerializable(typeof(CreateOrderRequest))]
+[JsonSerializable(typeof(CancelOrderRequest))]
+[JsonSerializable(typeof(OrderResponse))]
+[JsonSerializable(typeof(PagedResponse<OrderSummaryResponse>))]
 // Produits
 [JsonSerializable(typeof(CreateProductRequest))]
 [JsonSerializable(typeof(UpdateProductRequest))]

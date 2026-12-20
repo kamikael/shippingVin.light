@@ -23,6 +23,7 @@ public static class ApiServiceCollectionExtensions
         services.AddApi<IStoresApi>();
         services.AddApi<IStoreSpaceApi>();
         services.AddApi<IStoreProductsApi>();
+        services.AddApi<IOrdersApi>();
         services.AddApi<IFilesApi>();
         return services;
     }

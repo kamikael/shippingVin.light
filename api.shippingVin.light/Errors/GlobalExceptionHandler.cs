@@ -45,6 +45,17 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
                 };
                 break;
 
+            case DbUpdateConcurrencyException:
+                // Deux actions simultanées sur la même commande : la seconde est refusée plutôt que d'écraser la première.
+                logger.LogWarning(exception, "Modification concurrente refusée sur {Method:l} {Path:l}", httpContext.Request.Method, httpContext.Request.Path);
+                problem = new ProblemDetails
+                {
+                    Status = StatusCodes.Status409Conflict,
+                    Title = "Cet élément vient d'être modifié par ailleurs. Rechargez puis réessayez."
+                };
+                problem.Extensions["code"] = "concurrent_update";
+                break;
+
             case DbUpdateException db when db.IsUniqueViolation():
                 logger.LogWarning(exception, "Doublon refusé par la base sur {Method:l} {Path:l}", httpContext.Request.Method, httpContext.Request.Path);
                 // Doublon détecté par un index unique (ex. deux inscriptions simultanées avec le même numéro).

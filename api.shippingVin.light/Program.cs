@@ -6,6 +6,7 @@ using api.shippingVin.light.Data.Seed;
 using api.shippingVin.light.Errors;
 using api.shippingVin.light.Observability;
 using api.shippingVin.light.OpenApi;
+using api.shippingVin.light.Orders;
 using api.shippingVin.light.RateLimiting;
 using api.shippingVin.light.Settings;
 using api.shippingVin.light.Storage;
@@ -83,6 +84,7 @@ try
     builder.Services.AddAuthorization();
     builder.Services.AddScoped<TokenService>();
     builder.Services.AddScoped<AccountService>();
+    builder.Services.AddScoped<OrderService>();
 
     // ---------- Paramètres de la plateforme (cache mémoire vidé à chaque modification) ----------
     builder.Services.AddMemoryCache();
