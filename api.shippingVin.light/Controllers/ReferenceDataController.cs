@@ -24,7 +24,7 @@ public sealed class ReferenceDataController(AppDbContext db, ISettingsService se
         await db.Cities.AsNoTracking()
             .Where(c => c.Status == CityStatus.Active)
             .OrderBy(c => c.Name)
-            .Select(c => new CityResponse(c.Id, c.Name, c.CountryCode, c.DeliveryFee, c.Latitude, c.Longitude))
+            .Select(c => new CityResponse(c.Id, c.Name, c.CountryCode, c.DeliveryFee, c.Latitude, c.Longitude, c.DeliveryRadiusKm))
             .ToListAsync(cancellationToken);
 
     /// <summary>Catégories actives, dans l'ordre d'affichage (filtres de l'écran 06).</summary>

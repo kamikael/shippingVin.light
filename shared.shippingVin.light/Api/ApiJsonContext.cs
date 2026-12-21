@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using shared.shippingVin.light.Contracts.Addresses;
 using shared.shippingVin.light.Contracts.Admin;
 using shared.shippingVin.light.Contracts.Auth;
 using shared.shippingVin.light.Contracts.Catalog;
@@ -57,6 +58,10 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(AdminStoresResponse))]
 [JsonSerializable(typeof(AdminStoreDetailResponse))]
 [JsonSerializable(typeof(RejectStoreRequest))]
+// Adresses
+[JsonSerializable(typeof(SaveAddressRequest))]
+[JsonSerializable(typeof(AddressResponse))]
+[JsonSerializable(typeof(IReadOnlyList<AddressResponse>))]
 // Commandes
 [JsonSerializable(typeof(CreateOrderRequest))]
 [JsonSerializable(typeof(CancelOrderRequest))]

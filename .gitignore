@@ -491,3 +491,6 @@ mobile.shippingVin.light/Platforms/iOS/GoogleService-Info.plist
 
 # Logs de l API (Serilog, fichier journalier)
 api.shippingVin.light/logs/
+
+# Clés locales de l app mobile (Google Maps…)
+mobile.shippingVin.light/secrets.local.props

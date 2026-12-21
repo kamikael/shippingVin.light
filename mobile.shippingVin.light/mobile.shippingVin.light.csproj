@@ -110,6 +110,23 @@
 		<BundleResource Include="Platforms\iOS\GoogleService-Info.plist" Link="GoogleService-Info.plist" />
 	</ItemGroup>
 
+	<!-- Carte de l'adresse de livraison (Microsoft.Maui.Controls.Maps) : Android et iOS uniquement.
+	     Android : Google Maps exige une clé API, jamais commitée. La fournir par la variable d'environnement
+	     GOOGLE_MAPS_API_KEY ou dans secrets.local.props (ignoré par git) :
+	       <Project><PropertyGroup><GoogleMapsApiKey>AIza…</GoogleMapsApiKey></PropertyGroup></Project>
+	     Sans clé : pas de constante MAPS, l'écran affiche la position en texte (« Me localiser » fonctionne). -->
+	<Import Project="secrets.local.props" Condition="Exists('$(MSBuildThisFileDirectory)secrets.local.props')" />
+	<PropertyGroup>
+		<GoogleMapsApiKey Condition="'$(GoogleMapsApiKey)' == ''">$(GOOGLE_MAPS_API_KEY)</GoogleMapsApiKey>
+		<AndroidManifestPlaceholders>googleMapsApiKey=$(GoogleMapsApiKey)</AndroidManifestPlaceholders>
+	</PropertyGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+		<PackageReference Include="Microsoft.Maui.Controls.Maps" Version="$(MauiVersion)" />
+	</ItemGroup>
+	<PropertyGroup Condition="($([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(GoogleMapsApiKey)' != '') or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+		<DefineConstants>$(DefineConstants);MAPS</DefineConstants>
+	</PropertyGroup>
+
 	<ItemGroup>
 	  <ProjectReference Include="..\shared.shippingVin.light\shared.shippingVin.light.csproj" />
 	</ItemGroup>

@@ -2,6 +2,7 @@ using api.shippingVin.light.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using shared.shippingVin.light.Enums;
+using shared.shippingVin.light.Geo;
 
 namespace api.shippingVin.light.Cities;
 
@@ -25,6 +26,15 @@ public class City : BaseEntity
     public double Latitude { get; set; }
 
     public double Longitude { get; set; }
+
+    /// <summary>
+    /// Zone de livraison : cercle de ce rayon (km) autour du centre. Une position de livraison (adresse enregistrée,
+    /// épingle de la commande) hors de la zone est refusée.
+    /// </summary>
+    public int DeliveryRadiusKm { get; set; } = DeliveryZone.DefaultRadiusKm;
+
+    public bool ContainsPosition(double latitude, double longitude) =>
+        DeliveryZone.Contains(Latitude, Longitude, DeliveryRadiusKm, latitude, longitude);
 }
 
 public class CityConfiguration : IEntityTypeConfiguration<City>
@@ -41,6 +51,7 @@ public class CityConfiguration : IEntityTypeConfiguration<City>
         builder.Property(c => c.DeliveryFee).HasPrecision(10, 0);
         builder.HasIndex(c => new { c.CountryCode, c.Name }).IsUnique();
         builder.HasIndex(c => c.Status);
+        builder.ToTable(t => t.HasCheckConstraint("ck_cities_delivery_radius", $"delivery_radius_km BETWEEN {DeliveryZone.MinRadiusKm} AND {DeliveryZone.MaxRadiusKm}"));
 
         var seededAt = new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc);
         builder.HasData(

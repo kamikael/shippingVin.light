@@ -1,3 +1,4 @@
+using api.shippingVin.light.Addresses;
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Catalog;
 using api.shippingVin.light.Orders;
@@ -53,6 +54,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<OrderStatusChange> OrderStatusChanges => Set<OrderStatusChange>();
+    public DbSet<ClientAddress> ClientAddresses => Set<ClientAddress>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

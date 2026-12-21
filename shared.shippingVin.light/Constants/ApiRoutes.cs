@@ -70,6 +70,15 @@ public static class ApiRoutes
         public static string LocationFor(Guid id) => $"{Base}/{id}/location";
     }
 
+    /// <summary>Adresses enregistrées du client connecté (« Mes adresses »).</summary>
+    public static class Addresses
+    {
+        public const string Base = Root + "/addresses";
+        public const string ById = Base + "/{id}";
+
+        public static string For(Guid id) => $"{Base}/{id}";
+    }
+
     /// <summary>Paiement Mobile Money et retours des opérateurs.</summary>
     public static class Payments
     {

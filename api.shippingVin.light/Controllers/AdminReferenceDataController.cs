@@ -34,7 +34,7 @@ public sealed class AdminReferenceDataController(AppDbContext db, ISettingsServi
         await db.Cities.AsNoTracking()
             .OrderBy(c => c.Status).ThenBy(c => c.Name)
             .Select(c => new AdminCityResponse(
-                c.Id, c.Name, c.CountryCode, c.TimeZoneId, c.DeliveryFee, c.Status, c.Latitude, c.Longitude,
+                c.Id, c.Name, c.CountryCode, c.TimeZoneId, c.DeliveryFee, c.Status, c.Latitude, c.Longitude, c.DeliveryRadiusKm,
                 db.Stores.Count(s => s.CityId == c.Id),
                 null)) // Livreurs : ajoutés avec l'Epic Livreurs.
             .ToListAsync(cancellationToken);
@@ -197,6 +197,7 @@ public sealed class AdminReferenceDataController(AppDbContext db, ISettingsServi
         city.Status = request.Status;
         city.Latitude = request.Latitude;
         city.Longitude = request.Longitude;
+        city.DeliveryRadiusKm = request.DeliveryRadiusKm;
         city.CountryCode = (request.CountryCode ?? DefaultCountryCode).Trim().ToUpperInvariant();
         city.TimeZoneId = request.TimeZoneId?.Trim() ?? DefaultTimeZoneId;
     }
@@ -234,7 +235,7 @@ public sealed class AdminReferenceDataController(AppDbContext db, ISettingsServi
         db.Cities.AsNoTracking()
             .Where(c => c.Id == id)
             .Select(c => new AdminCityResponse(
-                c.Id, c.Name, c.CountryCode, c.TimeZoneId, c.DeliveryFee, c.Status, c.Latitude, c.Longitude,
+                c.Id, c.Name, c.CountryCode, c.TimeZoneId, c.DeliveryFee, c.Status, c.Latitude, c.Longitude, c.DeliveryRadiusKm,
                 db.Stores.Count(s => s.CityId == c.Id),
                 null))
             .SingleAsync(cancellationToken);

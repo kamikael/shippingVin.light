@@ -1,5 +1,6 @@
 @* Ajout ou modification d'une ville (écran A6). Enregistre directement et renvoie la ville à jour. *@
 @using shared.shippingVin.light.Contracts.Cities
+@using shared.shippingVin.light.Geo
 @inject IAdminReferenceDataApi ReferenceData
 @inject ApiErrorHandler Errors
 
@@ -25,6 +26,10 @@
                 <MudNumericField T="double?" @bind-Value="_longitude" Label="Longitude du centre" Variant="Variant.Outlined" HideSpinButtons="true"
                                  Error="@(_errors.ContainsKey("Longitude"))" ErrorText="@Error("Longitude")" HelperText="Ex. 9,7679" Culture="@French" />
             </div>
+            <MudNumericField T="int?" @bind-Value="_radius" Label="Rayon de livraison" Variant="Variant.Outlined"
+                             Adornment="Adornment.End" AdornmentText="km" HideSpinButtons="true"
+                             HelperText="Une adresse ou une épingle plus loin du centre est refusée."
+                             Error="@(_errors.ContainsKey("DeliveryRadiusKm"))" ErrorText="@Error("DeliveryRadiusKm")" />
         </div>
     </DialogContent>
     <DialogActions>
@@ -46,6 +51,7 @@
     private CityStatus _status = CityStatus.ComingSoon;
     private double? _latitude;
     private double? _longitude;
+    private int? _radius = DeliveryZone.DefaultRadiusKm;
     private Dictionary<string, string> _errors = new(StringComparer.OrdinalIgnoreCase);
     private bool _busy;
 
@@ -53,7 +59,7 @@
     {
         if (City is { } c)
         {
-            (_name, _fee, _status, _latitude, _longitude) = (c.Name, c.DeliveryFee, c.Status, c.Latitude, c.Longitude);
+            (_name, _fee, _status, _latitude, _longitude, _radius) = (c.Name, c.DeliveryFee, c.Status, c.Latitude, c.Longitude, c.DeliveryRadiusKm);
         }
     }
 
@@ -68,6 +74,8 @@
         else if (_fee != decimal.Truncate(_fee.Value)) _errors["DeliveryFee"] = "Les frais sont en FCFA, sans décimales.";
         if (_latitude is null or < -90 or > 90) _errors["Latitude"] = "Latitude invalide (entre -90 et 90).";
         if (_longitude is null or < -180 or > 180) _errors["Longitude"] = "Longitude invalide (entre -180 et 180).";
+        if (_radius is null || _radius < DeliveryZone.MinRadiusKm || _radius > DeliveryZone.MaxRadiusKm)
+            _errors["DeliveryRadiusKm"] = $"Rayon entre {DeliveryZone.MinRadiusKm} et {DeliveryZone.MaxRadiusKm} km.";
         return _errors.Count == 0;
     }
 
@@ -81,7 +89,7 @@
         _busy = true;
         try
         {
-            var request = new SaveCityRequest(_name!.Trim(), _fee!.Value, _status, _latitude!.Value, _longitude!.Value,
+            var request = new SaveCityRequest(_name!.Trim(), _fee!.Value, _status, _latitude!.Value, _longitude!.Value, _radius!.Value,
                 City?.CountryCode, City?.TimeZoneId);
             var saved = City is null
                 ? await ReferenceData.CreateCityAsync(request)

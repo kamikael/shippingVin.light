@@ -43,16 +43,16 @@
         </div>
         <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="be-simple-table">
             <thead>
-                <tr><th>Ville</th><th class="be-num">Frais de livraison</th><th class="be-num">Magasins</th><th class="be-num">Livreurs</th><th>Statut</th><th><span class="be-sr-only">Modifier</span></th></tr>
+                <tr><th>Ville</th><th class="be-num">Frais de livraison</th><th class="be-num">Rayon</th><th class="be-num">Magasins</th><th class="be-num">Livreurs</th><th>Statut</th><th><span class="be-sr-only">Modifier</span></th></tr>
             </thead>
             <tbody>
                 @if (_cities is null)
                 {
-                    <tr><td colspan="6"><MudText Color="Color.Secondary">Chargement…</MudText></td></tr>
+                    <tr><td colspan="7"><MudText Color="Color.Secondary">Chargement…</MudText></td></tr>
                 }
                 else if (_cities.Count == 0)
                 {
-                    <tr><td colspan="6"><MudText Color="Color.Secondary">Aucune ville.</MudText></td></tr>
+                    <tr><td colspan="7"><MudText Color="Color.Secondary">Aucune ville.</MudText></td></tr>
                 }
                 else
                 {
@@ -61,6 +61,7 @@
                         <tr>
                             <th scope="row">@city.Name</th>
                             <td class="be-num">@Fcfa(city.DeliveryFee)</td>
+                            <td class="be-num">@city.DeliveryRadiusKm km</td>
                             <td class="be-num">@city.StoresCount</td>
                             <td class="be-num">@(city.DriversCount?.ToString() ?? "—")</td>
                             <td><StatusBadge CityStatus="city.Status" /></td>

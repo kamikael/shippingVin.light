@@ -54,7 +54,7 @@ public sealed class OrderService(
             var clientCityId = await db.Users.Where(u => u.Id == clientId).Select(u => u.CityId).SingleAsync(cancellationToken)
                 ?? throw ApiException.BadRequest("Choisissez d'abord votre ville.", "city_required");
 
-            var store = await LoadOrderableStoreAsync(request.StoreId, clientCityId, cancellationToken);
+            var store = await LoadOrderableStoreAsync(request.StoreId, clientCityId, request.Delivery, cancellationToken);
             var products = await LoadProductsAsync(store.Id, quantities, cancellationToken);
 
             var order = new Order
@@ -176,7 +176,8 @@ public sealed class OrderService(
     public static decimal CommissionOf(decimal subtotal, decimal percent) =>
         Math.Round(subtotal * percent / 100m, 0, MidpointRounding.AwayFromZero);
 
-    private async Task<Store> LoadOrderableStoreAsync(Guid storeId, Guid clientCityId, CancellationToken cancellationToken)
+    private async Task<Store> LoadOrderableStoreAsync(
+        Guid storeId, Guid clientCityId, DeliveryAddressRequest delivery, CancellationToken cancellationToken)
     {
         var store = await db.Stores.AsNoTracking()
             .Include(s => s.City)
@@ -191,6 +192,13 @@ public sealed class OrderService(
         if (store.CityId != clientCityId)
         {
             throw ApiException.BadRequest("Ce magasin ne livre pas dans votre ville.", "store_other_city");
+        }
+
+        if (delivery is { Latitude: { } lat, Longitude: { } lng } && !store.City.ContainsPosition(lat, lng))
+        {
+            throw ApiException.BadRequest(
+                $"Cette position est hors de la zone de livraison de {store.City.Name}. Déplacez l'épingle ou indiquez seulement un repère.",
+                "address_out_of_zone");
         }
 
         if (!store.OpenStatus(time.GetUtcNow()).IsOpenNow)

@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Maquette « Nouvelle adresse » (et modification) : nom, ville, quartier, rue ou repère, précisions,
+     position GPS facultative avec épingle ajustable, adresse par défaut. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Addresses.AddressFormPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Addresses"
+    x:DataType="vm:AddressFormViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="{Binding Title}">
+
+    <ContentPage.Resources>
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+        <toolkit:InvertedBoolConverter x:Key="InvertBool" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,8,16,24" Spacing="14">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                    <controls:BackButton />
+                    <Label Grid.Column="1" Style="{StaticResource H2}" Text="{Binding Title}" VerticalOptions="Center" />
+                </Grid>
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+
+                <!-- ===== Nom ===== -->
+                <VerticalStackLayout Spacing="6">
+                    <Label Style="{StaticResource FieldLabel}" Text="Nom de l'adresse" />
+                    <FlexLayout BindableLayout.ItemsSource="{Binding LabelChoices}" Wrap="Wrap">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:Choice">
+                                <Button Style="{StaticResource Chip}" Text="{Binding Name}" Margin="0,0,8,8"
+                                        Command="{Binding SelectLabelCommand, Source={RelativeSource AncestorType={x:Type vm:AddressFormViewModel}}, x:DataType=vm:AddressFormViewModel}"
+                                        CommandParameter="{Binding Name}">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="TextColor" Value="{StaticResource OnAccent}" />
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                            <Setter Property="BorderColor" Value="{StaticResource Accent}" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                    <Border Style="{StaticResource Field}" IsVisible="{Binding IsOtherLabel}">
+                        <Entry Text="{Binding CustomLabel}" Placeholder="Ex. Chez mes parents (facultatif)" MaxLength="40" SemanticProperties.Description="Nom de l'adresse" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding LabelError}" IsVisible="{Binding LabelError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+
+                <!-- ===== Ville ===== -->
+                <VerticalStackLayout Spacing="6">
+                    <Label Style="{StaticResource FieldLabel}" Text="Ville" />
+                    <FlexLayout BindableLayout.ItemsSource="{Binding Cities}" Wrap="Wrap">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CityChoiceItem">
+                                <Button Style="{StaticResource Chip}" Text="{Binding Name}" Margin="0,0,8,8"
+                                        Command="{Binding SelectCityCommand, Source={RelativeSource AncestorType={x:Type vm:AddressFormViewModel}}, x:DataType=vm:AddressFormViewModel}"
+                                        CommandParameter="{Binding .}">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="TextColor" Value="{StaticResource OnAccent}" />
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                            <Setter Property="BorderColor" Value="{StaticResource Accent}" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding CityError}" IsVisible="{Binding CityError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+
+                <!-- ===== Quartier, rue, précisions ===== -->
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource FieldLabel}" Text="Quartier" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding District}" Placeholder="Ex. Akwa" MaxLength="60" SemanticProperties.Description="Quartier" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding DistrictError}" IsVisible="{Binding DistrictError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource FieldLabel}" Text="Rue ou point de repère" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Street}" Placeholder="Ex. Avenue de Gaulle, face à la pharmacie du Port" MaxLength="100" SemanticProperties.Description="Rue ou point de repère" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding StreetError}" IsVisible="{Binding StreetError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource FieldLabel}" Text="Précisions pour le livreur" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Details}" Placeholder="Ex. 3e étage, demander l'accueil" MaxLength="80" SemanticProperties.Description="Précisions pour le livreur" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding DetailsError}" IsVisible="{Binding DetailsError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+
+                <!-- ===== Position GPS (facultative) ===== -->
+                <VerticalStackLayout Spacing="8">
+                    <HorizontalStackLayout Spacing="6">
+                        <Label Style="{StaticResource FieldLabel}" Text="Position GPS" />
+                        <Label Style="{StaticResource Caption}" Text="(facultatif)" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Button Style="{StaticResource SecondaryButton}" Text="{Binding LocateText}" Command="{Binding LocateCommand}" IsEnabled="{Binding CanLocate}" />
+                    <ActivityIndicator IsRunning="{Binding IsLocating}" IsVisible="{Binding IsLocating}" HeightRequest="24" />
+                    <Label Style="{StaticResource Muted}" FontSize="13" Text="{Binding LocateMessage}" IsVisible="{Binding LocateMessage, Converter={StaticResource IsNotNull}}" />
+
+                    <controls:LocationPicker Position="{Binding Pin}" />
+                    <Label Style="{StaticResource Caption}" Text="Faites glisser la carte pour poser l'épingle exactement sur votre porte."
+                           IsVisible="{Binding ShowMapHint}" />
+
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowPositionText}">
+                        <Label Style="{StaticResource BodyStrong}" FontSize="14" Text="{Binding PositionText}" TextColor="{StaticResource Success}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Style="{StaticResource Link}" FontSize="13" Text="Retirer" VerticalOptions="Center">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding RemovePositionCommand}" />
+                            </Label.GestureRecognizers>
+                        </Label>
+                    </Grid>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding PositionError}" IsVisible="{Binding PositionError, Converter={StaticResource IsNotNull}}" />
+                    <Label Style="{StaticResource Caption}" Text="Utile pour le bouton « Naviguer » du livreur. Sans position, il vous appellera." />
+                </VerticalStackLayout>
+
+                <!-- ===== Par défaut ===== -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <VerticalStackLayout VerticalOptions="Center">
+                        <Label Style="{StaticResource BodyStrong}" FontSize="15" Text="Utiliser par défaut" />
+                        <Label Style="{StaticResource Caption}" Text="C'est votre adresse par défaut. Pour changer, choisissez-en une autre par défaut."
+                               IsVisible="{Binding IsDefaultLocked}" />
+                    </VerticalStackLayout>
+                    <Switch Grid.Column="1" IsToggled="{Binding IsDefault}" IsEnabled="{Binding IsDefaultLocked, Converter={StaticResource InvertBool}}"
+                            VerticalOptions="Center" SemanticProperties.Description="Utiliser par défaut" />
+                </Grid>
+
+                <Button Style="{StaticResource TextButton}" Text="Supprimer l'adresse" TextColor="{StaticResource Danger}"
+                        Command="{Binding DeleteCommand}" IsVisible="{Binding IsEditing}" HorizontalOptions="Center" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="1" Padding="16,8,16,16" BackgroundColor="{StaticResource Background}">
+            <Button Text="Enregistrer l'adresse" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

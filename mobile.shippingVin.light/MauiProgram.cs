@@ -1,16 +1,19 @@
 using Microsoft.Extensions.Logging;
 using CommunityToolkit.Maui;
 using mobile.shippingVin.light.Pages;
+using mobile.shippingVin.light.Pages.Addresses;
 using mobile.shippingVin.light.Pages.Auth;
 using mobile.shippingVin.light.Pages.Store;
 using mobile.shippingVin.light.Services;
 using mobile.shippingVin.light.Services.Api;
 using mobile.shippingVin.light.Services.Auth;
 using mobile.shippingVin.light.Services.Diagnostics;
+using mobile.shippingVin.light.Services.Location;
 using mobile.shippingVin.light.Services.Navigation;
 using mobile.shippingVin.light.Services.Photos;
 using mobile.shippingVin.light.Shells;
 using mobile.shippingVin.light.ViewModels;
+using mobile.shippingVin.light.ViewModels.Addresses;
 using mobile.shippingVin.light.ViewModels.Auth;
 using mobile.shippingVin.light.ViewModels.Store;
 
@@ -25,6 +28,9 @@ public static class MauiProgram
             .UseMauiApp<App>()
             .UseMauiCommunityToolkit()
             .UseCrashReporting() // Firebase Crashlytics (Android, iOS) si la configuration Firebase est présente
+#if MAPS
+            .UseMauiMaps() // carte de l'adresse de livraison (Android avec clé Google Maps, iOS)
+#endif
             .ConfigureFonts(fonts =>
             {
                 fonts.AddFont("Montserrat-Regular.ttf", "MontserratRegular");
@@ -43,6 +49,8 @@ public static class MauiProgram
         services.AddSingleton(Connectivity.Current);
         services.AddSingleton(SecureStorage.Default);
         services.AddSingleton(MediaPicker.Default);
+        services.AddSingleton(Geolocation.Default);
+        services.AddSingleton(Geocoding.Default);
 
         // Services
         services.AddSingleton<IConnectivityService, ConnectivityService>();
@@ -50,6 +58,7 @@ public static class MauiProgram
         services.AddBoitExpressApi();
         services.AddSingleton<IPhotoPicker, PhotoPicker>();
         services.AddSingleton<IPhotoUploader, PhotoUploader>();
+        services.AddSingleton<ILocationService, LocationService>();
 
         // Déconnexion : données locales à effacer (le panier ajoutera la sienne).
         services.AddSingleton<ISignOutCleanup, CacheDirectoryCleanup>();
@@ -74,6 +83,12 @@ public static class MauiProgram
         services.AddTransient<CityViewModel>();
         services.AddTransient<ProfilePage>();
         services.AddTransient<ProfileViewModel>();
+
+        // Adresses du client (« Mes adresses », « Nouvelle adresse »)
+        services.AddTransient<AddressesPage>();
+        services.AddTransient<AddressesViewModel>();
+        services.AddTransient<AddressFormPage>();
+        services.AddTransient<AddressFormViewModel>();
 
         // Espace magasin
         services.AddTransient<StoreProductsPage>();

@@ -2,6 +2,7 @@ using FluentValidation;
 using shared.shippingVin.light.Contracts.Catalog;
 using shared.shippingVin.light.Contracts.Cities;
 using shared.shippingVin.light.Contracts.Settings;
+using shared.shippingVin.light.Geo;
 
 namespace api.shippingVin.light.Validation;
 
@@ -22,6 +23,9 @@ public sealed class SaveCityRequestValidator : AbstractValidator<SaveCityRequest
         RuleFor(r => r.Status).IsInEnum().WithMessage("Statut de ville inconnu.");
         RuleFor(r => r.Latitude).ValidLatitude();
         RuleFor(r => r.Longitude).ValidLongitude();
+        RuleFor(r => r.DeliveryRadiusKm)
+            .InclusiveBetween(DeliveryZone.MinRadiusKm, DeliveryZone.MaxRadiusKm)
+            .WithMessage($"Le rayon de livraison doit être compris entre {DeliveryZone.MinRadiusKm} et {DeliveryZone.MaxRadiusKm} km.");
 
         RuleFor(r => r.CountryCode)
             .Matches("^[A-Za-z]{2}$").When(r => r.CountryCode is not null)

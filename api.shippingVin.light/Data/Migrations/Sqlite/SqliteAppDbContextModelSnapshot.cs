@@ -143,6 +143,83 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                     b.ToTable("user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("api.shippingVin.light.Addresses.ClientAddress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CityId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("city_id");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("client_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("details");
+
+                    b.Property<string>("District")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("district");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_default");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("label");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("REAL")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("REAL")
+                        .HasColumnName("longitude");
+
+                    b.Property<string>("Street")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("street");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_client_addresses");
+
+                    b.HasIndex("CityId")
+                        .HasDatabaseName("ix_client_addresses_city_id");
+
+                    b.HasIndex(new[] { "ClientId" }, "ix_client_addresses_client_id")
+                        .HasDatabaseName("ix_client_addresses_client_id");
+
+                    b.HasIndex(new[] { "ClientId" }, "ux_client_addresses_one_default")
+                        .IsUnique()
+                        .HasDatabaseName("ux_client_addresses_one_default")
+                        .HasFilter("is_default");
+
+                    b.ToTable("client_addresses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_client_addresses_position", "(latitude IS NULL) = (longitude IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("api.shippingVin.light.Auth.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -331,6 +408,10 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("REAL")
                         .HasColumnName("delivery_fee");
 
+                    b.Property<int>("DeliveryRadiusKm")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("delivery_radius_km");
+
                     b.Property<double>("Latitude")
                         .HasColumnType("REAL")
                         .HasColumnName("latitude");
@@ -369,7 +450,10 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .IsUnique()
                         .HasDatabaseName("ix_cities_country_code_name");
 
-                    b.ToTable("cities", (string)null);
+                    b.ToTable("cities", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cities_delivery_radius", "delivery_radius_km BETWEEN 1 AND 100");
+                        });
 
                     b.HasData(
                         new
@@ -378,6 +462,7 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                             CountryCode = "CM",
                             CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
                             DeliveryFee = 1000.0,
+                            DeliveryRadiusKm = 25,
                             Latitude = 4.0510999999999999,
                             Longitude = 9.7678999999999991,
                             Name = "Douala",
@@ -391,6 +476,7 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                             CountryCode = "CM",
                             CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
                             DeliveryFee = 1000.0,
+                            DeliveryRadiusKm = 25,
                             Latitude = 3.8479999999999999,
                             Longitude = 11.5021,
                             Name = "Yaoundé",
@@ -1247,6 +1333,27 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_tokens_users_user_id");
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Addresses.ClientAddress", b =>
+                {
+                    b.HasOne("api.shippingVin.light.Cities.City", "City")
+                        .WithMany()
+                        .HasForeignKey("CityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_client_addresses_cities_city_id");
+
+                    b.HasOne("api.shippingVin.light.Data.Identity.AppUser", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_client_addresses_users_client_id");
+
+                    b.Navigation("City");
+
+                    b.Navigation("Client");
                 });
 
             modelBuilder.Entity("api.shippingVin.light.Auth.RefreshToken", b =>

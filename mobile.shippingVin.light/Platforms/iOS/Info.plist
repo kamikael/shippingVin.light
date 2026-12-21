@@ -53,6 +53,8 @@
 	<string>Pour photographier vos produits et documents.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pour choisir les photos de vos produits.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Pour que le livreur trouve votre porte : votre position sert uniquement à l'adresse de livraison.</string>
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>
 </dict>

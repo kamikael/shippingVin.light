@@ -1,4 +1,5 @@
 using System.Text;
+using api.shippingVin.light.Addresses;
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Data.Identity;
@@ -85,6 +86,7 @@ try
     builder.Services.AddScoped<TokenService>();
     builder.Services.AddScoped<AccountService>();
     builder.Services.AddScoped<OrderService>();
+    builder.Services.AddScoped<AddressService>();
 
     // ---------- Paramètres de la plateforme (cache mémoire vidé à chaque modification) ----------
     builder.Services.AddMemoryCache();

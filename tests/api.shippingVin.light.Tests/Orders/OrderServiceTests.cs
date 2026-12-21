@@ -132,6 +132,38 @@ public sealed class OrderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Position_outside_the_store_city_zone_is_refused()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var request = Request(store, (wine, 1)) with
+        {
+            Delivery = new DeliveryAddressRequest(3.8480, 11.5021, "Centre de Yaoundé", "690000099"),
+        };
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Service().CreateAsync(client.Id, request, default));
+
+        Assert.Equal("address_out_of_zone", error.Code);
+        Assert.Equal(5, await StockOf(wine)); // rien de réservé
+    }
+
+    [Fact]
+    public async Task Order_without_gps_uses_the_text_landmark()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var request = Request(store, (wine, 1)) with
+        {
+            Delivery = new DeliveryAddressRequest(null, null, "Bonanjo, avenue de Gaulle — face pharmacie du Port", "690000099"),
+        };
+
+        var order = await Service().CreateAsync(client.Id, request, default);
+
+        Assert.Null(order.DeliveryLatitude);
+        Assert.Equal("Bonanjo, avenue de Gaulle — face pharmacie du Port", order.DeliveryLandmark);
+    }
+
+    [Fact]
     public async Task References_follow_each_other()
     {
         var (client, store) = await SeedAsync();
