@@ -7,6 +7,7 @@ using api.shippingVin.light.Stores;
 using api.shippingVin.light.Validation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using shared.shippingVin.light.Contracts.Offers;
 using shared.shippingVin.light.Enums;
 
@@ -46,7 +47,8 @@ public sealed class StoreOfferServiceTests : IDisposable
         var mine = await Service().SaveMineAsync(store.OwnerId, new("2 packs achetés, 1 offert", "Sur la Castel 65 cl", Dec22.AddDays(3)), default);
 
         Assert.True(mine.HasOffer);
-        Assert.True(mine.IsRunning);
+        Assert.Equal(OfferStatus.Pending, mine.Status);
+        Assert.False(mine.IsRunning);
         Assert.Equal("2 packs achetés, 1 offert", mine.Title);
         Assert.Equal(Dec22, mine.Today);
         Assert.Equal(Dec22.AddDays(StoreOfferRules.MaxDays - 1), mine.MaxEndsOn);
@@ -85,7 +87,7 @@ public sealed class StoreOfferServiceTests : IDisposable
 
         var mine = await Service().SaveMineAsync(store.OwnerId, new("Promo", null, StoreOfferRules.MaxEndsOn(Dec22)), default);
 
-        Assert.True(mine.IsRunning);
+        Assert.Equal(StoreOfferRules.MaxEndsOn(Dec22), mine.EndsOn);
     }
 
     [Fact]
@@ -101,11 +103,13 @@ public sealed class StoreOfferServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Home_shows_running_offers_of_visible_stores_of_the_city_ending_soonest_first()
+    public async Task Home_shows_only_approved_running_offers_of_visible_stores_of_the_city_ending_soonest_first()
     {
         var later = await SeedStoreAsync("Cave Akwa");
         var soon = await SeedStoreAsync("Bière Express");
         var pending = await SeedStoreAsync("Cave en attente", StoreStatus.Pending);
+        var awaitingReview = await SeedStoreAsync("Cave Bonapriso");
+        var rejected = await SeedStoreAsync("Cave Bali");
         var yaounde = await SeedStoreAsync("Cave Bastos", city: CityConfiguration.YaoundeId);
         var ended = await SeedStoreAsync("Cave Deido");
 
@@ -114,6 +118,8 @@ public sealed class StoreOfferServiceTests : IDisposable
         await AddOfferAsync(pending, "Invisible", Dec22.AddDays(3));
         await AddOfferAsync(yaounde, "Autre ville", Dec22.AddDays(3));
         await AddOfferAsync(ended, "Terminée", Dec22.AddDays(-1));
+        await AddOfferAsync(awaitingReview, "Pas encore validée", Dec22.AddDays(3), OfferStatus.Pending);
+        await AddOfferAsync(rejected, "Refusée", Dec22.AddDays(3), OfferStatus.Rejected);
 
         var cards = await Service().ListForCityAsync(CityConfiguration.DoualaId, default);
 
@@ -136,6 +142,86 @@ public sealed class StoreOfferServiceTests : IDisposable
         Assert.Empty(await Service(afterMidnight).ListForCityAsync(CityConfiguration.DoualaId, default));
         Assert.False((await Service(afterMidnight).GetMineAsync(store.OwnerId, default)).IsRunning);
     }
+
+    [Fact]
+    public async Task Offer_appears_on_home_only_once_the_admin_approves_it()
+    {
+        var store = await SeedStoreAsync("Cave du Plateau");
+        var admin = await SeedAdminAsync();
+        await Service().SaveMineAsync(store.OwnerId, new("-15 % sur les champagnes", null, Dec22.AddDays(9)), default);
+        Assert.Empty(await Service().ListForCityAsync(CityConfiguration.DoualaId, default));
+
+        var offerId = await _db.StoreOffers.Select(o => o.Id).SingleAsync();
+        var approved = await Service().ApproveAsync(offerId, admin.Id, default);
+
+        Assert.Equal(OfferStatus.Approved, approved.Status);
+        Assert.NotNull(approved.ReviewedAt);
+        Assert.Single(await Service().ListForCityAsync(CityConfiguration.DoualaId, default));
+        Assert.True((await Service().GetMineAsync(store.OwnerId, default)).IsRunning);
+    }
+
+    [Fact]
+    public async Task Rejection_reason_is_shown_to_the_store()
+    {
+        var store = await SeedStoreAsync("Cave Akwa");
+        var admin = await SeedAdminAsync();
+        var offer = await AddOfferAsync(store, "Tout gratuit", Dec22.AddDays(3), OfferStatus.Pending);
+
+        await Service().RejectAsync(offer.Id, admin.Id, "  Offre trompeuse  ", default);
+
+        var mine = await Service().GetMineAsync(store.OwnerId, default);
+        Assert.Equal(OfferStatus.Rejected, mine.Status);
+        Assert.Equal("Offre trompeuse", mine.RejectionReason);
+        Assert.Empty(await Service().ListForCityAsync(CityConfiguration.DoualaId, default));
+    }
+
+    [Fact]
+    public async Task Changing_an_approved_offer_sends_it_back_for_review()
+    {
+        var store = await SeedStoreAsync("Cave Akwa");
+        await AddOfferAsync(store, "-10 %", Dec22.AddDays(3));
+
+        var mine = await Service().SaveMineAsync(store.OwnerId, new("-50 %", null, Dec22.AddDays(3)), default);
+
+        Assert.Equal(OfferStatus.Pending, mine.Status);
+        Assert.Empty(await Service().ListForCityAsync(CityConfiguration.DoualaId, default));
+    }
+
+    [Fact]
+    public async Task A_request_is_reviewed_only_once_and_never_after_its_end()
+    {
+        var admin = await SeedAdminAsync();
+        var done = await AddOfferAsync(await SeedStoreAsync("Cave Akwa"), "Déjà validée", Dec22.AddDays(3));
+        var ended = await AddOfferAsync(await SeedStoreAsync("Cave Deido"), "Finie", Dec22.AddDays(-1), OfferStatus.Pending);
+
+        var twice = await Assert.ThrowsAsync<ApiException>(() => Service().RejectAsync(done.Id, admin.Id, "Non", default));
+        var late = await Assert.ThrowsAsync<ApiException>(() => Service().ApproveAsync(ended.Id, admin.Id, default));
+
+        Assert.Equal("offer_already_reviewed", twice.Code);
+        Assert.Equal("offer_expired", late.Code);
+    }
+
+    [Fact]
+    public async Task Admin_sees_pending_requests_first_and_the_badge_ignores_ended_ones()
+    {
+        await AddOfferAsync(await SeedStoreAsync("Cave Akwa"), "Validée", Dec22.AddDays(3));
+        await AddOfferAsync(await SeedStoreAsync("Cave Bali"), "En attente", Dec22.AddDays(3), OfferStatus.Pending);
+        await AddOfferAsync(await SeedStoreAsync("Cave Deido"), "Finie sans réponse", Dec22.AddDays(-1), OfferStatus.Pending);
+
+        var list = await Service().ListForAdminAsync(null, 1, 20, default);
+
+        Assert.Equal(OfferStatus.Pending, list.Page.Items[0].Status);
+        Assert.Equal(OfferStatus.Approved, list.Page.Items[^1].Status);
+        Assert.Equal(new AdminOfferCounts(3, 2, 1, 0), list.Counts);
+        Assert.Equal(1, await Service().CountPendingAsync(default));
+        Assert.Single((await Service().ListForAdminAsync(OfferStatus.Approved, 1, 20, default)).Page.Items);
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("Offre trompeuse", true)]
+    public void Rejection_needs_a_reason(string reason, bool valid) =>
+        Assert.Equal(valid, new RejectOfferRequestValidator().Validate(new RejectOfferRequest(reason)).IsValid);
 
     [Theory]
     [InlineData("", false)]
@@ -160,7 +246,8 @@ public sealed class StoreOfferServiceTests : IDisposable
     public void Ends_text_reads_naturally(int days, string expected) =>
         Assert.Equal(expected, StoreOfferRules.EndsText(Dec22.AddDays(days), Dec22));
 
-    private StoreOfferService Service(DateTimeOffset? now = null) => new(NewContext(), new FixedTime(now ?? Evening));
+    private StoreOfferService Service(DateTimeOffset? now = null) =>
+        new(NewContext(), new FixedTime(now ?? Evening), NullLogger<StoreOfferService>.Instance);
 
     private SqliteAppDbContext NewContext() => new(new DbContextOptionsBuilder<SqliteAppDbContext>()
         .UseSqlite(_connection)
@@ -185,10 +272,20 @@ public sealed class StoreOfferServiceTests : IDisposable
         return store;
     }
 
-    private async Task AddOfferAsync(Store store, string title, DateOnly endsOn)
+    private async Task<StoreOffer> AddOfferAsync(Store store, string title, DateOnly endsOn, OfferStatus status = OfferStatus.Approved)
     {
-        _db.StoreOffers.Add(new StoreOffer { StoreId = store.Id, Title = title, EndsOn = endsOn });
+        var offer = new StoreOffer { StoreId = store.Id, Title = title, EndsOn = endsOn, Status = status };
+        _db.StoreOffers.Add(offer);
         await _db.SaveChangesAsync();
+        return offer;
+    }
+
+    private async Task<AppUser> SeedAdminAsync()
+    {
+        var admin = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Admin" };
+        _db.Users.Add(admin);
+        await _db.SaveChangesAsync();
+        return admin;
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

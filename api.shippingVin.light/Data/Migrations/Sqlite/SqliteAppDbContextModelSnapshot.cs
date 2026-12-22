@@ -678,9 +678,30 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("ends_on");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedById")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reviewed_by_id");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("status");
+
                     b.Property<Guid>("StoreId")
                         .HasColumnType("TEXT")
                         .HasColumnName("store_id");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("submitted_at");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -695,8 +716,14 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                     b.HasKey("Id")
                         .HasName("pk_store_offers");
 
+                    b.HasIndex("ReviewedById")
+                        .HasDatabaseName("ix_store_offers_reviewed_by_id");
+
                     b.HasIndex(new[] { "EndsOn" }, "ix_store_offers_ends_on")
                         .HasDatabaseName("ix_store_offers_ends_on");
+
+                    b.HasIndex(new[] { "Status" }, "ix_store_offers_status")
+                        .HasDatabaseName("ix_store_offers_status");
 
                     b.HasIndex(new[] { "StoreId" }, "ux_store_offers_store_id")
                         .IsUnique()
@@ -1427,12 +1454,20 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
 
             modelBuilder.Entity("api.shippingVin.light.Offers.StoreOffer", b =>
                 {
+                    b.HasOne("api.shippingVin.light.Data.Identity.AppUser", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_store_offers_users_reviewed_by_id");
+
                     b.HasOne("api.shippingVin.light.Stores.Store", "Store")
                         .WithOne()
                         .HasForeignKey("api.shippingVin.light.Offers.StoreOffer", "StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_store_offers_stores_store_id");
+
+                    b.Navigation("ReviewedBy");
 
                     b.Navigation("Store");
                 });

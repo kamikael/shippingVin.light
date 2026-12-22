@@ -35,6 +35,10 @@
                 <MudIcon Icon="@Icons.Material.Outlined.DeliveryDining" Size="Size.Small" /><span>Livreurs</span>
                 <PendingBadge Count="@PendingCounts.Counts?.Drivers" Label="livreurs à valider" />
             </NavLink>
+            <NavLink class="be-nav__link" href="offres">
+                <MudIcon Icon="@Icons.Material.Outlined.LocalOffer" Size="Size.Small" /><span>Offres de la semaine</span>
+                <PendingBadge Count="@PendingCounts.Counts?.Offers" Label="offres à valider" />
+            </NavLink>
             <NavLink class="be-nav__link" href="clients">
                 <MudIcon Icon="@Icons.Material.Outlined.People" Size="Size.Small" /><span>Clients</span>
             </NavLink>

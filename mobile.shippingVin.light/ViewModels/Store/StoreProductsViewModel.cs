@@ -72,9 +72,13 @@ public sealed partial class StoreProductsViewModel(
         {
             var mine = await offers.GetMyOfferAsync();
             IsOfferRunning = mine.IsRunning;
-            OfferSummary = mine.IsRunning && mine.EndsOn is { } end
-                ? $"{mine.Title} · {StoreOfferRules.EndsText(end, mine.Today)}"
-                : "Mettez une promo en avant sur l'accueil des clients";
+            OfferSummary = mine switch
+            {
+                { IsRunning: true, EndsOn: { } end } => $"En ligne · {mine.Title} · {StoreOfferRules.EndsText(end, mine.Today)}",
+                { HasOffer: true, IsExpired: false, Status: OfferStatus.Pending } => "Demande en attente de validation",
+                { HasOffer: true, IsExpired: false, Status: OfferStatus.Rejected } => "Offre refusée : voir le motif",
+                _ => "Mettez une promo en avant sur l'accueil des clients",
+            };
         }
         catch (Exception ex) when (ApiErrors.Describe(ex) is not null || ApiErrors.IsCancellation(ex))
         {

@@ -42,4 +42,12 @@ public static partial class BusinessEvents
     [LoggerMessage(EventId = 3002, EventName = "WebhookRejete", Level = LogLevel.Warning,
         Message = "Événement métier : webhook {Prestataire} rejeté : {Motif}")]
     public static partial void WebhookRejected(this ILogger logger, string prestataire, string motif);
+
+    [LoggerMessage(EventId = 1201, EventName = "OffreEnvoyee", Level = LogLevel.Information,
+        Message = "Événement métier : offre {OffreId} envoyée en validation par le magasin {MagasinId}")]
+    public static partial void OfferSubmitted(this ILogger logger, Guid offreId, Guid magasinId);
+
+    [LoggerMessage(EventId = 1202, EventName = "DecisionOffre", Level = LogLevel.Information,
+        Message = "Événement métier : offre {OffreId} du magasin {MagasinNom} → {Decision}. Motif : {Motif}")]
+    public static partial void OfferDecisionTaken(this ILogger logger, Guid offreId, string magasinNom, string decision, string motif);
 }

@@ -1,0 +1,56 @@
+@* Refus d'une offre : motif obligatoire (choisi ou saisi), montré au magasin. Renvoie le motif, ou annule. *@
+@using shared.shippingVin.light.Contracts.Offers
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h3">Refuser l'offre ?</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Class="mb-3">« @OfferTitle » de @StoreName. Le magasin verra le motif et pourra corriger puis renvoyer sa demande.</MudText>
+        <MudSelect T="string" @bind-Value="_choice" Label="Motif" Variant="Variant.Outlined" Placeholder="Choisir un motif">
+            @foreach (var reason in Reasons)
+            {
+                <MudSelectItem T="string" Value="reason">@reason</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField T="string" @bind-Value="_details" Class="mt-3" Variant="Variant.Outlined" Lines="2" Immediate="true"
+                      Label="@(_choice == Other ? "Motif (obligatoire)" : "Précisions (facultatif)")"
+                      MaxLength="@StoreOfferRules.RejectionReasonMaxLength" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="() => Dialog.Cancel()">Annuler</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="Reason is null" OnClick="Confirm">Refuser</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const string Other = "Autre";
+
+    private static readonly string[] Reasons =
+    [
+        "Offre trompeuse ou prix non appliqué",
+        "Texte peu clair",
+        "Contenu inapproprié",
+        "Ne respecte pas la loi sur l'alcool",
+        Other,
+    ];
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter] public string OfferTitle { get; set; } = string.Empty;
+    [Parameter] public string StoreName { get; set; } = string.Empty;
+
+    private string? _choice;
+    private string? _details;
+
+    private string? Reason => StoreDecisions.ComposeReason(_choice, _details) is { } r
+        ? r[..Math.Min(r.Length, StoreOfferRules.RejectionReasonMaxLength)]
+        : null;
+
+    private void Confirm()
+    {
+        if (Reason is { } reason)
+        {
+            Dialog.Close(DialogResult.Ok(reason));
+        }
+    }
+}

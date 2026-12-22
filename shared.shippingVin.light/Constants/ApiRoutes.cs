@@ -189,6 +189,11 @@ public static class ApiRoutes
         public const string CategoriesOrder = Categories + "/order";
         public const string Settings = Base + "/settings";
 
+        /// <summary>Demandes d'offre de la semaine des magasins.</summary>
+        public const string Offers = Base + "/offers";
+        public const string ApproveOffer = Offers + "/{id}/approve";
+        public const string RejectOffer = Offers + "/{id}/reject";
+
         public static string StoreFor(Guid id) => $"{Stores}/{id}";
         public static string ApproveStoreFor(Guid id) => $"{Stores}/{id}/approve";
         public static string RejectStoreFor(Guid id) => $"{Stores}/{id}/reject";
@@ -209,6 +214,8 @@ public static class ApiRoutes
         public static string ReactivateCustomerFor(Guid id) => $"{Customers}/{id}/reactivate";
 
         public static string CityFor(Guid id) => $"{Cities}/{id}";
+        public static string ApproveOfferFor(Guid id) => $"{Offers}/{id}/approve";
+        public static string RejectOfferFor(Guid id) => $"{Offers}/{id}/reject";
         public static string CategoryFor(Guid id) => $"{Categories}/{id}";
     }
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Espace magasin · « Mon offre de la semaine » (pas encore de maquette) : accroche, précision, fin de l'offre,
-     aperçu de la carte telle que les clients la verront en haut de l'accueil. -->
+<!-- Espace magasin · « Offre de la semaine » (pas encore de maquette) : demande d'offre validée par BOIT EXPRESS ;
+     accroche, précision, fin de l'offre, aperçu de la carte telle que les clients la verront en haut de l'accueil. -->
 <ContentPage
     x:Class="mobile.shippingVin.light.Pages.Store.StoreOfferPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -33,6 +33,9 @@
                         <Label.Triggers>
                             <DataTrigger TargetType="Label" Binding="{Binding IsRunning}" Value="True">
                                 <Setter Property="FontFamily" Value="MontserratBold" />
+                            </DataTrigger>
+                            <DataTrigger TargetType="Label" Binding="{Binding IsRejected}" Value="True">
+                                <Setter Property="TextColor" Value="{StaticResource Danger}" />
                             </DataTrigger>
                         </Label.Triggers>
                     </Label>
@@ -113,7 +116,7 @@
         </ScrollView>
 
         <VerticalStackLayout Grid.Row="1" Padding="16,8,16,16" BackgroundColor="{StaticResource Background}">
-            <Button Text="Mettre l'offre en ligne" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+            <Button Text="{Binding SaveText}" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
         </VerticalStackLayout>
     </Grid>
 </ContentPage>

@@ -64,6 +64,9 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(IReadOnlyList<StoreOfferCard>))]
 [JsonSerializable(typeof(SaveStoreOfferRequest))]
 [JsonSerializable(typeof(MyStoreOfferResponse))]
+[JsonSerializable(typeof(AdminOffersResponse))]
+[JsonSerializable(typeof(AdminOfferListItem))]
+[JsonSerializable(typeof(RejectOfferRequest))]
 // Adresses
 [JsonSerializable(typeof(SaveAddressRequest))]
 [JsonSerializable(typeof(AddressResponse))]

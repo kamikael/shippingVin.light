@@ -1,0 +1,181 @@
+@page "/offres"
+@using admin.shippingVin.light.Api
+@using admin.shippingVin.light.Components.Offers
+@using shared.shippingVin.light.Contracts.Offers
+@inject IAdminOffersApi OffersApi
+@inject ApiErrorHandler Errors
+@inject IDialogService Dialogs
+@inject PendingCountsState PendingCounts
+@inject ApiUrls Urls
+
+<PageTitle>Offres de la semaine · BOIT EXPRESS</PageTitle>
+
+<PageHeader Title="Offres de la semaine" Subtitle="@Subtitle" />
+
+<div class="be-chips" role="group" aria-label="Filtrer par statut">
+    @foreach (var filter in Filters)
+    {
+        <button type="button" class="be-chip @(filter.Status == _status ? "be-chip--on" : null)"
+                aria-pressed="@(filter.Status == _status ? "true" : "false")" @onclick="() => OnStatusChanged(filter.Status)">
+            @filter.Label (@filter.Count(_counts))
+        </button>
+    }
+</div>
+
+<PagedTable @ref="_table" TItem="AdminOfferListItem" Load="LoadAsync"
+            EmptyText="Aucune demande d'offre pour ce filtre.">
+    <Header>
+        <MudTh>Magasin</MudTh>
+        <MudTh>Offre</MudTh>
+        <MudTh>Dernier jour</MudTh>
+        <MudTh>Statut</MudTh>
+        <MudTh>Action</MudTh>
+    </Header>
+    <Row>
+        <MudTd DataLabel="Magasin">
+            <div class="be-store-cell">
+                @if (Urls.Absolute(context.StoreLogoUrl) is { } logo)
+                {
+                    <img class="be-avatar" src="@logo" alt="" />
+                }
+                else
+                {
+                    <span class="be-avatar" aria-hidden="true">@AdminFormats.Initials(context.StoreName)</span>
+                }
+                <span class="be-store-cell__text">
+                    <span class="be-store-cell__name">@context.StoreName</span>
+                    <span class="be-store-cell__meta">@context.CityName · envoyée le @AdminFormats.DateAndTime(context.SubmittedAt)</span>
+                </span>
+            </div>
+        </MudTd>
+        <MudTd DataLabel="Offre">
+            <strong>@context.Title</strong>
+            @if (context.Details is { } details)
+            {
+                <br /><span class="be-muted">@details</span>
+            }
+            @if (context is { Status: OfferStatus.Rejected, RejectionReason: { } reason })
+            {
+                <br /><span class="be-muted">Motif : @reason</span>
+            }
+        </MudTd>
+        <MudTd DataLabel="Dernier jour">@context.EndsOn.ToString("d MMMM", French)@(context.IsExpired ? " · terminée" : null)</MudTd>
+        <MudTd DataLabel="Statut"><StatusBadge Label="@StatusLabel(context)" Tone="@StatusTone(context)" /></MudTd>
+        <MudTd DataLabel="Action">
+            @if (context is { Status: OfferStatus.Pending, IsExpired: false })
+            {
+                <div class="d-flex gap-2">
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy"
+                               OnClick="() => ApproveAsync(context)">Valider</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Disabled="_busy"
+                               OnClick="() => RejectAsync(context)">Refuser</MudButton>
+                </div>
+            }
+            else
+            {
+                <span class="be-muted">@(context.ReviewedAt is { } at ? $"Le {AdminFormats.ShortDate(at)}" : "—")</span>
+            }
+        </MudTd>
+    </Row>
+</PagedTable>
+
+@code {
+    private static readonly System.Globalization.CultureInfo French = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    private sealed record StatusFilter(string Label, OfferStatus? Status, Func<AdminOfferCounts?, int?> Count);
+
+    private static readonly StatusFilter[] Filters =
+    [
+        new("À valider", OfferStatus.Pending, c => c?.Pending),
+        new("Validées", OfferStatus.Approved, c => c?.Approved),
+        new("Refusées", OfferStatus.Rejected, c => c?.Rejected),
+        new("Toutes", null, c => c?.All),
+    ];
+
+    private PagedTable<AdminOfferListItem>? _table;
+    private AdminOfferCounts? _counts;
+    private OfferStatus? _status = OfferStatus.Pending;
+    private bool _busy;
+
+    private string Subtitle => _counts is null
+        ? "Les offres envoyées par les magasins n'apparaissent chez les clients qu'après validation."
+        : $"{_counts.Pending} à valider · validée, une offre s'affiche en haut de l'accueil des clients de la ville jusqu'à son dernier jour.";
+
+    private async Task<PagedResponse<AdminOfferListItem>> LoadAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var response = await OffersApi.GetOffersAsync(_status, page, pageSize, cancellationToken);
+        _counts = response.Counts;
+        StateHasChanged();
+        return response.Page;
+    }
+
+    private Task OnStatusChanged(OfferStatus? status)
+    {
+        _status = status;
+        return _table!.FirstPageAsync();
+    }
+
+    private async Task ApproveAsync(AdminOfferListItem offer)
+    {
+        if (!await Dialogs.ConfirmAsync(
+                "Valider l'offre ?",
+                $"« {offer.Title} » de {offer.StoreName} s'affichera tout de suite sur l'accueil des clients de {offer.CityName}, jusqu'au {offer.EndsOn.ToString("d MMMM", French)}.",
+                "Valider"))
+        {
+            return;
+        }
+
+        await DecideAsync(() => OffersApi.ApproveAsync(offer.Id), "Offre validée : elle est visible dans l'app.");
+    }
+
+    private async Task RejectAsync(AdminOfferListItem offer)
+    {
+        var parameters = new DialogParameters<RejectOfferDialog>
+        {
+            { d => d.OfferTitle, offer.Title },
+            { d => d.StoreName, offer.StoreName },
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var dialog = await Dialogs.ShowAsync<RejectOfferDialog>("Refuser l'offre", parameters, options);
+        if (await dialog.Result is not { Canceled: false, Data: string reason })
+        {
+            return;
+        }
+
+        await DecideAsync(() => OffersApi.RejectAsync(offer.Id, new RejectOfferRequest(reason)), "Offre refusée.");
+    }
+
+    private async Task DecideAsync(Func<Task<AdminOfferListItem>> call, string success)
+    {
+        _busy = true;
+        try
+        {
+            await Errors.RunAsync(call, success);
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        // Liste et pastille à jour même en cas d'erreur (ex. demande déjà traitée ou retirée par le magasin).
+        await _table!.ReloadAsync();
+        await PendingCounts.RefreshAsync();
+    }
+
+    private static string StatusLabel(AdminOfferListItem offer) => offer switch
+    {
+        { Status: OfferStatus.Pending, IsExpired: true } => "Terminée sans réponse",
+        { Status: OfferStatus.Pending } => "À valider",
+        { Status: OfferStatus.Approved, IsExpired: true } => "Terminée",
+        { Status: OfferStatus.Approved } => "En ligne",
+        _ => "Refusée",
+    };
+
+    private static BadgeTone StatusTone(AdminOfferListItem offer) => offer switch
+    {
+        { IsExpired: true } => BadgeTone.Neutral,
+        { Status: OfferStatus.Pending } => BadgeTone.Warning,
+        { Status: OfferStatus.Approved } => BadgeTone.Success,
+        _ => BadgeTone.Danger,
+    };
+}

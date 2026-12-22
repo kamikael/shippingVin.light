@@ -169,7 +169,8 @@ public sealed class SqliteCatalogTests : IDisposable
     private Controllers.CatalogController Controller() => new(
         _db,
         TimeProvider.System,
-        new api.shippingVin.light.Offers.StoreOfferService(_db, TimeProvider.System));
+        new api.shippingVin.light.Offers.StoreOfferService(
+            _db, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<api.shippingVin.light.Offers.StoreOfferService>.Instance));
 
     private async Task<Store> SeedStoreAsync(string name, StoreStatus status = StoreStatus.Active)
     {

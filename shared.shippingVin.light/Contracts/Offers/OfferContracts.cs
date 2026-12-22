@@ -1,20 +1,25 @@
 using System.Globalization;
+using shared.shippingVin.light.Contracts.Common;
+using shared.shippingVin.light.Enums;
 
 namespace shared.shippingVin.light.Contracts.Offers;
 
 /// <summary>
-/// Offre créée par le magasin (« -15 % sur les champagnes »), affichée dans le carrousel « Offres de la semaine »
-/// de l'accueil client de sa ville jusqu'à son dernier jour inclus. Une offre par magasin : en enregistrer une
-/// nouvelle remplace l'ancienne.
+/// Demande d'offre du magasin (« -15 % sur les champagnes »). Après validation par l'admin, elle s'affiche dans le
+/// carrousel « Offres de la semaine » de l'accueil client de sa ville jusqu'à son dernier jour inclus.
+/// Une offre par magasin : en envoyer une nouvelle remplace l'ancienne et repart en validation.
 /// </summary>
 /// <param name="Title">Accroche courte : « -15 % sur les champagnes ».</param>
 /// <param name="Details">Précision facultative : « Sur tout le rayon Moët et Veuve Clicquot ».</param>
 /// <param name="EndsOn">Dernier jour d'affichage (date de la ville du magasin), au plus <see cref="StoreOfferRules.MaxDays"/> jours.</param>
 public sealed record SaveStoreOfferRequest(string Title, string? Details, DateOnly EndsOn);
 
-/// <summary>Offre du magasin connecté (écran magasin « Mon offre de la semaine »).</summary>
-/// <param name="HasOffer">false : aucune offre enregistrée (les autres champs de l'offre sont null).</param>
-/// <param name="IsRunning">true : visible aujourd'hui par les clients ; false : terminée (dernier jour passé).</param>
+/// <summary>Offre du magasin connecté (écran magasin « Offre de la semaine »).</summary>
+/// <param name="HasOffer">false : aucune offre envoyée (les autres champs de l'offre sont null).</param>
+/// <param name="Status">Où en est la demande ; null si pas d'offre.</param>
+/// <param name="RejectionReason">Motif du refus de l'admin (Status = Rejected).</param>
+/// <param name="IsRunning">true : validée et visible aujourd'hui par les clients.</param>
+/// <param name="IsExpired">true : dernier jour passé (l'offre n'est plus visible ni validable).</param>
 /// <param name="Today">Date du jour dans la ville du magasin : bornes du choix de la date de fin.</param>
 /// <param name="MaxEndsOn">Dernier jour de fin possible pour une nouvelle offre.</param>
 public sealed record MyStoreOfferResponse(
@@ -22,7 +27,10 @@ public sealed record MyStoreOfferResponse(
     string? Title,
     string? Details,
     DateOnly? EndsOn,
+    OfferStatus? Status,
+    string? RejectionReason,
     bool IsRunning,
+    bool IsExpired,
     DateOnly Today,
     DateOnly MaxEndsOn);
 
@@ -37,8 +45,36 @@ public sealed record StoreOfferCard(
     DateOnly EndsOn,
     string EndsText);
 
+/// <summary>Demande d'offre dans le back office (écran « Offres »).</summary>
+/// <param name="SubmittedAt">Envoi (ou dernière modification) par le magasin, UTC.</param>
+/// <param name="IsExpired">Dernier jour passé : ne peut plus être validée.</param>
+public sealed record AdminOfferListItem(
+    Guid Id,
+    Guid StoreId,
+    string StoreName,
+    string? StoreLogoUrl,
+    string CityName,
+    string Title,
+    string? Details,
+    DateOnly EndsOn,
+    OfferStatus Status,
+    string? RejectionReason,
+    DateTime SubmittedAt,
+    DateTime? ReviewedAt,
+    bool IsExpired);
+
+/// <summary>Nombre de demandes par statut (puces de filtre de l'écran « Offres »).</summary>
+public sealed record AdminOfferCounts(int All, int Pending, int Approved, int Rejected);
+
+public sealed record AdminOffersResponse(PagedResponse<AdminOfferListItem> Page, AdminOfferCounts Counts);
+
+/// <param name="Reason">Motif montré au magasin (obligatoire).</param>
+public sealed record RejectOfferRequest(string Reason);
+
 public static class StoreOfferRules
 {
+    public const int RejectionReasonMaxLength = 300;
+
     public const int TitleMaxLength = 60;
     public const int DetailsMaxLength = 80;
 

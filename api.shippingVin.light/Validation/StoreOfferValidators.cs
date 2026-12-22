@@ -18,3 +18,15 @@ public sealed class SaveStoreOfferRequestValidator : AbstractValidator<SaveStore
             .WithMessage($"Précision trop longue ({StoreOfferRules.DetailsMaxLength} caractères maximum).");
     }
 }
+
+public sealed class RejectOfferRequestValidator : AbstractValidator<RejectOfferRequest>
+{
+    public RejectOfferRequestValidator()
+    {
+        RuleFor(r => r.Reason)
+            .Cascade(CascadeMode.Stop)
+            .Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("Le motif du refus est obligatoire.")
+            .Must(r => r.Trim().Length <= StoreOfferRules.RejectionReasonMaxLength)
+            .WithMessage($"Le motif ne doit pas dépasser {StoreOfferRules.RejectionReasonMaxLength} caractères.");
+    }
+}

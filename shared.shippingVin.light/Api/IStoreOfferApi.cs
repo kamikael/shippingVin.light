@@ -11,7 +11,7 @@ public interface IStoreOfferApi
     [Get("/" + ApiRoutes.StoreSpace.Offer)]
     Task<MyStoreOfferResponse> GetMyOfferAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Crée l'offre, ou remplace celle en cours.</summary>
+    /// <summary>Envoie la demande (ou remplace l'offre actuelle) : elle attend la validation de l'admin.</summary>
     [Put("/" + ApiRoutes.StoreSpace.Offer)]
     Task<MyStoreOfferResponse> SaveMyOfferAsync([Body] SaveStoreOfferRequest request, CancellationToken cancellationToken = default);
 
