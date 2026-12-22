@@ -24,6 +24,16 @@ public interface IProductFields
 
     int? Vintage { get; }
     string? Country { get; }
+
+    /// <summary>Région ou appellation : « Bordeaux », « Champagne », « Douala ».</summary>
+    string? Region { get; }
+
+    /// <summary>Marque ou domaine : « Domaine des Collines », « Heineken ».</summary>
+    string? Brand { get; }
+
+    /// <summary>Cépage(s), surtout pour les vins : « Merlot, Cabernet ».</summary>
+    string? Grapes { get; }
+
     int Stock { get; }
 
     /// <summary>true exige au moins une photo.</summary>
@@ -42,6 +52,9 @@ public sealed record CreateProductRequest(
     decimal? AlcoholDegree,
     int? Vintage,
     string? Country,
+    string? Region,
+    string? Brand,
+    string? Grapes,
     int Stock,
     bool IsActive,
     IReadOnlyList<string>? PhotoUrls = null) : IProductFields;
@@ -56,6 +69,9 @@ public sealed record UpdateProductRequest(
     decimal? AlcoholDegree,
     int? Vintage,
     string? Country,
+    string? Region,
+    string? Brand,
+    string? Grapes,
     int Stock,
     bool IsActive) : IProductFields;
 
@@ -87,6 +103,9 @@ public sealed record StoreProductResponse(
     decimal? AlcoholDegree,
     int? Vintage,
     string? Country,
+    string? Region,
+    string? Brand,
+    string? Grapes,
     int Stock,
     bool IsActive,
     bool IsOutOfStock,
@@ -151,8 +170,20 @@ public sealed record ProductDetailResponse(
     decimal? AlcoholDegree,
     int? Vintage,
     string? Country,
+    string? Region,
+    string? Brand,
+    string? Grapes,
     int Stock,
     bool IsOutOfStock,
     bool IsStoreOpen,
     bool IsOrderable,
     IReadOnlyList<string> PhotoUrls);
+
+/// <summary>Longueurs maximales des champs texte d'un produit (API et formulaire du magasin).</summary>
+public static class ProductText
+{
+    public const int CountryMaxLength = 60;
+    public const int RegionMaxLength = 80;
+    public const int BrandMaxLength = 80;
+    public const int GrapesMaxLength = 120;
+}

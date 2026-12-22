@@ -1,10 +1,8 @@
-using mobile.shippingVin.light.Services.Auth;
-
 namespace mobile.shippingVin.light.Services.Cart;
 
 /// <summary>
 /// Nombre d'articles du panier, affiché dans l'onglet « Panier (2) » (écran 05).
-/// Le panier lui-même (écran 08) mettra ce compteur à jour avec <see cref="SetItemCount"/>.
+/// Mis à jour par <see cref="CartService"/> à chaque changement du panier.
 /// </summary>
 public sealed class CartState
 {
@@ -25,15 +23,5 @@ public sealed class CartState
 
         ItemCount = count;
         MainThread.BeginInvokeOnMainThread(() => Changed?.Invoke(this, EventArgs.Empty));
-    }
-}
-
-/// <summary>Déconnexion : le compteur repart de zéro.</summary>
-public sealed class CartStateCleanup(CartState cart) : ISignOutCleanup
-{
-    public Task CleanAsync()
-    {
-        cart.SetItemCount(0);
-        return Task.CompletedTask;
     }
 }

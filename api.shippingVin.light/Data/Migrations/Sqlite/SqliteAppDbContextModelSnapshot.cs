@@ -984,6 +984,11 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("REAL")
                         .HasColumnName("alcohol_degree");
 
+                    b.Property<string>("Brand")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("brand");
+
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("TEXT")
                         .HasColumnName("category_id");
@@ -1000,6 +1005,11 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
+
+                    b.Property<string>("Grapes")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("grapes");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER")
@@ -1020,6 +1030,11 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasPrecision(10)
                         .HasColumnType("REAL")
                         .HasColumnName("promo_price");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("region");
 
                     b.Property<int>("Stock")
                         .HasColumnType("INTEGER")

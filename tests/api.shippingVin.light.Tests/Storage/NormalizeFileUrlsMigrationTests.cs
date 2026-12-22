@@ -54,22 +54,25 @@ public sealed class NormalizeFileUrlsMigrationTests : IDisposable
             FacadePhotoUrl = "/uploads/stores/facade.jpg",
             Documents = [new StoreDocument { Type = StoreDocumentType.TradeRegister, FileUrl = "http://localhost:5046/api/v1/files/private/rccm.pdf" }],
         };
-        var product = new Product
-        {
-            StoreId = store.Id,
-            CategoryId = await _db.Categories.Select(c => c.Id).FirstAsync(),
-            Name = "Heineken 33 cl",
-            Price = 900,
-            Photos =
-            [
-                new ProductPhoto { Url = "https://192.168.1.20:5046/uploads/products/a.jpg", SortOrder = 0 },
-                new ProductPhoto { Url = "/uploads/products/b.jpg", SortOrder = 1 },
-            ],
-        };
         _db.Users.Add(owner);
         _db.Stores.Add(store);
-        _db.Products.Add(product);
         await _db.SaveChangesAsync();
+
+        // Produit et photos en SQL, avec les colonnes de l'époque : le modèle actuel a des colonnes que ce schéma n'a pas encore.
+        var category = await _db.Categories.Select(c => c.Id).FirstAsync();
+        var productId = Guid.NewGuid();
+        await _db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO products (id, store_id, category_id, name, price, stock, is_active, created_at, updated_at) "
+            + "VALUES ({0}, {1}, {2}, 'Heineken 33 cl', 900, 0, 0, '2026-12-17 00:00:00', '2026-12-17 00:00:00')",
+            Text(productId), Text(store.Id), Text(category));
+        foreach (var (url, order) in new[] { ("https://192.168.1.20:5046/uploads/products/a.jpg", 0), ("/uploads/products/b.jpg", 1) })
+        {
+            await _db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO product_photos (id, product_id, url, sort_order, created_at, updated_at) "
+                + "VALUES ({0}, {1}, {2}, {3}, '2026-12-17 00:00:00', '2026-12-17 00:00:00')",
+                Text(Guid.NewGuid()), Text(productId), url, order);
+        }
+
         _db.ChangeTracker.Clear();
 
         await _db.Database.MigrateAsync();
@@ -94,4 +97,7 @@ public sealed class NormalizeFileUrlsMigrationTests : IDisposable
         Assert.True(await reader.ReadAsync());
         Assert.Equal(("cities", "id", "RESTRICT"), (reader.GetString(0), reader.GetString(1), reader.GetString(2)));
     }
+
+    /// <summary>Format des Guid enregistrés par EF Core sur SQLite (texte en majuscules).</summary>
+    private static string Text(Guid id) => id.ToString().ToUpperInvariant();
 }

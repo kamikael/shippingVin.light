@@ -206,6 +206,29 @@
                 </VerticalStackLayout>
                 </Grid>
 
+                <!-- Affichés sur la fiche produit (écran 07) ; une ligne vide n'apparaît pas chez le client. -->
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource FieldLabel}" Text="Région ou appellation (facultatif)" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Region}" Placeholder="Ex. Bordeaux" MaxLength="80" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Région ou appellation (facultatif)" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding RegionError}" IsVisible="{Binding RegionError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource FieldLabel}" Text="Marque ou domaine (facultatif)" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Brand}" Placeholder="Ex. Domaine des Collines" MaxLength="80" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Marque ou domaine (facultatif)" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding BrandError}" IsVisible="{Binding BrandError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource FieldLabel}" Text="Cépage (facultatif)" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Grapes}" Placeholder="Ex. Merlot, Cabernet" MaxLength="120" IsEnabled="{Binding CanEdit}" SemanticProperties.Description="Cépage (facultatif)" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding GrapesError}" IsVisible="{Binding GrapesError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <VerticalStackLayout Spacing="4" Grid.Column="0">
                     <Label Style="{StaticResource FieldLabel}" Text="Stock" />

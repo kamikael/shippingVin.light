@@ -4,6 +4,8 @@ using api.shippingVin.light.Stores;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
+using shared.shippingVin.light.Contracts.Products;
+
 namespace api.shippingVin.light.Products;
 
 /// <summary>Produit du catalogue d'un magasin. Visible des clients s'il est actif (et donc a au moins une photo).</summary>
@@ -30,6 +32,15 @@ public class Product : BaseEntity
     public decimal? AlcoholDegree { get; set; }
     public int? Vintage { get; set; }
     public string? Country { get; set; }
+
+    /// <summary>Région ou appellation (« Bordeaux »).</summary>
+    public string? Region { get; set; }
+
+    /// <summary>Marque ou domaine.</summary>
+    public string? Brand { get; set; }
+
+    /// <summary>Cépage(s) (« Merlot, Cabernet »).</summary>
+    public string? Grapes { get; set; }
 
     /// <summary>Jamais négatif. À 0 : « Épuisé », visible mais non commandable.</summary>
     public int Stock { get; set; }
@@ -66,7 +77,10 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Price).HasPrecision(10, 0);
         builder.Property(p => p.PromoPrice).HasPrecision(10, 0);
         builder.Property(p => p.AlcoholDegree).HasPrecision(4, 1);
-        builder.Property(p => p.Country).HasMaxLength(60);
+        builder.Property(p => p.Country).HasMaxLength(ProductText.CountryMaxLength);
+        builder.Property(p => p.Region).HasMaxLength(ProductText.RegionMaxLength);
+        builder.Property(p => p.Brand).HasMaxLength(ProductText.BrandMaxLength);
+        builder.Property(p => p.Grapes).HasMaxLength(ProductText.GrapesMaxLength);
 
         builder.HasOne(p => p.Store).WithMany().HasForeignKey(p => p.StoreId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(p => p.Category).WithMany().HasForeignKey(p => p.CategoryId); // Restrict : catégorie utilisée = non supprimable

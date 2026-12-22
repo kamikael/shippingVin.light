@@ -65,7 +65,9 @@ public static class MauiProgram
 
         // Compteur du panier (onglet « Panier (2) »), remis à zéro à la déconnexion
         services.AddSingleton<CartState>();
-        services.AddSingleton<ISignOutCleanup, CartStateCleanup>();
+        services.AddSingleton(Preferences.Default);
+        services.AddSingleton<CartService>();
+        services.AddSingleton<ISignOutCleanup>(sp => sp.GetRequiredService<CartService>());
 
         // Navigation : un Shell par espace, choisi selon le rôle du JWT (pages et ViewModels transitoires)
         services.AddSingleton<AppNavigator>();
@@ -108,6 +110,8 @@ public static class MauiProgram
         services.AddTransient<StoreProductsViewModel>();
         services.AddTransient<StoreProductFormPage>();
         services.AddTransient<StoreProductFormViewModel>();
+        services.AddTransient<mobile.shippingVin.light.Pages.Catalog.ProductPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Catalog.ProductViewModel>();
         services.AddTransient<StoreOfferPage>();
         services.AddTransient<StoreOfferViewModel>();
 

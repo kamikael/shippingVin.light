@@ -19,6 +19,9 @@ public static class Routes
     /// <summary>« Tout voir » de l'accueil : tous les magasins de la ville.</summary>
     public const string Stores = "stores";
 
+    /// <summary>Écran 07 « Fiche produit » (paramètre : id du produit).</summary>
+    public const string Product = "product";
+
     // Espace magasin
     public const string StoreProducts = "store-products";
     public const string StoreProductForm = "store-product-form";
@@ -49,6 +52,7 @@ public static class RouteRegistry
         Routing.RegisterRoute(Routes.Addresses, typeof(Pages.Addresses.AddressesPage));
         Routing.RegisterRoute(Routes.AddressForm, typeof(Pages.Addresses.AddressFormPage));
         Routing.RegisterRoute(Routes.Stores, typeof(Pages.Home.StoresPage));
+        Routing.RegisterRoute(Routes.Product, typeof(Pages.Catalog.ProductPage));
         Routing.RegisterRoute(Routes.StoreProductForm, typeof(Pages.Store.StoreProductFormPage));
         Routing.RegisterRoute(Routes.StoreOffer, typeof(Pages.Store.StoreOfferPage));
     }

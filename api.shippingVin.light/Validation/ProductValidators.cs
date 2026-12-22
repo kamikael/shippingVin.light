@@ -57,7 +57,13 @@ public sealed class ProductFieldsValidator : AbstractValidator<IProductFields>
             .When(p => p.Vintage is not null);
 
         RuleFor(p => p.Country)
-            .MaximumLength(60).WithMessage("Le pays ne doit pas dépasser 60 caractères.");
+            .MaximumLength(ProductText.CountryMaxLength).WithMessage($"Le pays ne doit pas dépasser {ProductText.CountryMaxLength} caractères.");
+        RuleFor(p => p.Region)
+            .MaximumLength(ProductText.RegionMaxLength).WithMessage($"La région ne doit pas dépasser {ProductText.RegionMaxLength} caractères.");
+        RuleFor(p => p.Brand)
+            .MaximumLength(ProductText.BrandMaxLength).WithMessage($"La marque ne doit pas dépasser {ProductText.BrandMaxLength} caractères.");
+        RuleFor(p => p.Grapes)
+            .MaximumLength(ProductText.GrapesMaxLength).WithMessage($"Le cépage ne doit pas dépasser {ProductText.GrapesMaxLength} caractères.");
 
         RuleFor(p => p.Stock)
             .GreaterThanOrEqualTo(0).WithMessage("Le stock ne peut pas être négatif.")

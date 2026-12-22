@@ -185,6 +185,9 @@ public static class DemoDataSeeder
                     AlcoholDegree = item.Degree,
                     Vintage = item.Vintage,
                     Country = item.Country,
+                    Region = item.Region,
+                    Brand = item.Brand,
+                    Grapes = item.Grapes,
                     Stock = item.Stock,
                     IsActive = true,
                 };
@@ -267,7 +270,8 @@ public static class DemoDataSeeder
     private sealed record DemoProduct(
         string Name, string Category, decimal Price, int Stock, ProductLook Look,
         decimal? PromoPrice = null, int? VolumeCl = 75, decimal? Degree = null, int? Vintage = null,
-        string? Country = null, string? Description = null);
+        string? Country = null, string? Description = null,
+        string? Region = null, string? Brand = null, string? Grapes = null);
 
     private sealed record DemoStore(
         string Name, string Owner, string Email, string Phone, string Address, Guid CityId,
@@ -302,7 +306,8 @@ public static class DemoDataSeeder
             Daily(new(9, 0), new(22, 0), new(10, 0), new(20, 0)),
         [
             new("Château Larose Bordeaux", "Vin rouge", 12500, 18, Red(Gold), Degree: 13.5m, Vintage: 2019, Country: "France",
-                Description: "Bordeaux AOC, merlot et cabernet. Fruits noirs, tanins souples."),
+                Description: "Bordeaux AOC, merlot et cabernet. Fruits noirs, tanins souples.",
+                Region: "Bordeaux", Brand: "Château Larose", Grapes: "Merlot, Cabernet Sauvignon"),
             new("Côtes du Rhône Les Garrigues", "Vin rouge", 9500, 24, Red(Wine), PromoPrice: 8500, Degree: 14m, Vintage: 2021, Country: "France"),
             new("Merlot Valle Central", "Vin rouge", 7000, 30, Red(new(120, 60, 140)), Degree: 13m, Vintage: 2022, Country: "Chili"),
             new("Cabernet Sauvignon Stellenbosch", "Vin rouge", 8500, 12, Red(Ink), Degree: 14m, Vintage: 2020, Country: "Afrique du Sud"),
@@ -310,7 +315,8 @@ public static class DemoDataSeeder
             new("Chardonnay Bourgogne", "Vin blanc", 14500, 6, White(Gold), Degree: 13m, Vintage: 2021, Country: "France"),
             new("Rosé de Provence Sainte-Victoire", "Vin rosé", 10500, 20, Rose(new(220, 120, 140)), PromoPrice: 9000, Degree: 12.5m, Vintage: 2023, Country: "France"),
             new("Moët & Chandon Brut Impérial", "Champagne", 38000, 8, Champagne(Gold), Degree: 12m, Country: "France",
-                Description: "Champagne brut, notes de pomme verte et de brioche."),
+                Description: "Champagne brut, notes de pomme verte et de brioche.",
+                Region: "Champagne", Brand: "Moët & Chandon", Grapes: "Pinot noir, Chardonnay, Meunier"),
             new("Veuve Clicquot Brut Carte Jaune", "Champagne", 42000, 0, Champagne(new(240, 160, 20)), Degree: 12m, Country: "France"),
             new("Coffret Découverte 3 rouges", "Coffrets", 27000, 5, Box(Wine), VolumeCl: null, Country: "France",
                 Description: "Bordeaux, Côtes du Rhône et Merlot du Chili dans un coffret cadeau."),

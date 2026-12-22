@@ -6,10 +6,11 @@ public partial class ClientShell : Shell
 {
     private readonly CartState _cart;
 
-    public ClientShell(CartState cart)
+    public ClientShell(CartState cart, CartService cartService)
     {
         InitializeComponent();
         _cart = cart;
+        cartService.Load(); // panier enregistré au dernier lancement : compteur à jour dès l'ouverture
         CartTab.Title = cart.TabTitle;
         cart.Changed += OnCartChanged;
     }

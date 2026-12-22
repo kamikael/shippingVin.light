@@ -192,7 +192,7 @@ public sealed partial class HomeViewModel(
             [StoresViewModel.GroupParameter] = Groups.First(g => g.IsSelected).Group?.ToString() ?? "",
         });
 
-    // Écrans 06 (magasin) et 07 (produit) : pas encore construits.
+    // Écran 06 (magasin) : pas encore construit.
     [RelayCommand]
     private static Task OpenStoreAsync(StoreCardItem store) =>
         Toast.Make($"La page de « {store.Name} » arrive bientôt.").Show();
@@ -203,7 +203,7 @@ public sealed partial class HomeViewModel(
 
     [RelayCommand]
     private static Task OpenProductAsync(ProductResultItem product) =>
-        Toast.Make($"La fiche de « {product.Name} » arrive bientôt.").Show();
+        Shell.Current.GoToAsync($"{Routes.Product}?{Catalog.ProductViewModel.IdParameter}={product.Product.Id}");
 
     [RelayCommand]
     private void ClearSearch() => SearchText = null;

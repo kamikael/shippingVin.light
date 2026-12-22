@@ -52,6 +52,9 @@ public sealed partial class StoreProductFormViewModel(
     [ObservableProperty] public partial string? Degree { get; set; }
     [ObservableProperty] public partial string? Vintage { get; set; }
     [ObservableProperty] public partial string? Country { get; set; }
+    [ObservableProperty] public partial string? Region { get; set; }
+    [ObservableProperty] public partial string? Brand { get; set; }
+    [ObservableProperty] public partial string? Grapes { get; set; }
     [ObservableProperty] public partial string? Stock { get; set; } = "0";
     [ObservableProperty] public partial bool IsActive { get; set; } = true;
 
@@ -66,6 +69,9 @@ public sealed partial class StoreProductFormViewModel(
     [ObservableProperty] public partial string? DegreeError { get; set; }
     [ObservableProperty] public partial string? VintageError { get; set; }
     [ObservableProperty] public partial string? CountryError { get; set; }
+    [ObservableProperty] public partial string? RegionError { get; set; }
+    [ObservableProperty] public partial string? BrandError { get; set; }
+    [ObservableProperty] public partial string? GrapesError { get; set; }
     [ObservableProperty] public partial string? StockError { get; set; }
 
     // ---------- Enregistrement ----------
@@ -145,6 +151,9 @@ public sealed partial class StoreProductFormViewModel(
         Degree = product.AlcoholDegree is { } degree ? Formats.Degree(degree) : null;
         Vintage = product.Vintage?.ToString();
         Country = product.Country;
+        Region = product.Region;
+        Brand = product.Brand;
+        Grapes = product.Grapes;
         Stock = product.Stock.ToString();
         _loadedStock = product.Stock;
         IsActive = product.IsActive;
@@ -284,7 +293,8 @@ public sealed partial class StoreProductFormViewModel(
 
     private sealed record Values(
         string Name, Guid CategoryId, string? Description, decimal Price, decimal? PromoPrice,
-        int? VolumeCl, decimal? AlcoholDegree, int? Vintage, string? Country, int Stock);
+        int? VolumeCl, decimal? AlcoholDegree, int? Vintage, string? Country,
+        string? Region, string? Brand, string? Grapes, int Stock);
 
     /// <summary>Mêmes règles que l'API, affichées sous chaque champ. null si un champ est invalide.</summary>
     private Values? Validate()
@@ -345,7 +355,14 @@ public sealed partial class StoreProductFormViewModel(
         }
 
         var country = string.IsNullOrWhiteSpace(Country) ? null : Country.Trim();
-        CountryError = country?.Length > 60 ? "Le pays ne doit pas dépasser 60 caractères." : null;
+        CountryError = country?.Length > ProductText.CountryMaxLength ? $"Le pays ne doit pas dépasser {ProductText.CountryMaxLength} caractères." : null;
+
+        var region = string.IsNullOrWhiteSpace(Region) ? null : Region.Trim();
+        RegionError = region?.Length > ProductText.RegionMaxLength ? $"La région ne doit pas dépasser {ProductText.RegionMaxLength} caractères." : null;
+        var brand = string.IsNullOrWhiteSpace(Brand) ? null : Brand.Trim();
+        BrandError = brand?.Length > ProductText.BrandMaxLength ? $"La marque ne doit pas dépasser {ProductText.BrandMaxLength} caractères." : null;
+        var grapes = string.IsNullOrWhiteSpace(Grapes) ? null : Grapes.Trim();
+        GrapesError = grapes?.Length > ProductText.GrapesMaxLength ? $"Le cépage ne doit pas dépasser {ProductText.GrapesMaxLength} caractères." : null;
 
         var stock = 0;
         StockError = string.IsNullOrWhiteSpace(Stock) ? "Indiquez le stock (0 si épuisé)."
@@ -355,12 +372,12 @@ public sealed partial class StoreProductFormViewModel(
         var hasError = new[]
         {
             PhotosError, NameError, CategoryError, DescriptionError, PriceError, PromoPriceError,
-            VolumeError, DegreeError, VintageError, CountryError, StockError,
+            VolumeError, DegreeError, VintageError, CountryError, RegionError, BrandError, GrapesError, StockError,
         }.Any(e => e is not null);
 
         return hasError
             ? null
-            : new Values(name, Category!.Id, description, price, promo, volume, degree, vintage, country, stock);
+            : new Values(name, Category!.Id, description, price, promo, volume, degree, vintage, country, region, brand, grapes, stock);
     }
 
     /// <summary>Erreurs renvoyées par l'API (400), placées sous le champ concerné.</summary>
@@ -382,6 +399,9 @@ public sealed partial class StoreProductFormViewModel(
         DegreeError = Get(nameof(IProductFields.AlcoholDegree));
         VintageError = Get(nameof(IProductFields.Vintage));
         CountryError = Get(nameof(IProductFields.Country));
+        RegionError = Get(nameof(IProductFields.Region));
+        BrandError = Get(nameof(IProductFields.Brand));
+        GrapesError = Get(nameof(IProductFields.Grapes));
         StockError = Get(nameof(IProductFields.Stock));
         PhotosError = Get(nameof(IProductFields.IsActive))
             ?? fields.FirstOrDefault(f => f.Key.StartsWith(nameof(CreateProductRequest.PhotoUrls), StringComparison.OrdinalIgnoreCase)).Value;
@@ -496,7 +516,7 @@ public sealed partial class StoreProductFormViewModel(
     {
         var request = new CreateProductRequest(
             v.Name, v.CategoryId, v.Description, v.Price, v.PromoPrice, v.VolumeCl, v.AlcoholDegree, v.Vintage, v.Country,
-            v.Stock, IsActive, Photos.Select(p => p.UploadedUrl!).ToList());
+            v.Region, v.Brand, v.Grapes, v.Stock, IsActive, Photos.Select(p => p.UploadedUrl!).ToList());
 
         var created = await products.CreateProductAsync(request, ct);
 
@@ -534,7 +554,7 @@ public sealed partial class StoreProductFormViewModel(
         var stock = Math.Max(0, current.Stock + (v.Stock - _loadedStock));
         var updated = await products.UpdateProductAsync(id, new UpdateProductRequest(
             v.Name, v.CategoryId, v.Description, v.Price, v.PromoPrice, v.VolumeCl, v.AlcoholDegree, v.Vintage, v.Country,
-            stock, IsActive), ct);
+            v.Region, v.Brand, v.Grapes, stock, IsActive), ct);
         _loadedStock = updated.Stock;
 
         // 4. Ordre choisi (la 1re = principale).

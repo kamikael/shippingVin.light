@@ -999,6 +999,11 @@ namespace api.shippingVin.light.Data.Migrations
                         .HasColumnType("numeric(4,1)")
                         .HasColumnName("alcohol_degree");
 
+                    b.Property<string>("Brand")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("brand");
+
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uuid")
                         .HasColumnName("category_id");
@@ -1015,6 +1020,11 @@ namespace api.shippingVin.light.Data.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
+
+                    b.Property<string>("Grapes")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("grapes");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -1035,6 +1045,11 @@ namespace api.shippingVin.light.Data.Migrations
                         .HasPrecision(10)
                         .HasColumnType("numeric(10,0)")
                         .HasColumnName("promo_price");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("region");
 
                     b.Property<int>("Stock")
                         .HasColumnType("integer")

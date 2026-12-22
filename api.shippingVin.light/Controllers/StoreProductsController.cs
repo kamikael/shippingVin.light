@@ -315,10 +315,15 @@ public sealed class StoreProductsController(
         product.VolumeCl = fields.VolumeCl;
         product.AlcoholDegree = fields.AlcoholDegree;
         product.Vintage = fields.Vintage;
-        product.Country = string.IsNullOrWhiteSpace(fields.Country) ? null : fields.Country.Trim();
+        product.Country = Clean(fields.Country);
+        product.Region = Clean(fields.Region);
+        product.Brand = Clean(fields.Brand);
+        product.Grapes = Clean(fields.Grapes);
         product.Stock = fields.Stock;
         product.IsActive = fields.IsActive;
     }
+
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static void EnsureCanBeActive(bool isActive, int photoCount)
     {
