@@ -3,13 +3,16 @@ using api.shippingVin.light.Data;
 using api.shippingVin.light.Errors;
 using api.shippingVin.light.Products;
 using api.shippingVin.light.RateLimiting;
+using api.shippingVin.light.Settings;
 using api.shippingVin.light.Stores;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using shared.shippingVin.light.Constants;
+using shared.shippingVin.light.Contracts.Catalog;
 using shared.shippingVin.light.Contracts.Common;
+using shared.shippingVin.light.Contracts.Settings;
 using shared.shippingVin.light.Contracts.Products;
 using shared.shippingVin.light.Contracts.Stores;
 using shared.shippingVin.light.Enums;
@@ -25,7 +28,7 @@ namespace api.shippingVin.light.Controllers;
 [EnableRateLimiting(RateLimitPolicies.Catalog)]
 [Produces("application/json")]
 [Tags("Catalogue")]
-public sealed class CatalogController(AppDbContext db, TimeProvider time) : ControllerBase
+public sealed class CatalogController(AppDbContext db, TimeProvider time, ISettingsService settings) : ControllerBase
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 50;
@@ -76,6 +79,78 @@ public sealed class CatalogController(AppDbContext db, TimeProvider time) : Cont
         var items = stores.Skip((page - 1) * pageSize).Take(pageSize).ToList();
         return new PagedResponse<StoreSummaryResponse>(items, page, pageSize, stores.Count);
     }
+
+    /// <summary>
+    /// Recherche de l'accueil (« Un vin, une bière, un magasin ») : magasins dont le nom correspond (ouverts d'abord)
+    /// et produits correspondants des magasins de la ville (en stock d'abord). Insensible à la casse et aux accents ;
+    /// moins de 2 caractères : résultats vides.
+    /// </summary>
+    [HttpGet(ApiRoutes.Catalog.Search)]
+    [ProducesResponseType<CatalogSearchResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<CatalogSearchResponse> Search([FromQuery] Guid? cityId, [FromQuery] string? q, CancellationToken cancellationToken)
+    {
+        if (cityId is null)
+        {
+            throw ApiException.BadRequest("Choisissez une ville.", "city_required");
+        }
+
+        if (string.IsNullOrWhiteSpace(q) || q.Trim().Length < CatalogSearch.MinLength)
+        {
+            return new CatalogSearchResponse([], []);
+        }
+
+        var storeRows = await db.Stores.AsNoTracking().VisibleToPublic()
+            .Where(s => s.CityId == cityId)
+            .SearchByName(q, db.Database)
+            .OrderBy(s => s.Name)
+            .Take(CatalogSearch.MaxStores * 3) // tri final (ouverts d'abord) après calcul des horaires
+            .SelectCards(db.Products)
+            .ToListAsync(cancellationToken);
+
+        var now = time.GetUtcNow();
+        var stores = storeRows
+            .Select(r => r.ToSummary(now))
+            .OrderBy(s => !s.OpenStatus.IsOpenNow)
+            .ThenBy(s => s.Name, NameOrder)
+            .Take(CatalogSearch.MaxStores)
+            .ToList();
+
+        var products = await db.Products.AsNoTracking().VisibleToPublic()
+            .Where(p => p.Store.CityId == cityId)
+            .SearchByName(q, db.Database)
+            .OrderBy(p => p.Stock == 0).ThenBy(p => p.Name).ThenBy(p => p.Store.Name).ThenBy(p => p.Id)
+            .Take(CatalogSearch.MaxProducts)
+            .Select(p => new ProductSearchResult(
+                p.Id,
+                p.StoreId,
+                p.Store.Name,
+                p.Name,
+                p.Category.Group,
+                p.Price,
+                p.PromoPrice,
+                p.VolumeCl,
+                p.Photos.OrderBy(ph => ph.SortOrder).Select(ph => ph.Url).FirstOrDefault(),
+                p.Stock == 0))
+            .ToListAsync(cancellationToken);
+
+        return new CatalogSearchResponse(stores, products);
+    }
+
+    /// <summary>
+    /// « Offre de la semaine » saisie par l'admin (écran A6). HasOffer = false s'il n'y en a pas
+    /// ou si sa date de fin (heure de Douala) est passée : l'app masque la bannière.
+    /// </summary>
+    [HttpGet(ApiRoutes.Catalog.WeeklyOffer)]
+    public async Task<WeeklyOfferResponse> GetWeeklyOffer(CancellationToken cancellationToken)
+    {
+        var current = await settings.GetAsync(cancellationToken);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), PlatformTimeZone).DateTime);
+        return current.WeeklyOfferOn(today);
+    }
+
+    /// <summary>Fuseau des dates de la plateforme (fin de l'offre de la semaine).</summary>
+    private static readonly TimeZoneInfo PlatformTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Africa/Douala");
 
     /// <summary>En-tête du magasin (écran 06).</summary>
     [HttpGet(ApiRoutes.Catalog.StoreById)]

@@ -1,5 +1,7 @@
 using api.shippingVin.light.Products;
+using api.shippingVin.light.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using shared.shippingVin.light.Contracts.Stores;
 using shared.shippingVin.light.Enums;
 
@@ -32,6 +34,22 @@ public static class StoreQueries
             s.City.TimeZoneId,
             s.OpeningHours.Select(h => new OpeningHoursDto(h.DayOfWeek, h.Opens, h.Closes, h.IsClosed)).ToList(),
             products.Count(p => p.StoreId == s.Id && p.IsActive)));
+
+    /// <summary>
+    /// Recherche dans le nom du magasin (catalogue et back office) : mêmes règles que <see cref="ProductQueries.SearchByName"/>,
+    /// chaque mot doit figurer, tirets et apostrophes = espaces.
+    /// </summary>
+    public static IQueryable<Store> SearchByName(this IQueryable<Store> stores, string? term, DatabaseFacade database)
+    {
+        foreach (var pattern in ProductQueries.WordPatterns(term))
+        {
+            stores = database.IsNpgsql()
+                ? stores.Where(s => EF.Functions.ILike(SearchFunctions.Unaccent(s.Name), pattern, @"\"))
+                : stores.Where(s => EF.Functions.Like(SearchFunctions.Unaccent(s.Name), pattern, @"\"));
+        }
+
+        return stores;
+    }
 
     public static IQueryable<Store> WithDetails(this IQueryable<Store> stores) => stores
         .Include(s => s.City)

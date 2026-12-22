@@ -13,19 +13,6 @@ public static class AdminStoreQueries
 {
     public const int MaxPageSize = 100;
 
-    public static IQueryable<Store> SearchByName(this IQueryable<Store> stores, string? term, DatabaseFacade database)
-    {
-        // Mêmes règles que la recherche de produits : chaque mot doit figurer, tirets et apostrophes = espaces.
-        foreach (var pattern in ProductQueries.WordPatterns(term))
-        {
-            stores = database.IsNpgsql()
-                ? stores.Where(s => EF.Functions.ILike(SearchFunctions.Unaccent(s.Name), pattern, @"\"))
-                : stores.Where(s => EF.Functions.Like(SearchFunctions.Unaccent(s.Name), pattern, @"\"));
-        }
-
-        return stores;
-    }
-
     public static async Task<AdminStoresResponse> ListAsync(
         AppDbContext db,
         StoreStatus? status,

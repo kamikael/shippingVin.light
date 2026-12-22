@@ -1074,6 +1074,20 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_by_id");
 
+                    b.Property<string>("WeeklyOfferDetails")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("weekly_offer_details");
+
+                    b.Property<DateOnly?>("WeeklyOfferEndsOn")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("weekly_offer_ends_on");
+
+                    b.Property<string>("WeeklyOfferTitle")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("weekly_offer_title");
+
                     b.HasKey("Id")
                         .HasName("pk_platform_settings");
 

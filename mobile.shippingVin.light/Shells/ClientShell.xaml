@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Espace client : Accueil, Commandes, Profil. -->
+<!-- Espace client (maquette 05) : Accueil, Explorer, Panier (n), Commandes, Profil. -->
 <Shell
     x:Class="mobile.shippingVin.light.Shells.ClientShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:pages="clr-namespace:mobile.shippingVin.light.Pages"
+    xmlns:home="clr-namespace:mobile.shippingVin.light.Pages.Home"
     FlyoutBehavior="Disabled">
     <TabBar>
-        <ShellContent Title="Accueil" Icon="tab_home.png" Route="client-home">
-            <pages:PlaceholderPage Title="Accueil" Message="Les magasins de votre ville arrivent ici très bientôt." />
+        <ShellContent Title="Accueil" Icon="tab_home.png" Route="client-home" ContentTemplate="{DataTemplate home:HomePage}" />
+        <ShellContent Title="Explorer" Icon="tab_explore.png" Route="client-explore">
+            <pages:PlaceholderPage Title="Explorer" Message="Parcourez bientôt tous les vins et bières de votre ville. En attendant, utilisez la recherche de l'accueil." />
+        </ShellContent>
+        <ShellContent x:Name="CartTab" Title="Panier" Icon="tab_cart.png" Route="client-cart">
+            <pages:PlaceholderPage Title="Panier" Message="Votre panier arrive ici très bientôt." />
         </ShellContent>
         <ShellContent Title="Commandes" Icon="tab_orders.png" Route="client-orders">
             <pages:PlaceholderPage Title="Commandes" Message="Vos commandes et leur suivi apparaîtront ici." />

@@ -1089,6 +1089,20 @@ namespace api.shippingVin.light.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by_id");
 
+                    b.Property<string>("WeeklyOfferDetails")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("weekly_offer_details");
+
+                    b.Property<DateOnly?>("WeeklyOfferEndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("weekly_offer_ends_on");
+
+                    b.Property<string>("WeeklyOfferTitle")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("weekly_offer_title");
+
                     b.HasKey("Id")
                         .HasName("pk_platform_settings");
 

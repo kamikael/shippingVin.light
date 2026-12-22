@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Carte magasin de l'écran 05 : photo, logo, nom, badge « Ouvert · ferme à 22 h » / « Fermé · ouvre à 9 h », adresse.
+     BindingContext : un StoreCardItem. -->
+<ContentView
+    x:Class="mobile.shippingVin.light.Controls.StoreCardView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Home"
+    x:DataType="vm:StoreCardItem">
+
+    <ContentView.Resources>
+        <toolkit:InvertedBoolConverter x:Key="InvertBool" />
+    </ContentView.Resources>
+
+    <Border StrokeThickness="1" Stroke="{StaticResource DividerBrush}" StrokeShape="RoundRectangle 16" BackgroundColor="{StaticResource White}"
+            SemanticProperties.Description="{Binding Name}">
+        <Border.Shadow>
+            <Shadow Brush="#22000000" Offset="0,2" Radius="8" Opacity="0.4" />
+        </Border.Shadow>
+        <Grid RowDefinitions="105,Auto">
+            <!-- Photo (ou fond crème « Photo du magasin ») -->
+            <Grid BackgroundColor="{StaticResource Sand}">
+                <Label Text="Photo du magasin" Style="{StaticResource Caption}" HorizontalOptions="Center" VerticalOptions="Center"
+                       IsVisible="{Binding HasPhoto, Converter={StaticResource InvertBool}}" />
+                <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
+            </Grid>
+
+            <!-- Logo rond, à cheval sur la photo -->
+            <Border Grid.RowSpan="2" WidthRequest="50" HeightRequest="50" StrokeThickness="3" Stroke="{StaticResource White}"
+                    StrokeShape="RoundRectangle 25" BackgroundColor="{StaticResource Ink900}"
+                    HorizontalOptions="Start" VerticalOptions="Start" Margin="14,80,0,0">
+                <Grid>
+                    <Label Text="{Binding Initials}" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Gold500}"
+                           HorizontalOptions="Center" VerticalOptions="Center" IsVisible="{Binding HasLogo, Converter={StaticResource InvertBool}}" />
+                    <Image Source="{Binding Logo}" Aspect="AspectFill" IsVisible="{Binding HasLogo}" />
+                </Grid>
+            </Border>
+
+            <VerticalStackLayout Grid.Row="1" Padding="14,30,14,12" Spacing="4">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Text="{Binding Name}" FontFamily="MontserratExtraBold" FontSize="16" TextColor="{StaticResource TextPrimary}"
+                           LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                    <Border Grid.Column="1" Style="{StaticResource BadgeSuccess}" BackgroundColor="{StaticResource Leaf500}" IsVisible="{Binding IsOpen}" VerticalOptions="Center">
+                        <Label Style="{StaticResource BadgeTextOnDark}" Text="{Binding StatusText}" />
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource BadgeNeutral}" IsVisible="{Binding IsOpen, Converter={StaticResource InvertBool}}" VerticalOptions="Center">
+                        <Label Style="{StaticResource BadgeText}" Text="{Binding StatusText}" />
+                    </Border>
+                </Grid>
+                <HorizontalStackLayout Spacing="5">
+                    <Image Source="ic_pin.png" WidthRequest="14" HeightRequest="14" VerticalOptions="Center" />
+                    <Label Text="{Binding Address}" Style="{StaticResource Muted}" FontSize="13" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </Grid>
+    </Border>
+</ContentView>

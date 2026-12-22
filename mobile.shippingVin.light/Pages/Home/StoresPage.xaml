@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- « Tout voir » (depuis l'accueil) : tous les magasins de la ville, chargés par pages, mêmes puces de filtre. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Home.StoresPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Home"
+    x:DataType="vm:StoresViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="{Binding Title}">
+
+    <Grid RowDefinitions="Auto,Auto,*" Padding="16,8,16,0" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+            <controls:BackButton />
+            <Label Grid.Column="1" Style="{StaticResource H2}" Text="{Binding Title}" VerticalOptions="Center" />
+        </Grid>
+
+        <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+            <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Groups}" Spacing="8">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:GroupChip">
+                        <Button Style="{StaticResource Chip}" Text="{Binding Label}"
+                                Command="{Binding SelectGroupCommand, Source={RelativeSource AncestorType={x:Type vm:StoresViewModel}}, x:DataType=vm:StoresViewModel}"
+                                CommandParameter="{Binding .}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="TextColor" Value="{StaticResource White}" />
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Wine700}" />
+                                    <Setter Property="BorderColor" Value="{StaticResource Wine700}" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </HorizontalStackLayout>
+        </ScrollView>
+
+        <CollectionView Grid.Row="2" ItemsSource="{Binding Stores}" SelectionMode="None"
+                        RemainingItemsThreshold="4" RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="14" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="8">
+                    <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+                    <Label Style="{StaticResource Muted}" Text="Aucun magasin pour ce filtre dans votre ville." IsVisible="{Binding IsEmpty}" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:StoreCardItem">
+                    <controls:StoreCardView>
+                        <controls:StoreCardView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenStoreCommand, Source={RelativeSource AncestorType={x:Type vm:StoresViewModel}}, x:DataType=vm:StoresViewModel}" CommandParameter="{Binding .}" />
+                        </controls:StoreCardView.GestureRecognizers>
+                    </controls:StoreCardView>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.Footer>
+                <Grid Padding="0,8,0,24">
+                    <ActivityIndicator IsRunning="{Binding IsLoadingMore}" IsVisible="{Binding IsLoadingMore}" />
+                </Grid>
+            </CollectionView.Footer>
+        </CollectionView>
+    </Grid>
+</ContentPage>

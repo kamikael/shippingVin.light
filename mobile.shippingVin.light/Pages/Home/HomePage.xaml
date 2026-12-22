@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Écran 05 Accueil : ville, recherche, offre de la semaine, puces de filtre, magasins de la ville. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Home.HomePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Home"
+    x:DataType="vm:HomeViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="Accueil">
+
+    <ContentPage.Resources>
+        <toolkit:IsStringNotNullOrEmptyConverter x:Key="IsNotNullOrEmpty" />
+    </ContentPage.Resources>
+
+    <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding RefreshCommand}">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,12,16,24" Spacing="14">
+
+                <!-- ===== Ville (appui → changer de ville) ===== -->
+                <VerticalStackLayout Spacing="0" HorizontalOptions="Start" SemanticProperties.Description="{Binding CityName, StringFormat='Votre ville : {0}. Toucher pour changer'}">
+                    <VerticalStackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ChangeCityCommand}" />
+                    </VerticalStackLayout.GestureRecognizers>
+                    <Label Style="{StaticResource Caption}" Text="Votre ville" />
+                    <HorizontalStackLayout Spacing="6">
+                        <Label Text="{Binding CityName}" FontFamily="MontserratExtraBold" FontSize="18" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" />
+                        <Image Source="ic_chevron_down.png" WidthRequest="18" HeightRequest="18" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+
+                <!-- ===== Recherche ===== -->
+                <Border StrokeThickness="1" Stroke="{StaticResource ControlBorderBrush}" StrokeShape="RoundRectangle 24"
+                        BackgroundColor="{StaticResource Cream100}" Padding="16,0,8,0" HeightRequest="50">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <Image Source="ic_search.png" WidthRequest="22" HeightRequest="22" VerticalOptions="Center" />
+                        <Entry Grid.Column="1" Text="{Binding SearchText}" Placeholder="Un vin, une bière, un magasin"
+                               ReturnType="Search" ClearButtonVisibility="WhileEditing" VerticalOptions="Center"
+                               SemanticProperties.Description="Rechercher un vin, une bière ou un magasin" />
+                        <ActivityIndicator Grid.Column="2" IsRunning="{Binding IsSearching}" IsVisible="{Binding IsSearching}" WidthRequest="20" HeightRequest="20" />
+                    </Grid>
+                </Border>
+
+                <!-- ===== Résultats de recherche ===== -->
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding IsSearchMode}">
+                    <Label Style="{StaticResource Muted}" Text="Aucun magasin ni produit ne correspond dans votre ville." IsVisible="{Binding IsSearchEmpty}" />
+
+                    <Label Style="{StaticResource H3}" Text="Magasins" IsVisible="{Binding HasSearchStores}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding SearchStores}" Spacing="12">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StoreCardItem">
+                                <controls:StoreCardView>
+                                    <controls:StoreCardView.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding OpenStoreCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}" CommandParameter="{Binding .}" />
+                                    </controls:StoreCardView.GestureRecognizers>
+                                </controls:StoreCardView>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <Label Style="{StaticResource H3}" Text="Produits" IsVisible="{Binding HasSearchProducts}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding SearchProducts}" Spacing="10">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProductResultItem">
+                                <Border StrokeThickness="1" Stroke="{StaticResource DividerBrush}" StrokeShape="RoundRectangle 12"
+                                        BackgroundColor="{StaticResource White}" Padding="10" SemanticProperties.Description="{Binding Name}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding OpenProductCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}" CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="56,*,Auto" ColumnSpacing="12">
+                                        <Border WidthRequest="56" HeightRequest="56" StrokeThickness="0" StrokeShape="RoundRectangle 8" BackgroundColor="{StaticResource Sand}">
+                                            <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Name}" FontFamily="MontserratBold" FontSize="14" LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding StoreName}" Style="{StaticResource Caption}" />
+                                            <Label Text="Épuisé" Style="{StaticResource Caption}" TextColor="{StaticResource Danger}" IsVisible="{Binding IsOutOfStock}" />
+                                        </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Column="2" VerticalOptions="Center" HorizontalOptions="End">
+                                            <Label Text="{Binding PriceText}" FontFamily="MontserratExtraBold" FontSize="14" TextColor="{StaticResource Wine700}" HorizontalTextAlignment="End" />
+                                            <Label Text="{Binding OldPriceText}" Style="{StaticResource Caption}" TextDecorations="Strikethrough" HorizontalTextAlignment="End" IsVisible="{Binding IsPromo}" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+
+                <!-- ===== Accueil (hors recherche) ===== -->
+                <VerticalStackLayout Spacing="14" IsVisible="{Binding IsBrowseMode}">
+                    <!-- Offre de la semaine (masquée s'il n'y en a pas) -->
+                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{StaticResource Ink900}" Padding="18,16"
+                            IsVisible="{Binding HasOffer}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="OFFRE DE LA SEMAINE" FontFamily="MontserratBold" FontSize="11" CharacterSpacing="1.5" TextColor="{StaticResource Gold500}" />
+                                <Label Text="{Binding OfferTitle}" FontFamily="MontserratExtraBold" FontSize="19" TextColor="{StaticResource White}" />
+                                <Label Text="{Binding OfferDetails}" FontSize="12" TextColor="{StaticResource Smoke}" IsVisible="{Binding OfferDetails, Converter={StaticResource IsNotNullOrEmpty}}" />
+                            </VerticalStackLayout>
+                            <Image Grid.Column="1" Source="ic_crown.png" WidthRequest="24" HeightRequest="24" VerticalOptions="Start" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Puces Tout / Vins / Bières / Champagnes -->
+                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                        <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Groups}" Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:GroupChip">
+                                    <Button Style="{StaticResource Chip}" Text="{Binding Label}"
+                                            Command="{Binding SelectGroupCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}"
+                                            CommandParameter="{Binding .}">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="TextColor" Value="{StaticResource White}" />
+                                                <Setter Property="BackgroundColor" Value="{StaticResource Wine700}" />
+                                                <Setter Property="BorderColor" Value="{StaticResource Wine700}" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </HorizontalStackLayout>
+                    </ScrollView>
+
+                    <!-- Magasins de la ville -->
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Style="{StaticResource H3}" Text="{Binding StoresTitle}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="Tout voir" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Wine700}"
+                               VerticalOptions="Center" IsVisible="{Binding HasMoreStores}">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding SeeAllCommand}" />
+                            </Label.GestureRecognizers>
+                        </Label>
+                    </Grid>
+
+                    <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+                    <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" IsVisible="{Binding HasError}" Command="{Binding RefreshCommand}" HorizontalOptions="Start" />
+                    <Label Style="{StaticResource Muted}" Text="{Binding EmptyStoresText}" IsVisible="{Binding IsStoresEmpty}" />
+
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Stores}" Spacing="14">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StoreCardItem">
+                                <controls:StoreCardView>
+                                    <controls:StoreCardView.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding OpenStoreCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}" CommandParameter="{Binding .}" />
+                                    </controls:StoreCardView.GestureRecognizers>
+                                </controls:StoreCardView>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

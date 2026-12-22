@@ -131,6 +131,47 @@ public sealed class SqliteCatalogTests : IDisposable
         Assert.Equal(7, card.OpeningHours.Count);
     }
 
+    [Fact]
+    public async Task Home_search_finds_stores_and_products_of_the_city_only()
+    {
+        var plateau = await SeedStoreAsync("Cave du Plateau");
+        var cellier = await SeedStoreAsync("Le Cellier Bonapriso");
+        var suspended = await SeedStoreAsync("Cave Suspendue", StoreStatus.Suspended);
+        var yaounde = await SeedStoreAsync("Cave de Yaoundé");
+        yaounde.CityId = Guid.Parse("0193b6a0-0000-7000-8000-0000000000c2");
+        await _db.SaveChangesAsync();
+        await SeedProductsAsync(plateau, "Champagne Brut", "Heineken 33 cl");
+        await SeedProductsAsync(cellier, "Champagne Rosé");
+        await SeedProductsAsync(suspended, "Champagne Caché");
+        await SeedProductsAsync(yaounde, "Champagne Yaoundé");
+
+        var byProduct = await Controller().Search(Douala, "champagne", default);
+        var byStore = await Controller().Search(Douala, "cave", default);
+
+        Assert.Equal(["Champagne Brut", "Champagne Rosé"], byProduct.Products.Select(p => p.Name).Order());
+        Assert.Equal("Cave du Plateau", byProduct.Products.Single(p => p.Name == "Champagne Brut").StoreName);
+        Assert.Empty(byProduct.Stores);
+        Assert.Equal(["Cave du Plateau"], byStore.Stores.Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task Home_search_needs_two_characters()
+    {
+        var store = await SeedStoreAsync("Cave du Plateau");
+        await SeedProductsAsync(store, "Champagne Brut");
+
+        var result = await Controller().Search(Douala, " c ", default);
+
+        Assert.Empty(result.Stores);
+        Assert.Empty(result.Products);
+    }
+
+    private Controllers.CatalogController Controller() => new(
+        _db,
+        TimeProvider.System,
+        new api.shippingVin.light.Settings.SettingsService(_db, new Microsoft.Extensions.Caching.Memory.MemoryCache(
+            new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions())));
+
     private async Task<Store> SeedStoreAsync(string name, StoreStatus status = StoreStatus.Active)
     {
         var owner = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Gérant" };

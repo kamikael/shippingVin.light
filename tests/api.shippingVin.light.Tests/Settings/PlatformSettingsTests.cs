@@ -99,6 +99,44 @@ public sealed class PlatformSettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task Weekly_offer_is_shown_until_its_last_day_then_hidden()
+    {
+        var admin = await SeedAdminAsync();
+        var saved = await _settings.UpdateAsync(Request(await _settings.GetAsync()) with
+        {
+            WeeklyOfferTitle = "  -15 % sur les champagnes ",
+            WeeklyOfferDetails = "Jusqu'au 31 décembre",
+            WeeklyOfferEndsOn = new DateOnly(2026, 12, 31),
+        }, admin.Id);
+
+        var lastDay = saved.WeeklyOfferOn(new DateOnly(2026, 12, 31));
+        Assert.True(lastDay.HasOffer);
+        Assert.Equal("-15 % sur les champagnes", lastDay.Title);
+        Assert.Equal("Jusqu'au 31 décembre", lastDay.Details);
+        Assert.False(saved.WeeklyOfferOn(new DateOnly(2027, 1, 1)).HasOffer);
+    }
+
+    [Fact]
+    public async Task Removing_the_offer_title_hides_the_banner()
+    {
+        var admin = await SeedAdminAsync();
+        await _settings.UpdateAsync(Request(await _settings.GetAsync()) with { WeeklyOfferTitle = "Promo" }, admin.Id);
+
+        var cleared = await _settings.UpdateAsync(Request(await _settings.GetAsync()) with { WeeklyOfferTitle = " " }, admin.Id);
+
+        Assert.Null(cleared.WeeklyOfferTitle);
+        Assert.False(cleared.WeeklyOfferOn(new DateOnly(2026, 12, 22)).HasOffer);
+    }
+
+    [Fact]
+    public async Task Offer_details_without_title_are_refused()
+    {
+        var request = Request(await _settings.GetAsync()) with { WeeklyOfferDetails = "Jusqu'au 31 décembre" };
+
+        Assert.False(new UpdatePlatformSettingsRequestValidator().Validate(request).IsValid);
+    }
+
+    [Fact]
     public async Task Categories_are_reordered_and_shown_in_that_order_to_customers()
     {
         var admin = new AdminReferenceDataController(_db, _settings);
@@ -122,7 +160,8 @@ public sealed class PlatformSettingsTests : IDisposable
 
     private static UpdatePlatformSettingsRequest Request(PlatformSettingsResponse s) => new(
         s.CommissionPercent, s.MinimumAge, s.StoreAcceptanceTimeoutMinutes, s.DriverSearchTimeoutMinutes,
-        s.MtnMobileMoneyEnabled, s.OrangeMoneyEnabled, s.CashOnDeliveryEnabled);
+        s.MtnMobileMoneyEnabled, s.OrangeMoneyEnabled, s.CashOnDeliveryEnabled,
+        s.WeeklyOfferTitle, s.WeeklyOfferDetails, s.WeeklyOfferEndsOn);
 
     private async Task<AppUser> SeedAdminAsync(string name = "Admin")
     {

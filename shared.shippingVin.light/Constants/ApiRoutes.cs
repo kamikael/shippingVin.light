@@ -51,6 +51,12 @@ public static class ApiRoutes
         public const string Products = Base + "/products";
         public const string ProductById = Products + "/{id}";
 
+        /// <summary>Recherche magasins + produits d'une ville (accueil).</summary>
+        public const string Search = Base + "/search";
+
+        /// <summary>« Offre de la semaine » de l'accueil.</summary>
+        public const string WeeklyOffer = Base + "/weekly-offer";
+
         public static string StoreFor(Guid id) => $"{Stores}/{id}";
         public static string StoreProductsFor(Guid id) => $"{Stores}/{id}/products";
         public static string ProductFor(Guid id) => $"{Products}/{id}";

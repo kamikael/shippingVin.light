@@ -68,6 +68,16 @@ public sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator<U
         RuleFor(r => r.DriverSearchTimeoutMinutes)
             .InclusiveBetween(1, 120).WithMessage("Le délai de recherche d'un livreur doit être compris entre 1 et 120 minutes.");
 
+        RuleFor(r => r.WeeklyOfferTitle)
+            .MaximumLength(WeeklyOffer.TitleMaxLength)
+            .WithMessage($"Titre de l'offre trop long ({WeeklyOffer.TitleMaxLength} caractères maximum).");
+        RuleFor(r => r.WeeklyOfferDetails)
+            .MaximumLength(WeeklyOffer.DetailsMaxLength)
+            .WithMessage($"Détail de l'offre trop long ({WeeklyOffer.DetailsMaxLength} caractères maximum).");
+        RuleFor(r => r.WeeklyOfferTitle)
+            .NotEmpty().When(r => !string.IsNullOrWhiteSpace(r.WeeklyOfferDetails) || r.WeeklyOfferEndsOn is not null)
+            .WithMessage("Indiquez le titre de l'offre (ex. « -15 % sur les champagnes »), ou videz les autres champs.");
+
         RuleFor(r => r)
             .Must(r => r.MtnMobileMoneyEnabled || r.OrangeMoneyEnabled || r.CashOnDeliveryEnabled)
             .OverridePropertyName("PaymentMethods")

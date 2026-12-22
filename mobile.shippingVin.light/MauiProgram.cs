@@ -2,11 +2,13 @@ using Microsoft.Extensions.Logging;
 using CommunityToolkit.Maui;
 using mobile.shippingVin.light.Pages;
 using mobile.shippingVin.light.Pages.Addresses;
+using mobile.shippingVin.light.Pages.Home;
 using mobile.shippingVin.light.Pages.Auth;
 using mobile.shippingVin.light.Pages.Store;
 using mobile.shippingVin.light.Services;
 using mobile.shippingVin.light.Services.Api;
 using mobile.shippingVin.light.Services.Auth;
+using mobile.shippingVin.light.Services.Cart;
 using mobile.shippingVin.light.Services.Diagnostics;
 using mobile.shippingVin.light.Services.Location;
 using mobile.shippingVin.light.Services.Navigation;
@@ -14,6 +16,7 @@ using mobile.shippingVin.light.Services.Photos;
 using mobile.shippingVin.light.Shells;
 using mobile.shippingVin.light.ViewModels;
 using mobile.shippingVin.light.ViewModels.Addresses;
+using mobile.shippingVin.light.ViewModels.Home;
 using mobile.shippingVin.light.ViewModels.Auth;
 using mobile.shippingVin.light.ViewModels.Store;
 
@@ -60,6 +63,10 @@ public static class MauiProgram
         // Déconnexion : données locales à effacer (le panier ajoutera la sienne).
         services.AddSingleton<ISignOutCleanup, CacheDirectoryCleanup>();
 
+        // Compteur du panier (onglet « Panier (2) »), remis à zéro à la déconnexion
+        services.AddSingleton<CartState>();
+        services.AddSingleton<ISignOutCleanup, CartStateCleanup>();
+
         // Navigation : un Shell par espace, choisi selon le rôle du JWT (pages et ViewModels transitoires)
         services.AddSingleton<AppNavigator>();
         services.AddTransient<AuthShell>();
@@ -80,6 +87,12 @@ public static class MauiProgram
         services.AddTransient<CityViewModel>();
         services.AddTransient<ProfilePage>();
         services.AddTransient<ProfileViewModel>();
+
+        // Accueil client (écran 05) et « Tout voir »
+        services.AddTransient<HomePage>();
+        services.AddTransient<HomeViewModel>();
+        services.AddTransient<StoresPage>();
+        services.AddTransient<StoresViewModel>();
 
         // Adresses du client (« Mes adresses », « Nouvelle adresse »)
         services.AddTransient<AddressesPage>();
