@@ -27,6 +27,7 @@ public static class OrderMapping
         order.PaidAt,
         order.DeliveredAt,
         OrderStateMachine.CanCancelByClient(order.Status),
+        OrderStateMachine.CanChangeDeliveryLocation(order.Status),
         order.History
             .OrderBy(h => h.At).ThenBy(h => h.Id)
             .Select(h => new OrderStatusChangeResponse(h.ToStatus, h.At, h.Reason))

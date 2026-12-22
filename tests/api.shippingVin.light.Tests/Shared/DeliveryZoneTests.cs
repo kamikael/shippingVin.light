@@ -1,4 +1,5 @@
 using shared.shippingVin.light.Contracts.Addresses;
+using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Geo;
 
 namespace api.shippingVin.light.Tests.Shared;
@@ -42,4 +43,23 @@ public sealed class DeliveryZoneTests
     [Fact]
     public void Landmark_without_details_has_no_dash() =>
         Assert.Equal("Bonanjo, avenue de Gaulle", AddressText.Landmark(" Bonanjo ", "avenue de Gaulle ", "  "));
+
+    [Theory]
+    [InlineData("Akwa, près de la rue Joss", "portail bleu", "Akwa, près de la rue Joss — portail bleu")]
+    [InlineData(null, "face pharmacie du Rond-point", "face pharmacie du Rond-point")]
+    [InlineData(" Akwa ", "  ", "Akwa")]
+    [InlineData(null, null, null)]
+    public void Delivery_landmark_combines_place_and_details(string? place, string? details, string? expected) =>
+        Assert.Equal(expected, DeliveryLandmark.Compose(place, details));
+
+    [Fact]
+    public void Delivery_landmark_keeps_details_and_fits_the_order_column()
+    {
+        var details = new string('p', DeliveryLandmark.DetailsMaxLength);
+        var landmark = DeliveryLandmark.Compose(new string('l', 300), details)!;
+
+        Assert.Equal(DeliveryLandmark.MaxLength, landmark.Length);
+        Assert.EndsWith(details, landmark);
+        Assert.Equal(api.shippingVin.light.Orders.Order.LandmarkMaxLength, DeliveryLandmark.MaxLength);
+    }
 }

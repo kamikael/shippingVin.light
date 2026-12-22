@@ -3,7 +3,6 @@ using System.Globalization;
 using CommunityToolkit.Maui.Alerts;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using mobile.shippingVin.light.Controls;
 using mobile.shippingVin.light.Services;
 using mobile.shippingVin.light.Services.Auth;
 using mobile.shippingVin.light.Services.Location;
@@ -17,7 +16,7 @@ namespace mobile.shippingVin.light.ViewModels.Addresses;
 
 /// <summary>
 /// « Nouvelle adresse » / modification : nom, ville, quartier, rue ou repère, précisions, position GPS facultative
-/// (« Je suis à cette adresse : me localiser », puis épingle ajustable sur la carte), adresse par défaut.
+/// (« Je suis à cette adresse : me localiser », sans carte), adresse par défaut.
 /// Sans GPS ou permission refusée, l'adresse s'enregistre quand même : le livreur appellera.
 /// </summary>
 public sealed partial class AddressFormViewModel(
@@ -54,9 +53,9 @@ public sealed partial class AddressFormViewModel(
 
     // ---------- Position ----------
 
-    /// <summary>Position de l'épingle (liée à la carte) ; null = sans GPS.</summary>
+    /// <summary>Position GPS trouvée par « Me localiser » ; null = sans GPS.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPosition), nameof(LocateText), nameof(ShowPositionText), nameof(ShowMapHint))]
+    [NotifyPropertyChangedFor(nameof(HasPosition), nameof(LocateText), nameof(ShowPositionText))]
     public partial DeviceLocation? Pin { get; set; }
 
     [ObservableProperty] public partial string? PositionText { get; set; }
@@ -72,11 +71,8 @@ public sealed partial class AddressFormViewModel(
 
     public bool CanLocate => !IsLocating;
 
-    /// <summary>Sans carte (texte seul), la position est décrite sous le bouton.</summary>
+    /// <summary>La position est décrite en texte sous le bouton (pas de carte dans l'app).</summary>
     public bool ShowPositionText => HasPosition;
-
-    /// <summary>Consigne « faites glisser la carte », seulement quand la carte est affichée.</summary>
-    public bool ShowMapHint => LocationPicker.IsSupported && HasPosition;
 
     public string LocateText => HasPosition ? "Actualiser ma position" : "Je suis à cette adresse : me localiser";
 
@@ -232,16 +228,8 @@ public sealed partial class AddressFormViewModel(
         PositionError = null;
     }
 
-    /// <summary>L'épingle a bougé (carte) : on revérifie la zone ; le texte suit.</summary>
-    partial void OnPinChanged(DeviceLocation? oldValue, DeviceLocation? newValue)
-    {
-        if (oldValue is not null && newValue is not null)
-        {
-            PositionText = "Position ajustée sur la carte";
-        }
-
-        CheckZone();
-    }
+    /// <summary>Nouvelle position : on revérifie la zone de livraison.</summary>
+    partial void OnPinChanged(DeviceLocation? value) => CheckZone();
 
     /// <summary>Même contrôle que l'API : position à moins du rayon de livraison du centre de la ville.</summary>
     private bool CheckZone()
@@ -259,7 +247,7 @@ public sealed partial class AddressFormViewModel(
 
         var km = DeliveryZone.DistanceKm(city.Latitude, city.Longitude, pin.Latitude, pin.Longitude);
         PositionError = string.Create(CultureInfo.GetCultureInfo("fr-FR"),
-            $"Cette position est à {km:0} km du centre de {city.Name}, hors de la zone de livraison ({city.DeliveryRadiusKm} km). Vérifiez la ville, déplacez l'épingle ou retirez la position.");
+            $"Cette position est à {km:0} km du centre de {city.Name}, hors de la zone de livraison ({city.DeliveryRadiusKm} km). Vérifiez la ville ou retirez la position.");
         return false;
     }
 

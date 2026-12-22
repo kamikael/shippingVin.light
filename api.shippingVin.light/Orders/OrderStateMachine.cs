@@ -30,6 +30,13 @@ public static class OrderStateMachine
 
     public static bool CanCancelByClient(OrderStatus status) => BeforePayment.Contains(status);
 
+    /// <summary>
+    /// Le client peut encore indiquer ou corriger où le livrer (écran 11b) : jusqu'à ce que le livreur parte avec la commande.
+    /// </summary>
+    public static bool CanChangeDeliveryLocation(OrderStatus status) =>
+        status is OrderStatus.Placed or OrderStatus.AcceptedByStore or OrderStatus.AwaitingPayment
+            or OrderStatus.Paid or OrderStatus.Preparing;
+
     public static IReadOnlyList<OrderStatus> AllowedTargets(OrderStatus from, PaymentMethod method)
     {
         var mobileMoney = IsMobileMoney(method);

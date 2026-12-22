@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- Maquette « Nouvelle adresse » (et modification) : nom, ville, quartier, rue ou repère, précisions,
-     position GPS facultative avec épingle ajustable, adresse par défaut. -->
+     position GPS facultative (« Me localiser », sans carte), adresse par défaut. -->
 <ContentPage
     x:Class="mobile.shippingVin.light.Pages.Addresses.AddressFormPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -110,10 +110,6 @@
                     <Button Style="{StaticResource SecondaryButton}" Text="{Binding LocateText}" Command="{Binding LocateCommand}" IsEnabled="{Binding CanLocate}" />
                     <ActivityIndicator IsRunning="{Binding IsLocating}" IsVisible="{Binding IsLocating}" HeightRequest="24" />
                     <Label Style="{StaticResource Muted}" FontSize="13" Text="{Binding LocateMessage}" IsVisible="{Binding LocateMessage, Converter={StaticResource IsNotNull}}" />
-
-                    <controls:LocationPicker Position="{Binding Pin}" />
-                    <Label Style="{StaticResource Caption}" Text="Faites glisser la carte pour poser l'épingle exactement sur votre porte."
-                           IsVisible="{Binding ShowMapHint}" />
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowPositionText}">
                         <Label Style="{StaticResource BodyStrong}" FontSize="14" Text="{Binding PositionText}" TextColor="{StaticResource Success}" VerticalOptions="Center" />

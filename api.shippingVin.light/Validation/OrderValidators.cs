@@ -49,6 +49,27 @@ public sealed class CreateOrderRequestValidator : AbstractValidator<CreateOrderR
     }
 }
 
+/// <summary>« Me localiser » depuis le suivi : mêmes règles de position et de repère qu'à la création.</summary>
+public sealed class UpdateDeliveryLocationRequestValidator : AbstractValidator<UpdateDeliveryLocationRequest>
+{
+    public UpdateDeliveryLocationRequestValidator()
+    {
+        RuleFor(r => r)
+            .Must(r => r.Latitude.HasValue == r.Longitude.HasValue)
+            .OverridePropertyName("Position")
+            .WithMessage("Position incomplète : latitude et longitude vont ensemble.");
+        RuleFor(r => r.Latitude).InclusiveBetween(-90, 90).When(r => r.Latitude.HasValue).WithMessage("Position invalide.");
+        RuleFor(r => r.Longitude).InclusiveBetween(-180, 180).When(r => r.Longitude.HasValue).WithMessage("Position invalide.");
+
+        RuleFor(r => r.Landmark)
+            .NotEmpty().When(r => r.Latitude is null)
+            .WithMessage("Sans position, indiquez des précisions (ex. « face pharmacie du Rond-point ») : le livreur vous appellera.");
+        RuleFor(r => r.Landmark)
+            .MaximumLength(Order.LandmarkMaxLength)
+            .WithMessage($"Précisions trop longues ({Order.LandmarkMaxLength} caractères maximum).");
+    }
+}
+
 public sealed class CancelOrderRequestValidator : AbstractValidator<CancelOrderRequest>
 {
     public CancelOrderRequestValidator()

@@ -172,6 +172,32 @@ public sealed class OrderService(
         });
     }
 
+    /// <summary>
+    /// « Me localiser » après la commande (écran 11b) : remplace la position et le repère tant que le livreur
+    /// n'est pas parti avec la commande. Position hors de la zone de la ville du magasin : 400.
+    /// </summary>
+    public async Task<Order> UpdateDeliveryLocationAsync(
+        Guid orderId, Guid clientId, UpdateDeliveryLocationRequest request, CancellationToken cancellationToken)
+    {
+        var order = await db.Orders
+            .Include(o => o.Store).ThenInclude(s => s.City)
+            .SingleOrDefaultAsync(o => o.Id == orderId && o.ClientId == clientId, cancellationToken)
+            ?? throw ApiException.NotFound("Commande introuvable.", "order_not_found");
+
+        if (!OrderStateMachine.CanChangeDeliveryLocation(order.Status))
+        {
+            throw ApiException.Conflict("Le livreur est déjà en route : l'adresse ne peut plus changer. Appelez-le si besoin.", "location_locked");
+        }
+
+        EnsureInZone(order.Store.City, request.Latitude, request.Longitude);
+        order.DeliveryLatitude = request.Latitude;
+        order.DeliveryLongitude = request.Longitude;
+        order.DeliveryLandmark = string.IsNullOrWhiteSpace(request.Landmark) ? null : request.Landmark.Trim();
+
+        await db.SaveChangesAsync(cancellationToken); // Version : 409 si la commande a changé entre-temps
+        return order;
+    }
+
     /// <summary>Commission sur le sous-total (pas sur les frais de livraison), arrondie au franc.</summary>
     public static decimal CommissionOf(decimal subtotal, decimal percent) =>
         Math.Round(subtotal * percent / 100m, 0, MidpointRounding.AwayFromZero);
@@ -194,12 +220,7 @@ public sealed class OrderService(
             throw ApiException.BadRequest("Ce magasin ne livre pas dans votre ville.", "store_other_city");
         }
 
-        if (delivery is { Latitude: { } lat, Longitude: { } lng } && !store.City.ContainsPosition(lat, lng))
-        {
-            throw ApiException.BadRequest(
-                $"Cette position est hors de la zone de livraison de {store.City.Name}. Déplacez l'épingle ou indiquez seulement un repère.",
-                "address_out_of_zone");
-        }
+        EnsureInZone(store.City, delivery.Latitude, delivery.Longitude);
 
         if (!store.OpenStatus(time.GetUtcNow()).IsOpenNow)
         {
@@ -207,6 +228,16 @@ public sealed class OrderService(
         }
 
         return store;
+    }
+
+    private static void EnsureInZone(Cities.City city, double? latitude, double? longitude)
+    {
+        if (latitude is { } lat && longitude is { } lng && !city.ContainsPosition(lat, lng))
+        {
+            throw ApiException.BadRequest(
+                $"Cette position est hors de la zone de livraison de {city.Name}. Vérifiez votre position ou indiquez seulement des précisions.",
+                "address_out_of_zone");
+        }
     }
 
     private async Task<List<Product>> LoadProductsAsync(Guid storeId, IReadOnlyDictionary<Guid, int> quantities, CancellationToken cancellationToken)

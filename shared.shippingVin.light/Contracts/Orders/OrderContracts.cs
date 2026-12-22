@@ -22,6 +22,51 @@ public sealed record OrderLineRequest(Guid ProductId, int Quantity);
 /// <param name="Phone">Téléphone à appeler par le livreur.</param>
 public sealed record DeliveryAddressRequest(double? Latitude, double? Longitude, string? Landmark, string Phone);
 
+/// <summary>
+/// « Me localiser » depuis le suivi (écran 11b) : position et repère indiqués ou corrigés après la commande.
+/// Mêmes règles qu'à la création (sans GPS : repère obligatoire). Le téléphone de contact ne change pas.
+/// </summary>
+public sealed record UpdateDeliveryLocationRequest(double? Latitude, double? Longitude, string? Landmark);
+
+/// <summary>
+/// Repère envoyé au livreur, composé par l'app : lieu trouvé par « Me localiser » (« Akwa, près de la rue Joss »)
+/// et précisions du client (« portail bleu, 2e étage »).
+/// </summary>
+public static class DeliveryLandmark
+{
+    /// <summary>Taille de la colonne de la commande.</summary>
+    public const int MaxLength = 250;
+
+    /// <summary>Précisions saisies par le client (le lieu trouvé prend le reste).</summary>
+    public const int DetailsMaxLength = 150;
+
+    private const string Separator = " — ";
+
+    /// <summary>« Akwa, près de la rue Joss — portail bleu » ; null si rien n'est connu. Le lieu est raccourci si besoin.</summary>
+    public static string? Compose(string? place, string? details)
+    {
+        place = string.IsNullOrWhiteSpace(place) ? null : place.Trim();
+        details = string.IsNullOrWhiteSpace(details) ? null : details.Trim();
+        if (details?.Length > DetailsMaxLength)
+        {
+            details = details[..DetailsMaxLength];
+        }
+
+        if (place is null)
+        {
+            return details;
+        }
+
+        if (details is null)
+        {
+            return place.Length > MaxLength ? place[..MaxLength] : place;
+        }
+
+        var room = MaxLength - Separator.Length - details.Length;
+        return $"{(place.Length > room ? place[..room] : place)}{Separator}{details}";
+    }
+}
+
 public sealed record CancelOrderRequest(string? Reason);
 
 public sealed record OrderLineResponse(Guid ProductId, string ProductName, decimal UnitPrice, int Quantity, decimal LineTotal);
@@ -33,6 +78,7 @@ public sealed record OrderStatusChangeResponse(OrderStatus Status, DateTime At, 
 
 /// <summary>Détail d'une commande, vu par son client (écrans 08b et suivi).</summary>
 /// <param name="CanCancel">Le client peut encore annuler (avant paiement).</param>
+/// <param name="CanChangeLocation">Le client peut encore indiquer où le livrer (« Me localiser », écran 11b).</param>
 public sealed record OrderResponse(
     Guid Id,
     string Reference,
@@ -52,6 +98,7 @@ public sealed record OrderResponse(
     DateTime? PaidAt,
     DateTime? DeliveredAt,
     bool CanCancel,
+    bool CanChangeLocation,
     IReadOnlyList<OrderStatusChangeResponse> History);
 
 /// <summary>Ligne de la liste « Commandes » du client.</summary>

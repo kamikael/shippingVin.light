@@ -28,9 +28,6 @@ public static class MauiProgram
             .UseMauiApp<App>()
             .UseMauiCommunityToolkit()
             .UseCrashReporting() // Firebase Crashlytics (Android, iOS) si la configuration Firebase est présente
-#if MAPS
-            .UseMauiMaps() // carte de l'adresse de livraison (Android avec clé Google Maps, iOS)
-#endif
             .ConfigureFonts(fonts =>
             {
                 fonts.AddFont("Montserrat-Regular.ttf", "MontserratRegular");
@@ -89,6 +86,9 @@ public static class MauiProgram
         services.AddTransient<AddressesViewModel>();
         services.AddTransient<AddressFormPage>();
         services.AddTransient<AddressFormViewModel>();
+
+        // Bloc « Me localiser » + précisions des écrans 09 et 11b (une instance par écran)
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Delivery.DeliveryLocationViewModel>();
 
         // Espace magasin
         services.AddTransient<StoreProductsPage>();

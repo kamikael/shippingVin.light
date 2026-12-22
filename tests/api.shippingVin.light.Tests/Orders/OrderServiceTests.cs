@@ -164,6 +164,62 @@ public sealed class OrderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Client_can_set_the_position_after_ordering()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)) with
+        {
+            Delivery = new DeliveryAddressRequest(null, null, "Akwa, face pharmacie", "690000099"),
+        }, default);
+
+        await Service().UpdateDeliveryLocationAsync(order.Id, client.Id,
+            new UpdateDeliveryLocationRequest(4.0469, 9.7016, "Akwa, près de la rue Joss — portail bleu"), default);
+
+        var saved = await Fresh().Orders.SingleAsync(o => o.Id == order.Id);
+        Assert.Equal(4.0469, saved.DeliveryLatitude);
+        Assert.Equal(9.7016, saved.DeliveryLongitude);
+        Assert.Equal("Akwa, près de la rue Joss — portail bleu", saved.DeliveryLandmark);
+        Assert.Equal("+237690000099", saved.DeliveryPhone); // inchangé
+    }
+
+    [Fact]
+    public async Task Position_cannot_change_once_the_driver_has_left()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+        foreach (var step in new[] { OrderStatus.AcceptedByStore, OrderStatus.Preparing, OrderStatus.InDelivery })
+        {
+            await Service().TransitionAsync(order.Id, step, null, null, _ => true, default);
+        }
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Service().UpdateDeliveryLocationAsync(order.Id, client.Id,
+            new UpdateDeliveryLocationRequest(null, null, "Ailleurs"), default));
+
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal("location_locked", error.Code);
+    }
+
+    [Fact]
+    public async Task Position_update_outside_the_zone_or_by_another_client_is_refused()
+    {
+        var (client, store) = await SeedAsync();
+        var stranger = await AddClientAsync(CityConfiguration.DoualaId);
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+
+        var outside = await Assert.ThrowsAsync<ApiException>(() => Service().UpdateDeliveryLocationAsync(order.Id, client.Id,
+            new UpdateDeliveryLocationRequest(3.8480, 11.5021, "Yaoundé"), default));
+        var notMine = await Assert.ThrowsAsync<ApiException>(() => Service().UpdateDeliveryLocationAsync(order.Id, stranger.Id,
+            new UpdateDeliveryLocationRequest(null, null, "Piratée"), default));
+
+        Assert.Equal("address_out_of_zone", outside.Code);
+        Assert.Equal(404, notMine.StatusCode);
+        Assert.Equal("Face pharmacie du Rond-point", (await Fresh().Orders.SingleAsync(o => o.Id == order.Id)).DeliveryLandmark);
+    }
+
+    [Fact]
     public async Task References_follow_each_other()
     {
         var (client, store) = await SeedAsync();

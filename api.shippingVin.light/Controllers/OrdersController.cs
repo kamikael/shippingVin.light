@@ -77,6 +77,22 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
         return (await LoadMineAsync(id, cancellationToken)).ToClientResponse();
     }
 
+    /// <summary>
+    /// « Me localiser » depuis le suivi (écran 11b) : position et repère indiqués ou corrigés, jusqu'au départ du livreur
+    /// (sinon 409 « location_locked »).
+    /// </summary>
+    [HttpPut(ApiRoutes.Orders.Location)]
+    [ProducesResponseType<OrderResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<OrderResponse> SetLocation(Guid id, UpdateDeliveryLocationRequest request, CancellationToken cancellationToken)
+    {
+        using var _ = RequestLogContext.SetOrder(diagnostic, id);
+        await orders.UpdateDeliveryLocationAsync(id, User.GetUserId(), request, cancellationToken);
+        return (await LoadMineAsync(id, cancellationToken)).ToClientResponse();
+    }
+
     /// <summary>Annulation par le client, possible seulement avant paiement (sinon 409). Le stock réservé est rendu.</summary>
     [HttpPost(ApiRoutes.Orders.Cancel)]
     [ProducesResponseType<OrderResponse>(StatusCodes.Status200OK)]
