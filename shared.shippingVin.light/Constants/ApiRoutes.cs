@@ -54,8 +54,8 @@ public static class ApiRoutes
         /// <summary>Recherche magasins + produits d'une ville (accueil).</summary>
         public const string Search = Base + "/search";
 
-        /// <summary>« Offre de la semaine » de l'accueil.</summary>
-        public const string WeeklyOffer = Base + "/weekly-offer";
+        /// <summary>Offres en cours des magasins d'une ville (carrousel « Offres de la semaine » de l'accueil).</summary>
+        public const string Offers = Base + "/offers";
 
         public static string StoreFor(Guid id) => $"{Stores}/{id}";
         public static string StoreProductsFor(Guid id) => $"{Stores}/{id}/products";
@@ -120,6 +120,9 @@ public static class ApiRoutes
         public const string ProductPhotoById = ProductPhotos + "/{photoId}";
         public const string ProductPhotosOrder = ProductPhotos + "/order";
         public const string Stats = Base + "/stats";
+
+        /// <summary>Offre de la semaine du magasin connecté (GET, PUT pour créer ou remplacer, DELETE pour retirer).</summary>
+        public const string Offer = Me + "/offer";
 
         public static string AcceptOrderFor(Guid id) => $"{Orders}/{id}/accept";
         public static string RejectOrderFor(Guid id) => $"{Orders}/{id}/reject";

@@ -125,30 +125,6 @@
                 Un moyen désactivé disparaît de l'écran de paiement de l'app dès l'enregistrement.
             </MudText>
         </section>
-
-        @* ---------- Offre de la semaine (bannière de l'accueil, écran 05) ---------- *@
-        <section class="be-card">
-            <MudText Typo="Typo.h2" Class="mb-1">Offre de la semaine</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                Bannière en haut de l'accueil de l'app. Titre vide : pas de bannière.
-            </MudText>
-            <div class="be-form">
-                <MudTextField T="string" Value="_form.WeeklyOfferTitle" ValueChanged="v => Set(() => _form.WeeklyOfferTitle = v)"
-                              Label="Titre" Placeholder="-15 % sur les champagnes" Variant="Variant.Outlined" Immediate="true"
-                              MaxLength="@WeeklyOffer.TitleMaxLength" Counter="@WeeklyOffer.TitleMaxLength"
-                              Error="@HasError(nameof(UpdatePlatformSettingsRequest.WeeklyOfferTitle))"
-                              ErrorText="@Error(nameof(UpdatePlatformSettingsRequest.WeeklyOfferTitle))" />
-                <MudTextField T="string" Value="_form.WeeklyOfferDetails" ValueChanged="v => Set(() => _form.WeeklyOfferDetails = v)"
-                              Label="Détail (facultatif)" Placeholder="Jusqu'au 31 décembre" Variant="Variant.Outlined" Immediate="true"
-                              MaxLength="@WeeklyOffer.DetailsMaxLength" Counter="@WeeklyOffer.DetailsMaxLength"
-                              Error="@HasError(nameof(UpdatePlatformSettingsRequest.WeeklyOfferDetails))"
-                              ErrorText="@Error(nameof(UpdatePlatformSettingsRequest.WeeklyOfferDetails))" />
-                <MudDatePicker Date="_form.WeeklyOfferEndsOn" DateChanged="v => Set(() => _form.WeeklyOfferEndsOn = v)"
-                               Label="Dernier jour d'affichage (facultatif)" Variant="Variant.Outlined" Culture="@French"
-                               Clearable="true" DateFormat="dd/MM/yyyy"
-                               HelperText="La bannière disparaît toute seule le lendemain (heure de Douala)." />
-            </div>
-        </section>
     }
 
     @* ---------- Catégories ---------- *@
@@ -210,9 +186,6 @@
         public bool MtnMobileMoneyEnabled { get; set; }
         public bool OrangeMoneyEnabled { get; set; }
         public bool CashOnDeliveryEnabled { get; set; }
-        public string? WeeklyOfferTitle { get; set; }
-        public string? WeeklyOfferDetails { get; set; }
-        public DateTime? WeeklyOfferEndsOn { get; set; }
 
         public static SettingsForm From(PlatformSettingsResponse s) => new()
         {
@@ -223,14 +196,7 @@
             MtnMobileMoneyEnabled = s.MtnMobileMoneyEnabled,
             OrangeMoneyEnabled = s.OrangeMoneyEnabled,
             CashOnDeliveryEnabled = s.CashOnDeliveryEnabled,
-            WeeklyOfferTitle = s.WeeklyOfferTitle,
-            WeeklyOfferDetails = s.WeeklyOfferDetails,
-            WeeklyOfferEndsOn = s.WeeklyOfferEndsOn?.ToDateTime(TimeOnly.MinValue),
         };
-
-        public string? OfferTitle => string.IsNullOrWhiteSpace(WeeklyOfferTitle) ? null : WeeklyOfferTitle.Trim();
-        public string? OfferDetails => OfferTitle is null || string.IsNullOrWhiteSpace(WeeklyOfferDetails) ? null : WeeklyOfferDetails.Trim();
-        public DateOnly? OfferEndsOn => OfferTitle is null || WeeklyOfferEndsOn is null ? null : DateOnly.FromDateTime(WeeklyOfferEndsOn.Value);
 
         public bool SameAs(PlatformSettingsResponse s) =>
             CommissionPercent == s.CommissionPercent
@@ -239,10 +205,7 @@
             && DriverSearchTimeoutMinutes == s.DriverSearchTimeoutMinutes
             && MtnMobileMoneyEnabled == s.MtnMobileMoneyEnabled
             && OrangeMoneyEnabled == s.OrangeMoneyEnabled
-            && CashOnDeliveryEnabled == s.CashOnDeliveryEnabled
-            && OfferTitle == s.WeeklyOfferTitle
-            && OfferDetails == s.WeeklyOfferDetails
-            && OfferEndsOn == s.WeeklyOfferEndsOn;
+            && CashOnDeliveryEnabled == s.CashOnDeliveryEnabled;
     }
 
     private PlatformSettingsResponse? _settings;
@@ -303,8 +266,6 @@
             errors[nameof(f.DriverSearchTimeoutMinutes)] = "Le délai de recherche d'un livreur doit être compris entre 1 et 120 minutes.";
         if (!f.MtnMobileMoneyEnabled && !f.OrangeMoneyEnabled && !f.CashOnDeliveryEnabled)
             errors["PaymentMethods"] = "Au moins un moyen de paiement doit rester actif.";
-        if (f.OfferTitle is null && (!string.IsNullOrWhiteSpace(f.WeeklyOfferDetails) || f.WeeklyOfferEndsOn is not null))
-            errors[nameof(f.WeeklyOfferTitle)] = "Indiquez le titre de l'offre, ou videz les autres champs.";
 
         _errors = errors;
         return errors.Count == 0;
@@ -330,8 +291,7 @@
         var f = _form!;
         var request = new UpdatePlatformSettingsRequest(
             f.CommissionPercent!.Value, f.MinimumAge!.Value, f.StoreAcceptanceTimeoutMinutes!.Value, f.DriverSearchTimeoutMinutes!.Value,
-            f.MtnMobileMoneyEnabled, f.OrangeMoneyEnabled, f.CashOnDeliveryEnabled,
-            f.OfferTitle, f.OfferDetails, f.OfferEndsOn);
+            f.MtnMobileMoneyEnabled, f.OrangeMoneyEnabled, f.CashOnDeliveryEnabled);
 
         _saving = true;
         try
@@ -373,9 +333,6 @@
         Add("MTN Mobile Money", s.MtnMobileMoneyEnabled, f.MtnMobileMoneyEnabled, OnOff);
         Add("Orange Money", s.OrangeMoneyEnabled, f.OrangeMoneyEnabled, OnOff);
         Add("Paiement à la livraison", s.CashOnDeliveryEnabled, f.CashOnDeliveryEnabled, OnOff);
-        Add("Offre de la semaine", s.WeeklyOfferTitle, f.OfferTitle, v => v is null ? "aucune" : $"« {v} »");
-        Add("Détail de l'offre", s.WeeklyOfferDetails, f.OfferDetails, v => v is null ? "aucun" : $"« {v} »");
-        Add("Fin de l'offre", s.WeeklyOfferEndsOn, f.OfferEndsOn, v => v?.ToString("dd/MM/yyyy", French) ?? "aucune");
         return string.Join(" · ", changes) + ". Les changements s'appliquent immédiatement à toute l'application.";
     }
 

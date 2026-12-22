@@ -87,6 +87,7 @@ try
     builder.Services.AddScoped<AccountService>();
     builder.Services.AddScoped<OrderService>();
     builder.Services.AddScoped<AddressService>();
+    builder.Services.AddScoped<api.shippingVin.light.Offers.StoreOfferService>();
 
     // ---------- Paramètres de la plateforme (cache mémoire vidé à chaque modification) ----------
     builder.Services.AddMemoryCache();

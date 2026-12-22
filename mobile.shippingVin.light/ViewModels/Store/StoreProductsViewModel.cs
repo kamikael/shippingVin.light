@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using mobile.shippingVin.light.Services;
 using shared.shippingVin.light.Api;
+using shared.shippingVin.light.Contracts.Offers;
 using shared.shippingVin.light.Contracts.Products;
 using shared.shippingVin.light.Enums;
 
@@ -19,7 +20,10 @@ public sealed partial class GroupFilter(string label, CategoryGroup? group) : Ob
 }
 
 /// <summary>MagProduits : catalogue du magasin connecté, avec stock +/- et visibilité modifiables dans la liste.</summary>
-public sealed partial class StoreProductsViewModel(IStoreProductsApi products, IApiErrorPresenter errors) : ViewModelBase(errors)
+public sealed partial class StoreProductsViewModel(
+    IStoreProductsApi products,
+    IStoreOfferApi offers,
+    IApiErrorPresenter errors) : ViewModelBase(errors)
 {
     private const int PageSize = 20;
     private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(350);
@@ -53,6 +57,33 @@ public sealed partial class StoreProductsViewModel(IStoreProductsApi products, I
     public partial string CountText { get; set; } = "";
 
     public bool IsEmpty => !IsBusy && !HasError && Products.Count == 0;
+
+    /// <summary>Raccourci vers « Offre de la semaine » : « En ligne · Jusqu'au 31 décembre » ou invitation à en créer une.</summary>
+    [ObservableProperty]
+    public partial string OfferSummary { get; set; } = "Mettez une promo en avant sur l'accueil des clients";
+
+    [ObservableProperty]
+    public partial bool IsOfferRunning { get; set; }
+
+    /// <summary>Résumé facultatif : une erreur garde simplement le texte par défaut.</summary>
+    public async Task LoadOfferSummaryAsync()
+    {
+        try
+        {
+            var mine = await offers.GetMyOfferAsync();
+            IsOfferRunning = mine.IsRunning;
+            OfferSummary = mine.IsRunning && mine.EndsOn is { } end
+                ? $"{mine.Title} · {StoreOfferRules.EndsText(end, mine.Today)}"
+                : "Mettez une promo en avant sur l'accueil des clients";
+        }
+        catch (Exception ex) when (ApiErrors.Describe(ex) is not null || ApiErrors.IsCancellation(ex))
+        {
+            // l'écran de l'offre affichera l'erreur s'il y en a une
+        }
+    }
+
+    [RelayCommand]
+    private static Task OpenOfferAsync() => Shell.Current.GoToAsync(Routes.StoreOffer);
 
     private CategoryGroup? SelectedGroup => Filters.First(f => f.IsSelected).Group;
 

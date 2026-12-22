@@ -659,6 +659,52 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("api.shippingVin.light.Offers.StoreOffer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("details");
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ends_on");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("store_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_store_offers");
+
+                    b.HasIndex(new[] { "EndsOn" }, "ix_store_offers_ends_on")
+                        .HasDatabaseName("ix_store_offers_ends_on");
+
+                    b.HasIndex(new[] { "StoreId" }, "ux_store_offers_store_id")
+                        .IsUnique()
+                        .HasDatabaseName("ux_store_offers_store_id");
+
+                    b.ToTable("store_offers", (string)null);
+                });
+
             modelBuilder.Entity("api.shippingVin.light.Orders.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1074,20 +1120,6 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_by_id");
 
-                    b.Property<string>("WeeklyOfferDetails")
-                        .HasMaxLength(80)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("weekly_offer_details");
-
-                    b.Property<DateOnly?>("WeeklyOfferEndsOn")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("weekly_offer_ends_on");
-
-                    b.Property<string>("WeeklyOfferTitle")
-                        .HasMaxLength(60)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("weekly_offer_title");
-
                     b.HasKey("Id")
                         .HasName("pk_platform_settings");
 
@@ -1391,6 +1423,18 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasConstraintName("fk_users_cities_city_id");
 
                     b.Navigation("City");
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Offers.StoreOffer", b =>
+                {
+                    b.HasOne("api.shippingVin.light.Stores.Store", "Store")
+                        .WithOne()
+                        .HasForeignKey("api.shippingVin.light.Offers.StoreOffer", "StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_offers_stores_store_id");
+
+                    b.Navigation("Store");
                 });
 
             modelBuilder.Entity("api.shippingVin.light.Orders.Order", b =>

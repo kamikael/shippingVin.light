@@ -28,14 +28,6 @@ public class PlatformSettings : BaseEntity
 
     public bool CashOnDeliveryEnabled { get; set; }
 
-    /// <summary>« Offre de la semaine » (accueil, écran 05) : null = pas de bannière.</summary>
-    public string? WeeklyOfferTitle { get; set; }
-
-    public string? WeeklyOfferDetails { get; set; }
-
-    /// <summary>Dernier jour d'affichage de l'offre ; null = jusqu'à ce que l'admin la retire.</summary>
-    public DateOnly? WeeklyOfferEndsOn { get; set; }
-
     /// <summary>Dernier admin ayant modifié les paramètres (« modifié par »). La date est UpdatedAt.</summary>
     public Guid? UpdatedById { get; set; }
     public AppUser? UpdatedBy { get; set; }
@@ -54,8 +46,6 @@ public class PlatformSettingsConfiguration : IEntityTypeConfiguration<PlatformSe
         });
 
         builder.Property(s => s.CommissionPercent).HasPrecision(5, 2);
-        builder.Property(s => s.WeeklyOfferTitle).HasMaxLength(shared.shippingVin.light.Contracts.Settings.WeeklyOffer.TitleMaxLength);
-        builder.Property(s => s.WeeklyOfferDetails).HasMaxLength(shared.shippingVin.light.Contracts.Settings.WeeklyOffer.DetailsMaxLength);
         builder.HasOne(s => s.UpdatedBy).WithMany().HasForeignKey(s => s.UpdatedById);
 
         var seededAt = new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc);

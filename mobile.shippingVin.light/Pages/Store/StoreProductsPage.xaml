@@ -9,7 +9,7 @@
     Title="Produits"
     Shell.NavBarIsVisible="False">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="16,16,16,0" RowSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="16,16,16,0" RowSpacing="12">
         <!-- Titre + nombre de produits -->
         <Grid ColumnDefinitions="*,Auto">
             <Label Style="{StaticResource H1}" Text="Produits" />
@@ -21,9 +21,25 @@
                 VerticalOptions="Center" />
         </Grid>
 
+        <!-- Raccourci « Offre de la semaine » (affichée en haut de l'accueil des clients de la ville) -->
+        <Border Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource Ink900}" Padding="14,10"
+                SemanticProperties.Description="{Binding OfferSummary, StringFormat='Offre de la semaine : {0}'}">
+            <Border.GestureRecognizers>
+                <TapGestureRecognizer Command="{Binding OpenOfferCommand}" />
+            </Border.GestureRecognizers>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <Image Source="ic_crown.png" WidthRequest="22" HeightRequest="22" VerticalOptions="Center" />
+                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                    <Label Text="OFFRE DE LA SEMAINE" FontFamily="MontserratBold" FontSize="10" CharacterSpacing="1.2" TextColor="{StaticResource Gold500}" />
+                    <Label Text="{Binding OfferSummary}" FontSize="13" TextColor="{StaticResource White}" LineBreakMode="TailTruncation" MaxLines="1" />
+                </VerticalStackLayout>
+                <Label Grid.Column="2" Text="Gérer ›" FontFamily="MontserratBold" FontSize="13" TextColor="{StaticResource Gold500}" VerticalOptions="Center" />
+            </Grid>
+        </Border>
+
         <!-- Recherche -->
         <Border
-            Grid.Row="1"
+            Grid.Row="2"
             Padding="14,0"
             BackgroundColor="{StaticResource Cream100}"
             Stroke="{StaticResource ControlBorderBrush}"
@@ -39,7 +55,7 @@
         </Border>
 
         <!-- Filtres par groupe -->
-        <ScrollView Grid.Row="2" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+        <ScrollView Grid.Row="3" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
             <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Filters}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="store:GroupFilter">
@@ -63,7 +79,7 @@
 
         <!-- Liste -->
         <RefreshView
-            Grid.Row="3"
+            Grid.Row="4"
             Command="{Binding RefreshCommand}"
             IsRefreshing="{Binding IsRefreshing}">
             <CollectionView
@@ -172,7 +188,7 @@
 
         <!-- Bouton flottant -->
         <Button
-            Grid.Row="3"
+            Grid.Row="4"
             Text="Ajouter un produit"
             HorizontalOptions="End"
             VerticalOptions="End"

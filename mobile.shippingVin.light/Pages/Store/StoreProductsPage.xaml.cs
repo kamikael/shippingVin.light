@@ -16,6 +16,7 @@ public partial class StoreProductsPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _ = _viewModel.LoadOfferSummaryAsync();
         await _viewModel.ReloadAsync(debounce: false);
     }
 }

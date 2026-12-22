@@ -108,6 +108,8 @@ public static class MauiProgram
         services.AddTransient<StoreProductsViewModel>();
         services.AddTransient<StoreProductFormPage>();
         services.AddTransient<StoreProductFormViewModel>();
+        services.AddTransient<StoreOfferPage>();
+        services.AddTransient<StoreOfferViewModel>();
 
 #if DEBUG
         builder.Logging.AddDebug();

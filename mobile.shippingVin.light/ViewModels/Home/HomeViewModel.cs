@@ -12,7 +12,8 @@ using shared.shippingVin.light.Contracts.Catalog;
 namespace mobile.shippingVin.light.ViewModels.Home;
 
 /// <summary>
-/// Écran 05 Accueil : ville (appui → changer), recherche magasins + produits de la ville, « Offre de la semaine »,
+/// Écran 05 Accueil : ville (appui → changer), recherche magasins + produits de la ville, carrousel des
+/// « Offres de la semaine » créées par les magasins de la ville,
 /// puces Tout / Vins / Bières / Champagnes, magasins de la ville (ouverts d'abord).
 /// </summary>
 public sealed partial class HomeViewModel(
@@ -49,10 +50,10 @@ public sealed partial class HomeViewModel(
 
     public string StoresTitle => $"Magasins à {CityName}";
 
-    // ---------- Offre de la semaine ----------
-    [ObservableProperty] public partial bool HasOffer { get; set; }
-    [ObservableProperty] public partial string? OfferTitle { get; set; }
-    [ObservableProperty] public partial string? OfferDetails { get; set; }
+    // ---------- Offres de la semaine (magasins de la ville) ----------
+    public ObservableCollection<OfferCardItem> Offers { get; } = [];
+
+    [ObservableProperty] public partial bool HasOffers { get; set; }
 
     // ---------- Magasins ----------
     [ObservableProperty] public partial bool HasMoreStores { get; set; }
@@ -120,7 +121,7 @@ public sealed partial class HomeViewModel(
         }
 
         var group = Groups.First(g => g.IsSelected).Group;
-        var offerTask = LoadOfferAsync();
+        var offerTask = LoadOffersAsync(cityId);
         var page = await RunAsync(() => catalog.GetStoresAsync(cityId, group, page: 1, pageSize: HomeStoreCount));
         await offerTask;
         if (page is null)
@@ -141,19 +142,25 @@ public sealed partial class HomeViewModel(
         _loadedAt = now;
     }
 
-    /// <summary>Bannière facultative : une erreur la masque simplement, sans message.</summary>
-    private async Task LoadOfferAsync()
+    /// <summary>Carrousel facultatif : une erreur le masque simplement, sans message.</summary>
+    private async Task LoadOffersAsync(Guid cityId)
     {
         try
         {
-            var offer = await catalog.GetWeeklyOfferAsync();
-            (HasOffer, OfferTitle, OfferDetails) = (offer.HasOffer, offer.Title, offer.Details);
+            var offers = await catalog.GetOffersAsync(cityId);
+            Offers.Clear();
+            foreach (var offer in offers)
+            {
+                Offers.Add(new OfferCardItem(offer));
+            }
         }
         catch (Exception ex) when (ApiErrors.Describe(ex) is not null || ApiErrors.IsCancellation(ex))
         {
-            logger.LogDebug(ex, "Offre de la semaine non chargée.");
-            HasOffer = false;
+            logger.LogDebug(ex, "Offres de la semaine non chargées.");
+            Offers.Clear();
         }
+
+        HasOffers = Offers.Count > 0;
     }
 
     // ---------- Actions ----------
@@ -189,6 +196,10 @@ public sealed partial class HomeViewModel(
     [RelayCommand]
     private static Task OpenStoreAsync(StoreCardItem store) =>
         Toast.Make($"La page de « {store.Name} » arrive bientôt.").Show();
+
+    [RelayCommand]
+    private static Task OpenOfferAsync(OfferCardItem offer) =>
+        Toast.Make($"La page de « {offer.StoreName} » arrive bientôt.").Show();
 
     [RelayCommand]
     private static Task OpenProductAsync(ProductResultItem product) =>

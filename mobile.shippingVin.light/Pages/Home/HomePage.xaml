@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Écran 05 Accueil : ville, recherche, offre de la semaine, puces de filtre, magasins de la ville. -->
+<!-- Écran 05 Accueil : ville, recherche, offres de la semaine des magasins, puces de filtre, magasins de la ville. -->
 <ContentPage
     x:Class="mobile.shippingVin.light.Pages.Home.HomePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -91,18 +91,38 @@
 
                 <!-- ===== Accueil (hors recherche) ===== -->
                 <VerticalStackLayout Spacing="14" IsVisible="{Binding IsBrowseMode}">
-                    <!-- Offre de la semaine (masquée s'il n'y en a pas) -->
-                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{StaticResource Ink900}" Padding="18,16"
-                            IsVisible="{Binding HasOffer}">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <VerticalStackLayout Spacing="4">
-                                <Label Text="OFFRE DE LA SEMAINE" FontFamily="MontserratBold" FontSize="11" CharacterSpacing="1.5" TextColor="{StaticResource Gold500}" />
-                                <Label Text="{Binding OfferTitle}" FontFamily="MontserratExtraBold" FontSize="19" TextColor="{StaticResource White}" />
-                                <Label Text="{Binding OfferDetails}" FontSize="12" TextColor="{StaticResource Smoke}" IsVisible="{Binding OfferDetails, Converter={StaticResource IsNotNullOrEmpty}}" />
-                            </VerticalStackLayout>
-                            <Image Grid.Column="1" Source="ic_crown.png" WidthRequest="24" HeightRequest="24" VerticalOptions="Start" />
-                        </Grid>
-                    </Border>
+                    <!-- Offres de la semaine des magasins de la ville (carrousel ; masqué s'il n'y en a pas).
+                         La carte suivante dépasse à droite : on comprend qu'on peut faire défiler. -->
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding HasOffers}">
+                        <CarouselView x:Name="OffersCarousel" ItemsSource="{Binding Offers}" HeightRequest="112" Loop="False"
+                                      PeekAreaInsets="0,0,28,0" IndicatorView="OffersIndicator" HorizontalScrollBarVisibility="Never">
+                            <CarouselView.ItemsLayout>
+                                <LinearItemsLayout Orientation="Horizontal" ItemSpacing="10" SnapPointsType="MandatorySingle" SnapPointsAlignment="Start" />
+                            </CarouselView.ItemsLayout>
+                            <CarouselView.ItemTemplate>
+                                <DataTemplate x:DataType="vm:OfferCardItem">
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{StaticResource Ink900}" Padding="18,14"
+                                            SemanticProperties.Description="{Binding Description}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding OpenOfferCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}" CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,*">
+                                            <Label Text="OFFRE DE LA SEMAINE" FontFamily="MontserratBold" FontSize="11" CharacterSpacing="1.5" TextColor="{StaticResource Gold500}" />
+                                            <Label Grid.Row="1" Text="{Binding Title}" FontFamily="MontserratExtraBold" FontSize="18" TextColor="{StaticResource White}"
+                                                   LineBreakMode="TailTruncation" MaxLines="1" />
+                                            <Label Grid.Row="2" Text="{Binding Details}" FontSize="12" TextColor="{StaticResource Cream100}"
+                                                   LineBreakMode="TailTruncation" MaxLines="1" IsVisible="{Binding HasDetails}" />
+                                            <Label Grid.Row="3" Text="{Binding Footer}" FontSize="12" TextColor="{StaticResource Smoke}"
+                                                   LineBreakMode="TailTruncation" MaxLines="1" VerticalOptions="End" />
+                                            <Image Grid.Column="1" Grid.RowSpan="2" Source="ic_crown.png" WidthRequest="24" HeightRequest="24" VerticalOptions="Start" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </CarouselView.ItemTemplate>
+                        </CarouselView>
+                        <IndicatorView x:Name="OffersIndicator" IndicatorColor="{StaticResource Smoke}" SelectedIndicatorColor="{StaticResource Wine700}"
+                                       IndicatorSize="7" HorizontalOptions="Center" HideSingle="True" />
+                    </VerticalStackLayout>
 
                     <!-- Puces Tout / Vins / Bières / Champagnes -->
                     <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">

@@ -50,9 +50,6 @@ public sealed class SettingsService(AppDbContext db, IMemoryCache cache) : ISett
         settings.MtnMobileMoneyEnabled = request.MtnMobileMoneyEnabled;
         settings.OrangeMoneyEnabled = request.OrangeMoneyEnabled;
         settings.CashOnDeliveryEnabled = request.CashOnDeliveryEnabled;
-        settings.WeeklyOfferTitle = Clean(request.WeeklyOfferTitle);
-        settings.WeeklyOfferDetails = settings.WeeklyOfferTitle is null ? null : Clean(request.WeeklyOfferDetails);
-        settings.WeeklyOfferEndsOn = settings.WeeklyOfferTitle is null ? null : request.WeeklyOfferEndsOn;
         settings.UpdatedById = adminId;
 
         await db.SaveChangesAsync(cancellationToken);
@@ -71,12 +68,7 @@ public sealed class SettingsService(AppDbContext db, IMemoryCache cache) : ISett
         s.OrangeMoneyEnabled,
         s.CashOnDeliveryEnabled,
         s.UpdatedAt,
-        s.UpdatedBy?.FullName,
-        s.WeeklyOfferTitle,
-        s.WeeklyOfferDetails,
-        s.WeeklyOfferEndsOn);
-
-    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        s.UpdatedBy?.FullName);
 }
 
 /// <summary>Moyens de paiement et leur libellé, dans l'ordre d'affichage de l'écran 09.</summary>
@@ -92,12 +84,6 @@ public static class PaymentMethods
 
 public static class PlatformSettingsExtensions
 {
-    /// <summary>Offre à afficher sur l'accueil le <paramref name="today"/> (date de Douala) : masquée après sa date de fin.</summary>
-    public static WeeklyOfferResponse WeeklyOfferOn(this PlatformSettingsResponse settings, DateOnly today) =>
-        settings.WeeklyOfferTitle is { Length: > 0 } title && (settings.WeeklyOfferEndsOn is null || today <= settings.WeeklyOfferEndsOn)
-            ? new WeeklyOfferResponse(true, title, settings.WeeklyOfferDetails)
-            : WeeklyOfferResponse.None;
-
     public static bool IsEnabled(this PlatformSettingsResponse settings, PaymentMethod method) => method switch
     {
         PaymentMethod.MtnMobileMoney => settings.MtnMobileMoneyEnabled,

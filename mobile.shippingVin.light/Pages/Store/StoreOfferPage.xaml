@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Espace magasin · « Mon offre de la semaine » (pas encore de maquette) : accroche, précision, fin de l'offre,
+     aperçu de la carte telle que les clients la verront en haut de l'accueil. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Store.StoreOfferPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Store"
+    x:DataType="vm:StoreOfferViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="Offre de la semaine">
+
+    <ContentPage.Resources>
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,8,16,24" Spacing="16">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                    <controls:BackButton />
+                    <Label Grid.Column="1" Style="{StaticResource H2}" Text="Offre de la semaine" VerticalOptions="Center" />
+                </Grid>
+
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+
+                <!-- État de l'offre -->
+                <Border Style="{StaticResource Card}" Padding="14,12">
+                    <Label Text="{Binding StatusText}" FontSize="13" TextColor="{StaticResource TextPrimary}">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding IsRunning}" Value="True">
+                                <Setter Property="FontFamily" Value="MontserratBold" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                </Border>
+
+                <!-- Aperçu : la carte du carrousel de l'accueil client -->
+                <VerticalStackLayout Spacing="6">
+                    <Label Style="{StaticResource FieldLabel}" Text="Aperçu sur l'accueil des clients" />
+                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{StaticResource Ink900}" Padding="18,14" MinimumHeightRequest="112">
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,*">
+                            <Label Text="OFFRE DE LA SEMAINE" FontFamily="MontserratBold" FontSize="11" CharacterSpacing="1.5" TextColor="{StaticResource Gold500}" />
+                            <Label Grid.Row="1" Text="{Binding PreviewTitle}" FontFamily="MontserratExtraBold" FontSize="18" TextColor="{StaticResource White}" LineBreakMode="TailTruncation" MaxLines="1" />
+                            <Label Grid.Row="2" Text="{Binding PreviewDetails}" FontSize="12" TextColor="{StaticResource Cream100}" LineBreakMode="TailTruncation" MaxLines="1" IsVisible="{Binding HasPreviewDetails}" />
+                            <Label Grid.Row="3" Text="{Binding PreviewFooter}" FontSize="12" TextColor="{StaticResource Smoke}" VerticalOptions="End" />
+                            <Image Grid.Column="1" Grid.RowSpan="2" Source="ic_crown.png" WidthRequest="24" HeightRequest="24" VerticalOptions="Start" />
+                        </Grid>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- Accroche -->
+                <VerticalStackLayout Spacing="6">
+                    <Label Style="{StaticResource FieldLabel}" Text="Votre offre" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding OfferTitle}" Placeholder="Ex. -15 % sur les champagnes" MaxLength="{Binding TitleMaxLength}"
+                               SemanticProperties.Description="Votre offre" />
+                    </Border>
+                    <Label Style="{StaticResource Caption}" Text="Court et concret : une remise, un produit offert, un prix choc." />
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding TitleError}" IsVisible="{Binding TitleError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+
+                <!-- Précision -->
+                <VerticalStackLayout Spacing="6">
+                    <Label Style="{StaticResource FieldLabel}" Text="Précision (facultatif)" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding Details}" Placeholder="Ex. Sur Moët et Veuve Clicquot" MaxLength="{Binding DetailsMaxLength}"
+                               SemanticProperties.Description="Précision sur l'offre" />
+                    </Border>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding DetailsError}" IsVisible="{Binding DetailsError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+
+                <!-- Fin de l'offre -->
+                <VerticalStackLayout Spacing="6">
+                    <Label Style="{StaticResource FieldLabel}" Text="Valable" />
+                    <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Durations}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DurationChoice">
+                                <Button Style="{StaticResource Chip}" Text="{Binding Label}"
+                                        Command="{Binding SelectDurationCommand, Source={RelativeSource AncestorType={x:Type vm:StoreOfferViewModel}}, x:DataType=vm:StoreOfferViewModel}"
+                                        CommandParameter="{Binding .}">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="TextColor" Value="{StaticResource OnAccent}" />
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                            <Setter Property="BorderColor" Value="{StaticResource Accent}" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </HorizontalStackLayout>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="Dernier jour :" Style="{StaticResource Muted}" VerticalOptions="Center" />
+                        <Border Grid.Column="1" Style="{StaticResource Field}">
+                            <DatePicker Date="{Binding EndsOn}" MinimumDate="{Binding MinimumDate}" MaximumDate="{Binding MaximumDate}"
+                                        Format="dddd d MMMM" SemanticProperties.Description="Dernier jour de l'offre" />
+                        </Border>
+                    </Grid>
+                    <Label Style="{StaticResource Caption}" Text="14 jours au plus. L'offre disparaît toute seule le lendemain du dernier jour." />
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding EndsOnError}" IsVisible="{Binding EndsOnError, Converter={StaticResource IsNotNull}}" />
+                </VerticalStackLayout>
+
+                <Label Style="{StaticResource Caption}"
+                       Text="Pensez à mettre le prix promo sur les produits concernés : c'est lui que le client paie." />
+
+                <Button Style="{StaticResource DangerButton}" Text="Retirer l'offre" Command="{Binding RemoveCommand}"
+                        IsVisible="{Binding HasOffer}" IsEnabled="{Binding IsNotBusy}" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="1" Padding="16,8,16,16" BackgroundColor="{StaticResource Background}">
+            <Button Text="Mettre l'offre en ligne" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using mobile.shippingVin.light.Services;
 using mobile.shippingVin.light.ViewModels.Store;
 using shared.shippingVin.light.Contracts.Catalog;
+using shared.shippingVin.light.Contracts.Offers;
 using shared.shippingVin.light.Contracts.Stores;
 using shared.shippingVin.light.Enums;
 
@@ -72,4 +73,19 @@ public sealed partial class GroupChip(string label, CategoryGroup? group) : Obse
         new("Bières", CategoryGroup.Beer),
         new("Champagnes", CategoryGroup.Champagne),
     ];
+}
+
+/// <summary>Carte du carrousel « Offres de la semaine » : offre d'un magasin de la ville.</summary>
+public sealed class OfferCardItem(StoreOfferCard offer)
+{
+    public Guid StoreId { get; } = offer.StoreId;
+    public string StoreName { get; } = offer.StoreName;
+    public string Title { get; } = offer.Title;
+    public string? Details { get; } = offer.Details;
+    public bool HasDetails => !string.IsNullOrEmpty(Details);
+
+    /// <summary>« Cave du Plateau · Jusqu'au 31 décembre ».</summary>
+    public string Footer { get; } = $"{offer.StoreName} · {offer.EndsText}";
+
+    public string Description => $"Offre de {StoreName} : {Title}. {Details} {offer.EndsText}.";
 }

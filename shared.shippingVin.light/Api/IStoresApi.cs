@@ -2,7 +2,7 @@ using Refit;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Catalog;
 using shared.shippingVin.light.Contracts.Common;
-using shared.shippingVin.light.Contracts.Settings;
+using shared.shippingVin.light.Contracts.Offers;
 using shared.shippingVin.light.Contracts.Products;
 using shared.shippingVin.light.Contracts.Stores;
 using shared.shippingVin.light.Enums;
@@ -32,9 +32,11 @@ public interface IStoresApi
     [Get("/" + ApiRoutes.Catalog.Search)]
     Task<CatalogSearchResponse> SearchAsync([Query] Guid cityId, [Query] string q, CancellationToken cancellationToken = default);
 
-    /// <summary>« Offre de la semaine » (bannière de l'accueil) ; HasOffer = false : bannière masquée.</summary>
-    [Get("/" + ApiRoutes.Catalog.WeeklyOffer)]
-    Task<WeeklyOfferResponse> GetWeeklyOfferAsync(CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Offres en cours des magasins visibles de la ville (carrousel « Offres de la semaine ») : liste vide = carrousel masqué.
+    /// </summary>
+    [Get("/" + ApiRoutes.Catalog.Offers)]
+    Task<IReadOnlyList<StoreOfferCard>> GetOffersAsync([Query] Guid cityId, CancellationToken cancellationToken = default);
 
     /// <summary>En-tête du magasin (écran 06).</summary>
     [Get("/" + ApiRoutes.Catalog.StoreById)]

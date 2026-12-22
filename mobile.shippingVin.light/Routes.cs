@@ -23,6 +23,9 @@ public static class Routes
     public const string StoreProducts = "store-products";
     public const string StoreProductForm = "store-product-form";
 
+    /// <summary>« Offre de la semaine » du magasin (depuis l'onglet Produits).</summary>
+    public const string StoreOffer = "store-offer";
+
     /// <summary>Paramètre de <see cref="Login"/> : espace visé depuis les liens « Je suis livreur / un magasin ».</summary>
     public const string LoginSpaceParameter = "space";
 }
@@ -47,5 +50,6 @@ public static class RouteRegistry
         Routing.RegisterRoute(Routes.AddressForm, typeof(Pages.Addresses.AddressFormPage));
         Routing.RegisterRoute(Routes.Stores, typeof(Pages.Home.StoresPage));
         Routing.RegisterRoute(Routes.StoreProductForm, typeof(Pages.Store.StoreProductFormPage));
+        Routing.RegisterRoute(Routes.StoreOffer, typeof(Pages.Store.StoreOfferPage));
     }
 }

@@ -3,7 +3,7 @@ using api.shippingVin.light.Data;
 using api.shippingVin.light.Errors;
 using api.shippingVin.light.Products;
 using api.shippingVin.light.RateLimiting;
-using api.shippingVin.light.Settings;
+using api.shippingVin.light.Offers;
 using api.shippingVin.light.Stores;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Catalog;
 using shared.shippingVin.light.Contracts.Common;
-using shared.shippingVin.light.Contracts.Settings;
+using shared.shippingVin.light.Contracts.Offers;
 using shared.shippingVin.light.Contracts.Products;
 using shared.shippingVin.light.Contracts.Stores;
 using shared.shippingVin.light.Enums;
@@ -28,7 +28,7 @@ namespace api.shippingVin.light.Controllers;
 [EnableRateLimiting(RateLimitPolicies.Catalog)]
 [Produces("application/json")]
 [Tags("Catalogue")]
-public sealed class CatalogController(AppDbContext db, TimeProvider time, ISettingsService settings) : ControllerBase
+public sealed class CatalogController(AppDbContext db, TimeProvider time, StoreOfferService offers) : ControllerBase
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 50;
@@ -138,19 +138,16 @@ public sealed class CatalogController(AppDbContext db, TimeProvider time, ISetti
     }
 
     /// <summary>
-    /// « Offre de la semaine » saisie par l'admin (écran A6). HasOffer = false s'il n'y en a pas
-    /// ou si sa date de fin (heure de Douala) est passée : l'app masque la bannière.
+    /// Offres de la semaine en cours des magasins visibles de la ville (carrousel de l'accueil), celles qui finissent
+    /// bientôt d'abord. Liste vide : l'app masque le carrousel.
     /// </summary>
-    [HttpGet(ApiRoutes.Catalog.WeeklyOffer)]
-    public async Task<WeeklyOfferResponse> GetWeeklyOffer(CancellationToken cancellationToken)
-    {
-        var current = await settings.GetAsync(cancellationToken);
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), PlatformTimeZone).DateTime);
-        return current.WeeklyOfferOn(today);
-    }
-
-    /// <summary>Fuseau des dates de la plateforme (fin de l'offre de la semaine).</summary>
-    private static readonly TimeZoneInfo PlatformTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Africa/Douala");
+    [HttpGet(ApiRoutes.Catalog.Offers)]
+    [ProducesResponseType<IReadOnlyList<StoreOfferCard>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public Task<IReadOnlyList<StoreOfferCard>> GetOffers([FromQuery] Guid? cityId, CancellationToken cancellationToken) =>
+        cityId is null
+            ? throw ApiException.BadRequest("Choisissez une ville.", "city_required")
+            : offers.ListForCityAsync(cityId.Value, cancellationToken);
 
     /// <summary>En-tête du magasin (écran 06).</summary>
     [HttpGet(ApiRoutes.Catalog.StoreById)]
