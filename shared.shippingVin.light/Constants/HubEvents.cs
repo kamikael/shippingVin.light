@@ -49,7 +49,7 @@ public static class HubEvents
     {
         public const string Admins = "admins";
 
-        public static string Order(Guid orderId) => $"order:{orderId}";
+        public static string Order(string reference) => $"order:{reference}";
         public static string Store(Guid storeId) => $"store:{storeId}";
         public static string Driver(Guid driverId) => $"driver:{driverId}";
         public static string User(Guid userId) => $"user:{userId}";

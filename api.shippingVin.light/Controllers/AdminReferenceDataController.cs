@@ -35,7 +35,7 @@ public sealed class AdminReferenceDataController(AppDbContext db, ISettingsServi
             .OrderBy(c => c.Status).ThenBy(c => c.Name)
             .Select(c => new AdminCityResponse(
                 c.Id, c.Name, c.CountryCode, c.TimeZoneId, c.DeliveryFee, c.Status, c.Latitude, c.Longitude, c.DeliveryRadiusKm,
-                db.Stores.Count(s => s.CityId == c.Id),
+                db.Stores.Count(s => s.Cities.Any(sc => sc.CityId == c.Id)),
                 null)) // Livreurs : ajoutés avec l'Epic Livreurs.
             .ToListAsync(cancellationToken);
 
@@ -81,7 +81,7 @@ public sealed class AdminReferenceDataController(AppDbContext db, ISettingsServi
         var city = await db.Cities.FindAsync([id], cancellationToken)
             ?? throw ApiException.NotFound("Ville introuvable.", "city_not_found");
 
-        if (await db.Stores.AnyAsync(s => s.CityId == id, cancellationToken))
+        if (await db.Stores.AnyAsync(s => s.Cities.Any(sc => sc.CityId == id), cancellationToken))
         {
             throw ApiException.Conflict(
                 "Cette ville a des magasins : elle ne peut pas être supprimée. Passez-la en « Inactive ».", "in_use");
@@ -236,7 +236,7 @@ public sealed class AdminReferenceDataController(AppDbContext db, ISettingsServi
             .Where(c => c.Id == id)
             .Select(c => new AdminCityResponse(
                 c.Id, c.Name, c.CountryCode, c.TimeZoneId, c.DeliveryFee, c.Status, c.Latitude, c.Longitude, c.DeliveryRadiusKm,
-                db.Stores.Count(s => s.CityId == c.Id),
+                db.Stores.Count(s => s.Cities.Any(sc => sc.CityId == c.Id)),
                 null))
             .SingleAsync(cancellationToken);
 

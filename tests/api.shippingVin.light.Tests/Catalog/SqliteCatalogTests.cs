@@ -120,7 +120,7 @@ public sealed class SqliteCatalogTests : IDisposable
         await _db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.CategoryId, beer));
 
         var cards = await _db.Stores.VisibleToPublic()
-            .Where(s => s.CityId == Douala)
+            .SellingIn(Douala)
             .Where(s => _db.Products.Any(p => p.StoreId == s.Id && p.IsActive && p.Category.Group == CategoryGroup.Beer))
             .SelectCards(_db.Products)
             .ToListAsync();
@@ -138,7 +138,7 @@ public sealed class SqliteCatalogTests : IDisposable
         var cellier = await SeedStoreAsync("Le Cellier Bonapriso");
         var suspended = await SeedStoreAsync("Cave Suspendue", StoreStatus.Suspended);
         var yaounde = await SeedStoreAsync("Cave de Yaoundé");
-        yaounde.CityId = Guid.Parse("0193b6a0-0000-7000-8000-0000000000c2");
+        yaounde.Cities = [new StoreCity { CityId = Guid.Parse("0193b6a0-0000-7000-8000-0000000000c2") }];
         await _db.SaveChangesAsync();
         await SeedProductsAsync(plateau, "Champagne Brut", "Heineken 33 cl");
         await SeedProductsAsync(cellier, "Champagne Rosé");
@@ -181,7 +181,7 @@ public sealed class SqliteCatalogTests : IDisposable
             Name = name,
             PhoneNumber = "+2376" + Random.Shared.Next(10000000, 99999999),
             Address = "Akwa, Douala",
-            CityId = Douala,
+            Cities = [new StoreCity { CityId = Douala }],
             Status = status,
             OpeningHours = StoreMapping.DefaultOpeningHours(),
         };

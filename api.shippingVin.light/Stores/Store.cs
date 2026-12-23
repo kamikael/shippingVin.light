@@ -7,7 +7,10 @@ using shared.shippingVin.light.Enums;
 
 namespace api.shippingVin.light.Stores;
 
-/// <summary>Magasin partenaire. Un compte (rôle Store) possède au plus un magasin.</summary>
+/// <summary>
+/// Magasin partenaire. Un compte (rôle Store) possède au plus un magasin. Il vend dans une ou plusieurs villes
+/// (<see cref="Cities"/>) ; son adresse et sa position sont celles de la boutique physique.
+/// </summary>
 public class Store : BaseEntity
 {
     public Guid OwnerId { get; set; }
@@ -17,8 +20,8 @@ public class Store : BaseEntity
     public string PhoneNumber { get; set; } = string.Empty;
     public string Address { get; set; } = string.Empty;
 
-    public Guid CityId { get; set; }
-    public City City { get; set; } = null!;
+    /// <summary>Villes où le magasin vend (au moins une).</summary>
+    public List<StoreCity> Cities { get; set; } = [];
 
     public double Latitude { get; set; }
     public double Longitude { get; set; }
@@ -38,6 +41,15 @@ public class Store : BaseEntity
 
     public List<StoreOpeningHours> OpeningHours { get; set; } = [];
     public List<StoreDocument> Documents { get; set; } = [];
+}
+
+/// <summary>Table d'association Store — City : une ville où le magasin vend.</summary>
+public class StoreCity
+{
+    public Guid StoreId { get; set; }
+
+    public Guid CityId { get; set; }
+    public City City { get; set; } = null!;
 }
 
 /// <summary>Horaires d'un jour de la semaine.</summary>
@@ -82,11 +94,22 @@ public class StoreConfiguration : IEntityTypeConfiguration<Store>
         builder.HasOne(s => s.Owner).WithOne().HasForeignKey<Store>(s => s.OwnerId);
         builder.HasIndex(s => s.OwnerId).IsUnique();
 
-        builder.HasOne(s => s.City).WithMany().HasForeignKey(s => s.CityId);
-        builder.HasIndex(s => new { s.CityId, s.Status });
+        builder.HasIndex(s => s.Status);
+        builder.HasMany(s => s.Cities).WithOne().HasForeignKey(c => c.StoreId).OnDelete(DeleteBehavior.Cascade);
 
         builder.HasMany(s => s.OpeningHours).WithOne().HasForeignKey(h => h.StoreId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(s => s.Documents).WithOne().HasForeignKey(d => d.StoreId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class StoreCityConfiguration : IEntityTypeConfiguration<StoreCity>
+{
+    public void Configure(EntityTypeBuilder<StoreCity> builder)
+    {
+        builder.ToTable("store_cities");
+        builder.HasKey(c => new { c.StoreId, c.CityId });
+        builder.HasOne(c => c.City).WithMany().HasForeignKey(c => c.CityId).OnDelete(DeleteBehavior.Restrict); // ville desservie non supprimable
+        builder.HasIndex(c => c.CityId);
     }
 }
 

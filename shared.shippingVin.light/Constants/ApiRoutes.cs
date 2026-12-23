@@ -67,13 +67,14 @@ public static class ApiRoutes
     {
         public const string Base = Root + "/orders";
         public const string Mine = Base + "/mine";
-        public const string ById = Base + "/{id}";
+        /// <summary>Une commande est identifiée par sa référence (« BX-1048 »).</summary>
+        public const string ById = Base + "/{reference}";
         public const string Cancel = ById + "/cancel";
         public const string Location = ById + "/location";
 
-        public static string For(Guid id) => $"{Base}/{id}";
-        public static string CancelFor(Guid id) => $"{Base}/{id}/cancel";
-        public static string LocationFor(Guid id) => $"{Base}/{id}/location";
+        public static string For(string reference) => $"{Base}/{reference}";
+        public static string CancelFor(string reference) => $"{Base}/{reference}/cancel";
+        public static string LocationFor(string reference) => $"{Base}/{reference}/location";
     }
 
     /// <summary>Adresses enregistrées du client connecté (« Mes adresses »).</summary>

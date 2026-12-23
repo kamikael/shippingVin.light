@@ -1,7 +1,6 @@
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Data.Identity;
 using api.shippingVin.light.Products;
-using api.shippingVin.light.Stores;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using shared.shippingVin.light.Enums;
@@ -9,9 +8,10 @@ using shared.shippingVin.light.Enums;
 namespace api.shippingVin.light.Orders;
 
 /// <summary>
-/// Commande d'un client dans un magasin. Montants, taux de commission et adresse sont copiés à la création :
-/// une modification ultérieure du produit, de la ville ou des paramètres ne change pas une commande passée.
-/// Le statut ne change que par <see cref="OrderService.TransitionAsync"/> (machine à états + historique).
+/// Table d'association entre un client (<see cref="AppUser"/>) et un produit qu'il commande : une ligne par produit.
+/// Les lignes d'un même panier partagent la même <see cref="Reference"/> (« BX-1048 ») et les mêmes informations de
+/// commande (statut, paiement, livraison, frais), modifiées toujours ensemble par <see cref="OrderService"/>.
+/// Le magasin est celui du produit. Prix, frais et commission sont copiés à la création.
 /// </summary>
 public class Order : BaseEntity
 {
@@ -19,37 +19,42 @@ public class Order : BaseEntity
     public const int LandmarkMaxLength = 250;
     public const int PhoneMaxLength = 20;
     public const int ReasonMaxLength = 300;
+    public const int ProductNameMaxLength = 150;
 
-    /// <summary>Référence lisible, unique : « BX-1048 ».</summary>
+    /// <summary>Numéro de la commande, commun à toutes les lignes d'un même panier : « BX-1048 ».</summary>
     public string Reference { get; set; } = string.Empty;
 
     public Guid ClientId { get; set; }
     public AppUser Client { get; set; } = null!;
 
-    public Guid StoreId { get; set; }
-    public Store Store { get; set; } = null!;
+    public Guid ProductId { get; set; }
+    public Product Product { get; set; } = null!;
 
-    // DriverId : ajouté avec les livreurs (SHIP-56).
+    /// <summary>Nom copié : la commande reste lisible si le produit change ou disparaît du catalogue.</summary>
+    public string ProductName { get; set; } = string.Empty;
+
+    /// <summary>Prix payé (promo comprise) au moment de la commande, FCFA.</summary>
+    public decimal UnitPrice { get; set; }
+
+    public int Quantity { get; set; }
+
+    /// <summary>UnitPrice × Quantity (FCFA).</summary>
+    public decimal Total { get; set; }
 
     public OrderStatus Status { get; set; } = OrderStatus.Placed;
 
     public PaymentMethod PaymentMethod { get; set; }
 
-    /// <summary>FCFA.</summary>
-    public decimal Subtotal { get; set; }
-
-    /// <summary>Frais de livraison de la ville au moment de la commande (FCFA).</summary>
+    /// <summary>Frais de livraison de la commande (FCFA) : même valeur sur chaque ligne du panier, comptés une seule fois.</summary>
     public decimal DeliveryFee { get; set; }
-
-    public decimal Total { get; set; }
 
     /// <summary>Taux de la plateforme copié à la création (%).</summary>
     public decimal CommissionPercent { get; set; }
 
-    /// <summary>Commission sur le sous-total (FCFA, arrondie).</summary>
+    /// <summary>Commission sur le total de la ligne (FCFA, arrondie).</summary>
     public decimal CommissionAmount { get; set; }
 
-    /// <summary>Position de l'épingle finale (null : client sans GPS, repère seul).</summary>
+    /// <summary>Position de livraison (null : client sans GPS, repère seul).</summary>
     public double? DeliveryLatitude { get; set; }
 
     public double? DeliveryLongitude { get; set; }
@@ -67,49 +72,10 @@ public class Order : BaseEntity
     public DateTime? DeliveredAt { get; set; }
 
     /// <summary>
-    /// Concurrence optimiste : deux transitions simultanées (ex. le magasin accepte pendant que le client annule)
-    /// → la seconde échoue (DbUpdateConcurrencyException → 409). PostgreSQL : colonne système xmin.
+    /// Concurrence optimiste : deux changements simultanés (ex. le magasin accepte pendant que le client annule)
+    /// → le second échoue (DbUpdateConcurrencyException → 409). PostgreSQL : colonne système xmin.
     /// </summary>
     public uint Version { get; set; }
-
-    public List<OrderLine> Lines { get; set; } = [];
-    public List<OrderStatusChange> History { get; set; } = [];
-}
-
-/// <summary>Produit commandé. Nom et prix copiés : la commande reste lisible si le produit change ou disparaît du catalogue.</summary>
-public class OrderLine : BaseEntity
-{
-    public Guid OrderId { get; set; }
-
-    public Guid ProductId { get; set; }
-    public Product Product { get; set; } = null!;
-
-    public string ProductName { get; set; } = string.Empty;
-
-    /// <summary>Prix payé (promo comprise) au moment de la commande, FCFA.</summary>
-    public decimal UnitPrice { get; set; }
-
-    public int Quantity { get; set; }
-
-    public decimal LineTotal { get; set; }
-}
-
-/// <summary>Historique : une ligne par changement d'état (qui, quand, pourquoi).</summary>
-public class OrderStatusChange : BaseEntity
-{
-    public Guid OrderId { get; set; }
-
-    /// <summary>null : création de la commande.</summary>
-    public OrderStatus? FromStatus { get; set; }
-
-    public OrderStatus ToStatus { get; set; }
-
-    /// <summary>null : action du système (expiration…).</summary>
-    public Guid? ByUserId { get; set; }
-
-    public string? Reason { get; set; }
-
-    public DateTime At { get; set; }
 }
 
 public class OrderConfiguration : IEntityTypeConfiguration<Order>
@@ -122,16 +88,18 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
     {
         builder.ToTable("orders", t =>
         {
-            t.HasCheckConstraint("ck_orders_amounts_not_negative", "subtotal >= 0 AND delivery_fee >= 0 AND total >= 0 AND commission_amount >= 0");
+            t.HasCheckConstraint("ck_orders_quantity_positive", "quantity > 0");
+            t.HasCheckConstraint("ck_orders_amounts", "unit_price > 0 AND total > 0 AND delivery_fee >= 0 AND commission_amount >= 0");
             t.HasCheckConstraint("ck_orders_commission_percent", "commission_percent BETWEEN 0 AND 100");
         });
 
         builder.Property(o => o.Reference).HasMaxLength(Order.ReferenceMaxLength).IsRequired();
-        builder.HasIndex(o => o.Reference).IsUnique();
+        builder.HasIndex(o => new { o.Reference, o.ProductId }).IsUnique(); // un produit une seule fois par commande
 
-        builder.Property(o => o.Subtotal).HasPrecision(10, 0);
-        builder.Property(o => o.DeliveryFee).HasPrecision(10, 0);
+        builder.Property(o => o.ProductName).HasMaxLength(Order.ProductNameMaxLength).IsRequired();
+        builder.Property(o => o.UnitPrice).HasPrecision(10, 0);
         builder.Property(o => o.Total).HasPrecision(10, 0);
+        builder.Property(o => o.DeliveryFee).HasPrecision(10, 0);
         builder.Property(o => o.CommissionAmount).HasPrecision(10, 0);
         builder.Property(o => o.CommissionPercent).HasPrecision(5, 2);
 
@@ -142,40 +110,9 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Version).IsRowVersion(); // PostgreSQL : xmin ; SQLite : voir SqliteAppDbContext
 
         builder.HasOne(o => o.Client).WithMany().HasForeignKey(o => o.ClientId);
-        builder.HasOne(o => o.Store).WithMany().HasForeignKey(o => o.StoreId);
-        builder.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasMany(o => o.History).WithOne().HasForeignKey(h => h.OrderId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(o => o.Product).WithMany().HasForeignKey(o => o.ProductId); // Restrict : produit commandé non supprimable
 
         builder.HasIndex(o => new { o.ClientId, o.CreatedAt }).IsDescending(false, true); // « Mes commandes »
-        builder.HasIndex(o => new { o.StoreId, o.Status }); // commandes du magasin par statut
         builder.HasIndex(o => new { o.Status, o.CreatedAt }); // expirations, tableau de bord
-    }
-}
-
-public class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
-{
-    public void Configure(EntityTypeBuilder<OrderLine> builder)
-    {
-        builder.ToTable("order_lines", t =>
-        {
-            t.HasCheckConstraint("ck_order_lines_quantity_positive", "quantity > 0");
-            t.HasCheckConstraint("ck_order_lines_amounts_positive", "unit_price > 0 AND line_total > 0");
-        });
-
-        builder.Property(l => l.ProductName).HasMaxLength(150).IsRequired();
-        builder.Property(l => l.UnitPrice).HasPrecision(10, 0);
-        builder.Property(l => l.LineTotal).HasPrecision(10, 0);
-        builder.HasOne(l => l.Product).WithMany().HasForeignKey(l => l.ProductId); // Restrict : produit commandé non supprimable
-    }
-}
-
-public class OrderStatusChangeConfiguration : IEntityTypeConfiguration<OrderStatusChange>
-{
-    public void Configure(EntityTypeBuilder<OrderStatusChange> builder)
-    {
-        builder.ToTable("order_status_history");
-        builder.Property(h => h.Reason).HasMaxLength(Order.ReasonMaxLength);
-        builder.HasOne<AppUser>().WithMany().HasForeignKey(h => h.ByUserId);
-        builder.HasIndex(h => new { h.OrderId, h.At });
     }
 }

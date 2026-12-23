@@ -49,7 +49,7 @@ public sealed class StoreSpaceController(
                     Name = request.StoreName.Trim(),
                     PhoneNumber = phone,
                     Address = request.Address.Trim(),
-                    CityId = request.CityId,
+                    Cities = request.CityIds.Distinct().Select(id => new StoreCity { CityId = id }).ToList(),
                     Latitude = request.Latitude,
                     Longitude = request.Longitude,
                     Status = StoreStatus.Pending,
@@ -93,7 +93,7 @@ public sealed class StoreSpaceController(
         store.Name = request.Name.Trim();
         store.PhoneNumber = accounts.NormalizePhone(request.PhoneNumber);
         store.Address = request.Address.Trim();
-        store.CityId = request.CityId;
+        ReplaceCities(store, request.CityIds);
         store.Latitude = request.Latitude;
         store.Longitude = request.Longitude;
         store.LogoUrl = logoUrl;
@@ -104,6 +104,17 @@ public sealed class StoreSpaceController(
         await DeleteFilesAsync(replacedFiles);
 
         return await ReloadProfileAsync(store.Id, cancellationToken);
+    }
+
+    /// <summary>Remplace les villes desservies : retire celles qui ne sont plus choisies, ajoute les nouvelles.</summary>
+    private static void ReplaceCities(Store store, IReadOnlyList<Guid> cityIds)
+    {
+        var wanted = cityIds.ToHashSet();
+        store.Cities.RemoveAll(c => !wanted.Contains(c.CityId));
+        foreach (var id in wanted.Where(id => store.Cities.All(c => c.CityId != id)))
+        {
+            store.Cities.Add(new StoreCity { StoreId = store.Id, CityId = id });
+        }
     }
 
     /// <summary>Horaires des 7 jours (ouverture, fermeture, case « fermé »).</summary>

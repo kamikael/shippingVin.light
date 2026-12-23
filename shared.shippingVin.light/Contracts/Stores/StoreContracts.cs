@@ -7,6 +7,7 @@ namespace shared.shippingVin.light.Contracts.Stores;
 
 /// <summary>Inscription d'un magasin : crée le compte du responsable (rôle Store) et le magasin en attente de validation.</summary>
 /// <param name="PhoneNumber">Téléphone du responsable (connexion) et du magasin. Cameroun : +237 et 9 chiffres.</param>
+/// <param name="CityIds">Villes où le magasin vend (au moins une, au plus <see cref="StoreCityRules.MaxCities"/>).</param>
 public sealed record RegisterStoreRequest(
     string OwnerFullName,
     string Email,
@@ -14,7 +15,7 @@ public sealed record RegisterStoreRequest(
     string Password,
     string StoreName,
     string Address,
-    Guid CityId,
+    IReadOnlyList<Guid> CityIds,
     double Latitude,
     double Longitude,
     bool AcceptTerms);
@@ -25,7 +26,7 @@ public sealed record UpdateStoreProfileRequest(
     string Name,
     string PhoneNumber,
     string Address,
-    Guid CityId,
+    IReadOnlyList<Guid> CityIds,
     double Latitude,
     double Longitude,
     string? LogoUrl,
@@ -62,8 +63,7 @@ public sealed record StoreProfileResponse(
     string Name,
     string PhoneNumber,
     string Address,
-    Guid CityId,
-    string CityName,
+    IReadOnlyList<StoreCityResponse> Cities,
     double Latitude,
     double Longitude,
     string? LogoUrl,
@@ -75,7 +75,20 @@ public sealed record StoreProfileResponse(
     DateTime? ValidatedAt,
     IReadOnlyList<OpeningHoursDto> OpeningHours,
     IReadOnlyList<StoreDocumentResponse> Documents,
-    StoreOpenStatus OpenStatus);
+    StoreOpenStatus OpenStatus)
+{
+    /// <summary>« Douala, Yaoundé » (affichage).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string CityNames => string.Join(", ", Cities.Select(c => c.Name));
+}
+
+/// <summary>Ville où le magasin vend.</summary>
+public sealed record StoreCityResponse(Guid Id, string Name);
+
+public static class StoreCityRules
+{
+    public const int MaxCities = 10;
+}
 
 // ---------- Catalogue public ----------
 
@@ -89,7 +102,7 @@ public sealed record StoreSummaryResponse(
     Guid Id,
     string Name,
     string Address,
-    Guid CityId,
+    IReadOnlyList<Guid> CityIds,
     double Latitude,
     double Longitude,
     string? LogoUrl,
@@ -100,13 +113,14 @@ public sealed record StoreSummaryResponse(
 // ---------- Back office ----------
 
 /// <summary>Ligne du tableau A2.</summary>
+/// <param name="CityNames">Villes où le magasin vend : « Douala, Yaoundé ».</param>
 /// <param name="ProductsCount">Tous les produits du magasin (actifs ou non).</param>
 /// <param name="OrdersLast30Days">Commandes des 30 derniers jours ; null tant que les commandes n'existent pas (affiché « — »).</param>
 /// <param name="UpdatedAt">Dernière modification (sert de date de suspension : « Suspendu le … »).</param>
 public sealed record AdminStoreListItem(
     Guid Id,
     string Name,
-    string CityName,
+    string CityNames,
     string Address,
     StoreStatus Status,
     string OwnerFullName,

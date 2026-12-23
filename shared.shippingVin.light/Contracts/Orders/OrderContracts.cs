@@ -73,14 +73,13 @@ public sealed record OrderLineResponse(Guid ProductId, string ProductName, decim
 
 public sealed record DeliveryAddressResponse(double? Latitude, double? Longitude, string? Landmark, string Phone);
 
-/// <summary>Une étape franchie par la commande (suivi).</summary>
-public sealed record OrderStatusChangeResponse(OrderStatus Status, DateTime At, string? Reason);
-
-/// <summary>Détail d'une commande, vu par son client (écrans 08b et suivi).</summary>
+/// <summary>
+/// Détail d'une commande, vu par son client (écrans 08b et suivi). Une commande = un panier, identifié par sa
+/// <paramref name="Reference"/> (« BX-1048 ») ; chaque ligne est un produit commandé.
+/// </summary>
 /// <param name="CanCancel">Le client peut encore annuler (avant paiement).</param>
 /// <param name="CanChangeLocation">Le client peut encore indiquer où le livrer (« Me localiser », écran 11b).</param>
 public sealed record OrderResponse(
-    Guid Id,
     string Reference,
     OrderStatus Status,
     Guid StoreId,
@@ -98,12 +97,10 @@ public sealed record OrderResponse(
     DateTime? PaidAt,
     DateTime? DeliveredAt,
     bool CanCancel,
-    bool CanChangeLocation,
-    IReadOnlyList<OrderStatusChangeResponse> History);
+    bool CanChangeLocation);
 
 /// <summary>Ligne de la liste « Commandes » du client.</summary>
 public sealed record OrderSummaryResponse(
-    Guid Id,
     string Reference,
     OrderStatus Status,
     string StoreName,

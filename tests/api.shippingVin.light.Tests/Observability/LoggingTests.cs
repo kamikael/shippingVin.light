@@ -168,14 +168,14 @@ public class LoggingTests
         var (serilog, sink) = CreateLogger();
         using var factory = new SerilogLoggerFactory(serilog);
         var logger = factory.CreateLogger("Commandes");
-        var orderId = Guid.NewGuid();
+        const string orderId = "BX-1048";
 
         logger.OrderCreated(orderId, Guid.NewGuid(), Guid.NewGuid(), 25_000m);
         logger.WebhookRejected("MTN MoMo", "signature invalide");
 
         Assert.Equal(2, sink.Events.Count);
         Assert.Contains("CommandeCreee", sink.Events[0].Properties["EventId"].ToString());
-        Assert.Equal(orderId.ToString(), sink.Events[0].Properties["CommandeId"].ToString());
+        Assert.Equal($"\"{orderId}\"", sink.Events[0].Properties["CommandeId"].ToString());
         Assert.Equal(LogEventLevel.Warning, sink.Events[1].Level);
         Assert.Contains("WebhookRejete", sink.Events[1].Properties["EventId"].ToString());
     }
@@ -186,7 +186,7 @@ public class LoggingTests
         var (serilog, sink) = CreateLogger();
         using var factory = new SerilogLoggerFactory(serilog);
 
-        factory.CreateLogger("Paiements").PaymentReceived(Guid.NewGuid(), 25_000m, "Carte", "4111111111111111");
+        factory.CreateLogger("Paiements").PaymentReceived("BX-1048", 25_000m, "Carte", "4111111111111111");
 
         var text = Assert.Single(sink.Events).RenderMessage();
         Assert.DoesNotContain("4111111111111111", text);

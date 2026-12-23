@@ -100,12 +100,12 @@ public sealed class OrderServiceTests : IDisposable
 
         var order = await Service().CreateAsync(client.Id, request, default);
 
-        Assert.Equal(25_000, Assert.Single(order.Lines).UnitPrice);
+        Assert.Equal(25_000, Assert.Single(order.Rows).UnitPrice);
         Assert.Equal(26_000, order.Total);
     }
 
     [Fact]
-    public async Task Stock_is_reserved_and_history_starts()
+    public async Task Stock_is_reserved_and_the_order_starts_placed()
     {
         var (client, store) = await SeedAsync();
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
@@ -113,10 +113,27 @@ public sealed class OrderServiceTests : IDisposable
         var order = await Service().CreateAsync(client.Id, Request(store, (wine, 3)), default);
 
         Assert.Equal(2, await StockOf(wine));
-        var change = Assert.Single(await Fresh().OrderStatusChanges.Where(h => h.OrderId == order.Id).ToListAsync());
-        Assert.Null(change.FromStatus);
-        Assert.Equal(OrderStatus.Placed, change.ToStatus);
-        Assert.Equal(client.Id, change.ByUserId);
+        var row = Assert.Single(await Fresh().Orders.Where(o => o.Reference == order.Reference).ToListAsync());
+        Assert.Equal(OrderStatus.Placed, row.Status);
+        Assert.Equal(client.Id, row.ClientId);
+        Assert.Equal(wine.Id, row.ProductId);
+    }
+
+    [Fact]
+    public async Task One_row_per_product_with_a_shared_reference_and_the_delivery_fee_counted_once()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+        var beer = await AddProductAsync(store, "Heineken 33 cl", price: 1_000, stock: 50);
+
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1), (beer, 4)), default);
+
+        var rows = await Fresh().Orders.Where(o => o.Reference == order.Reference).OrderBy(o => o.ProductName).ToListAsync();
+        Assert.Equal(["Château Margaux", "Heineken 33 cl"], rows.Select(r => r.ProductName));
+        Assert.Equal([25_000m, 4_000m], rows.Select(r => r.Total));
+        Assert.All(rows, r => Assert.Equal(1_000, r.DeliveryFee)); // même valeur sur chaque ligne…
+        Assert.Equal(29_000 + 1_000, order.Total); // … comptée une seule fois
+        Assert.Equal(5, order.ItemCount);
     }
 
     [Fact]
@@ -127,7 +144,7 @@ public sealed class OrderServiceTests : IDisposable
 
         var order = await Service().CreateAsync(client.Id, Request(store, (beer, 2), (beer, 3)), default);
 
-        Assert.Equal(5, Assert.Single(order.Lines).Quantity);
+        Assert.Equal(5, Assert.Single(order.Rows).Quantity);
         Assert.Equal(5, await StockOf(beer));
     }
 
@@ -173,10 +190,10 @@ public sealed class OrderServiceTests : IDisposable
             Delivery = new DeliveryAddressRequest(null, null, "Akwa, face pharmacie", "690000099"),
         }, default);
 
-        await Service().UpdateDeliveryLocationAsync(order.Id, client.Id,
+        await Service().UpdateDeliveryLocationAsync(order.Reference, client.Id,
             new UpdateDeliveryLocationRequest(4.0469, 9.7016, "Akwa, près de la rue Joss — portail bleu"), default);
 
-        var saved = await Fresh().Orders.SingleAsync(o => o.Id == order.Id);
+        var saved = await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference);
         Assert.Equal(4.0469, saved.DeliveryLatitude);
         Assert.Equal(9.7016, saved.DeliveryLongitude);
         Assert.Equal("Akwa, près de la rue Joss — portail bleu", saved.DeliveryLandmark);
@@ -191,10 +208,10 @@ public sealed class OrderServiceTests : IDisposable
         var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
         foreach (var step in new[] { OrderStatus.AcceptedByStore, OrderStatus.Preparing, OrderStatus.InDelivery })
         {
-            await Service().TransitionAsync(order.Id, step, null, null, _ => true, default);
+            await Service().TransitionAsync(order.Reference, step, null, _ => true, default);
         }
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Service().UpdateDeliveryLocationAsync(order.Id, client.Id,
+        var error = await Assert.ThrowsAsync<ApiException>(() => Service().UpdateDeliveryLocationAsync(order.Reference, client.Id,
             new UpdateDeliveryLocationRequest(null, null, "Ailleurs"), default));
 
         Assert.Equal(409, error.StatusCode);
@@ -209,14 +226,14 @@ public sealed class OrderServiceTests : IDisposable
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
         var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
 
-        var outside = await Assert.ThrowsAsync<ApiException>(() => Service().UpdateDeliveryLocationAsync(order.Id, client.Id,
+        var outside = await Assert.ThrowsAsync<ApiException>(() => Service().UpdateDeliveryLocationAsync(order.Reference, client.Id,
             new UpdateDeliveryLocationRequest(3.8480, 11.5021, "Yaoundé"), default));
-        var notMine = await Assert.ThrowsAsync<ApiException>(() => Service().UpdateDeliveryLocationAsync(order.Id, stranger.Id,
+        var notMine = await Assert.ThrowsAsync<ApiException>(() => Service().UpdateDeliveryLocationAsync(order.Reference, stranger.Id,
             new UpdateDeliveryLocationRequest(null, null, "Piratée"), default));
 
         Assert.Equal("address_out_of_zone", outside.Code);
         Assert.Equal(404, notMine.StatusCode);
-        Assert.Equal("Face pharmacie du Rond-point", (await Fresh().Orders.SingleAsync(o => o.Id == order.Id)).DeliveryLandmark);
+        Assert.Equal("Face pharmacie du Rond-point", (await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference)).DeliveryLandmark);
     }
 
     [Fact]
@@ -371,22 +388,20 @@ public sealed class OrderServiceTests : IDisposable
     // ---------- Transitions ----------
 
     [Fact]
-    public async Task Cancelling_returns_the_stock_and_records_who_and_why()
+    public async Task Cancelling_returns_the_stock_of_every_line()
     {
         var (client, store) = await SeedAsync();
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
-        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 3)), default);
+        var beer = await AddProductAsync(store, "Castel 65 cl", price: 700, stock: 10);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 3), (beer, 4)), default);
 
-        var cancelled = await Service().TransitionAsync(order.Id, OrderStatus.Cancelled, client.Id, "  Erreur de produit  ",
+        var cancelled = await Service().TransitionAsync(order.Reference, OrderStatus.Cancelled, "  Erreur de produit  ",
             o => o.ClientId == client.Id, default);
 
         Assert.Equal(OrderStatus.Cancelled, cancelled.Status);
+        Assert.All(cancelled.Rows, r => Assert.Equal(OrderStatus.Cancelled, r.Status));
         Assert.Equal(5, await StockOf(wine));
-        var last = (await Fresh().OrderStatusChanges.Where(h => h.OrderId == order.Id).ToListAsync()).OrderBy(h => h.At).Last();
-        Assert.Equal(OrderStatus.Placed, last.FromStatus);
-        Assert.Equal(OrderStatus.Cancelled, last.ToStatus);
-        Assert.Equal(client.Id, last.ByUserId);
-        Assert.Equal("Erreur de produit", last.Reason);
+        Assert.Equal(10, await StockOf(beer));
     }
 
     [Fact]
@@ -396,8 +411,8 @@ public sealed class OrderServiceTests : IDisposable
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
         var order = await Service().CreateAsync(client.Id, Request(store, (wine, 2)), default);
 
-        var rejected = await Service().TransitionAsync(order.Id, OrderStatus.RejectedByStore, store.OwnerId, "Rupture réelle",
-            o => o.StoreId == store.Id, default);
+        var rejected = await Service().TransitionAsync(order.Reference, OrderStatus.RejectedByStore, "Rupture réelle",
+            _ => true, default); // contrôle d'appartenance fait par le contrôleur du magasin
 
         Assert.Equal("Rupture réelle", rejected.RejectionReason);
         Assert.Equal(5, await StockOf(wine));
@@ -411,15 +426,15 @@ public sealed class OrderServiceTests : IDisposable
         var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.OrangeMoney, (wine, 1)), default);
         foreach (var step in new[] { OrderStatus.AcceptedByStore, OrderStatus.AwaitingPayment, OrderStatus.Paid })
         {
-            await Service().TransitionAsync(order.Id, step, null, null, _ => true, default);
+            await Service().TransitionAsync(order.Reference, step, null, _ => true, default);
         }
 
         var error = await Assert.ThrowsAsync<ApiException>(() =>
-            Service().TransitionAsync(order.Id, OrderStatus.Cancelled, client.Id, null, o => o.ClientId == client.Id, default));
+            Service().TransitionAsync(order.Reference, OrderStatus.Cancelled, null, o => o.ClientId == client.Id, default));
 
         Assert.Equal(409, error.StatusCode);
         Assert.Equal(4, await StockOf(wine)); // toujours réservé
-        var paid = await Fresh().Orders.SingleAsync(o => o.Id == order.Id);
+        var paid = await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference);
         Assert.NotNull(paid.StoreAcceptedAt);
         Assert.NotNull(paid.DriverAcceptedAt);
         Assert.NotNull(paid.PaidAt);
@@ -434,10 +449,10 @@ public sealed class OrderServiceTests : IDisposable
         var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
 
         var error = await Assert.ThrowsAsync<ApiException>(() =>
-            Service().TransitionAsync(order.Id, OrderStatus.Cancelled, stranger.Id, null, o => o.ClientId == stranger.Id, default));
+            Service().TransitionAsync(order.Reference, OrderStatus.Cancelled, null, o => o.ClientId == stranger.Id, default));
 
         Assert.Equal(404, error.StatusCode);
-        Assert.Equal(OrderStatus.Placed, (await Fresh().Orders.SingleAsync(o => o.Id == order.Id)).Status);
+        Assert.Equal(OrderStatus.Placed, (await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference)).Status);
     }
 
     [Fact]
@@ -450,8 +465,8 @@ public sealed class OrderServiceTests : IDisposable
         // Deux lecteurs de la même version ; le premier enregistre, le second doit échouer.
         var a = Fresh();
         var b = Fresh();
-        var copyA = await a.Orders.SingleAsync(o => o.Id == order.Id);
-        var copyB = await b.Orders.SingleAsync(o => o.Id == order.Id);
+        var copyA = await a.Orders.SingleAsync(o => o.Reference == order.Reference);
+        var copyB = await b.Orders.SingleAsync(o => o.Reference == order.Reference);
         copyA.Status = OrderStatus.AcceptedByStore;
         await a.SaveChangesAsync();
         copyB.Status = OrderStatus.Cancelled;
@@ -522,7 +537,7 @@ public sealed class OrderServiceTests : IDisposable
             Name = "Cave " + Random.Shared.Next(1000, 9999),
             PhoneNumber = "+2376" + Random.Shared.Next(10000000, 99999999),
             Address = "Akwa, Douala",
-            CityId = CityConfiguration.DoualaId,
+            Cities = [new StoreCity { CityId = CityConfiguration.DoualaId }],
             Status = storeStatus,
             IsAcceptingOrders = acceptingOrders,
             OpeningHours = StoreMapping.DefaultOpeningHours(),

@@ -26,7 +26,7 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
     private const int MaxPageSize = 50;
 
     /// <summary>
-    /// Passe la commande. Prix, frais, total et commission sont calculés ici à partir de la base ;
+    /// Passe la commande (une ligne par produit, toutes avec la même référence). Prix, frais, total et commission sont calculés ici à partir de la base ;
     /// le stock est réservé immédiatement (rendu si la commande est refusée, annulée ou expire).
     /// </summary>
     [HttpPost(ApiRoutes.Orders.Base)]
@@ -36,13 +36,13 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
     public async Task<ActionResult<OrderResponse>> Create(CreateOrderRequest request, CancellationToken cancellationToken)
     {
         var order = await orders.CreateAsync(User.GetUserId(), request, cancellationToken);
-        using var _ = RequestLogContext.SetOrder(diagnostic, order.Id);
+        using var _ = RequestLogContext.SetOrder(diagnostic, order.Reference);
 
-        var created = await LoadMineAsync(order.Id, cancellationToken);
-        return CreatedAtAction(nameof(Get), new { id = order.Id }, created.ToClientResponse());
+        var created = await LoadMineAsync(order.Reference, cancellationToken);
+        return CreatedAtAction(nameof(Get), new { reference = order.Reference }, created.ToClientResponse());
     }
 
-    /// <summary>Mes commandes, les plus récentes d'abord.</summary>
+    /// <summary>Mes commandes (une par panier), les plus récentes d'abord.</summary>
     [HttpGet(ApiRoutes.Orders.Mine)]
     [ProducesResponseType<PagedResponse<OrderSummaryResponse>>(StatusCodes.Status200OK)]
     public async Task<PagedResponse<OrderSummaryResponse>> GetMine(
@@ -55,27 +55,35 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
         var clientId = User.GetUserId();
 
         var query = db.Orders.AsNoTracking().Where(o => o.ClientId == clientId);
-        var total = await query.CountAsync(cancellationToken);
+        var total = await query.Select(o => o.Reference).Distinct().CountAsync(cancellationToken);
         var items = await query
+            .GroupBy(o => o.Reference)
+            .Select(g => new
+            {
+                Reference = g.Key,
+                Status = g.Max(o => o.Status),
+                StoreName = g.Max(o => o.Product.Store.Name),
+                Subtotal = g.Sum(o => o.Total),
+                DeliveryFee = g.Max(o => o.DeliveryFee),
+                ItemCount = g.Sum(o => o.Quantity),
+                CreatedAt = g.Min(o => o.CreatedAt),
+            })
             .OrderByDescending(o => o.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(o => new OrderSummaryResponse(
-                o.Id, o.Reference, o.Status, o.Store.Name, o.Total, o.Lines.Sum(l => l.Quantity), o.CreatedAt))
             .ToListAsync(cancellationToken);
 
-        return new PagedResponse<OrderSummaryResponse>(items, page, pageSize, total);
+        return new PagedResponse<OrderSummaryResponse>(
+            items.Select(o => new OrderSummaryResponse(o.Reference, o.Status, o.StoreName!, o.Subtotal + o.DeliveryFee, o.ItemCount, o.CreatedAt)).ToList(),
+            page, pageSize, total);
     }
 
     /// <summary>Détail et suivi d'une de mes commandes (404 si elle appartient à un autre client).</summary>
     [HttpGet(ApiRoutes.Orders.ById)]
     [ProducesResponseType<OrderResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<OrderResponse> Get(Guid id, CancellationToken cancellationToken)
-    {
-        using var _ = RequestLogContext.SetOrder(diagnostic, id);
-        return (await LoadMineAsync(id, cancellationToken)).ToClientResponse();
-    }
+    public async Task<OrderResponse> Get(string reference, CancellationToken cancellationToken) =>
+        (await LoadMineAsync(reference, cancellationToken)).ToClientResponse();
 
     /// <summary>
     /// « Me localiser » depuis le suivi (écran 11b) : position et repère indiqués ou corrigés, jusqu'au départ du livreur
@@ -86,11 +94,10 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<OrderResponse> SetLocation(Guid id, UpdateDeliveryLocationRequest request, CancellationToken cancellationToken)
+    public async Task<OrderResponse> SetLocation(string reference, UpdateDeliveryLocationRequest request, CancellationToken cancellationToken)
     {
-        using var _ = RequestLogContext.SetOrder(diagnostic, id);
-        await orders.UpdateDeliveryLocationAsync(id, User.GetUserId(), request, cancellationToken);
-        return (await LoadMineAsync(id, cancellationToken)).ToClientResponse();
+        await orders.UpdateDeliveryLocationAsync(reference, User.GetUserId(), request, cancellationToken);
+        return (await LoadMineAsync(reference, cancellationToken)).ToClientResponse();
     }
 
     /// <summary>Annulation par le client, possible seulement avant paiement (sinon 409). Le stock réservé est rendu.</summary>
@@ -99,28 +106,27 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<OrderResponse> Cancel(
-        Guid id,
+        string reference,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CancelOrderRequest? request,
         CancellationToken cancellationToken)
     {
-        using var _ = RequestLogContext.SetOrder(diagnostic, id);
         var clientId = User.GetUserId();
-
-        await orders.TransitionAsync(id, OrderStatus.Cancelled, clientId, request?.Reason,
+        await orders.TransitionAsync(reference, OrderStatus.Cancelled, request?.Reason,
             order => order.ClientId == clientId, cancellationToken);
 
-        return (await LoadMineAsync(id, cancellationToken)).ToClientResponse();
+        return (await LoadMineAsync(reference, cancellationToken)).ToClientResponse();
     }
 
-    private async Task<Order> LoadMineAsync(Guid id, CancellationToken cancellationToken)
+    private async Task<OrderGroup> LoadMineAsync(string reference, CancellationToken cancellationToken)
     {
         var clientId = User.GetUserId();
-        return await db.Orders.AsNoTracking()
-            .Include(o => o.Store)
-            .Include(o => o.Lines)
-            .Include(o => o.History)
-            .AsSplitQuery()
-            .SingleOrDefaultAsync(o => o.Id == id && o.ClientId == clientId, cancellationToken)
-            ?? throw ApiException.NotFound("Commande introuvable.", "order_not_found");
+        var rows = await db.Orders.AsNoTracking()
+            .Include(o => o.Product).ThenInclude(p => p.Store)
+            .Where(o => o.Reference == reference && o.ClientId == clientId)
+            .ToListAsync(cancellationToken);
+
+        return rows.Count == 0
+            ? throw ApiException.NotFound("Commande introuvable.", "order_not_found")
+            : new OrderGroup(rows);
     }
 }

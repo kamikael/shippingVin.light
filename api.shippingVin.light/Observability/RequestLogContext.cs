@@ -18,7 +18,7 @@ public static class RequestLogContext
     public const string RequestIdHeader = "X-Request-Id";
 
     /// <summary>Noms de paramètre de route qui désignent une commande (ex. api/v1/orders/{orderId}).</summary>
-    private static readonly string[] OrderRouteKeys = ["orderId", "commandeId"];
+    private static readonly string[] OrderRouteKeys = ["reference", "orderId", "commandeId"];
 
     /// <summary>
     /// Ajoute les propriétés connues au contexte de log jusqu'au Dispose.
@@ -63,12 +63,12 @@ public static class RequestLogContext
 
     /// <summary>
     /// Commande connue en cours de traitement (ex. juste créée) : l'ajoute aux logs suivants et à la ligne de synthèse.
-    /// Usage : <c>using var _ = RequestLogContext.SetOrder(diagnostic, order.Id);</c>
+    /// Usage : <c>using var _ = RequestLogContext.SetOrder(diagnostic, order.Reference);</c>
     /// </summary>
-    public static IDisposable SetOrder(IDiagnosticContext diagnostic, Guid orderId)
+    public static IDisposable SetOrder(IDiagnosticContext diagnostic, string reference)
     {
-        diagnostic.Set(CommandeId, orderId);
-        return LogContext.PushProperty(CommandeId, orderId);
+        diagnostic.Set(CommandeId, reference);
+        return LogContext.PushProperty(CommandeId, reference);
     }
 
     private static string? OrderIdOf(HttpContext context)

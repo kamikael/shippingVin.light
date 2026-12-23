@@ -42,21 +42,21 @@ public sealed class NormalizeFileUrlsMigrationTests : IDisposable
         await _db.GetService<IMigrator>().MigrateAsync(Before);
 
         var owner = new AppUser { UserName = "cave", Email = "cave@test.cm", PhoneNumber = "+237670000099", FullName = "Cave", SecurityStamp = "s" };
-        var store = new Store
-        {
-            OwnerId = owner.Id,
-            Name = "Cave Akwa",
-            PhoneNumber = "+237670000099",
-            Address = "Akwa",
-            CityId = CityConfiguration.DoualaId,
-            Status = StoreStatus.Pending,
-            LogoUrl = "http://10.0.2.2:5046/uploads/stores/logo.jpg",
-            FacadePhotoUrl = "/uploads/stores/facade.jpg",
-            Documents = [new StoreDocument { Type = StoreDocumentType.TradeRegister, FileUrl = "http://localhost:5046/api/v1/files/private/rccm.pdf" }],
-        };
         _db.Users.Add(owner);
-        _db.Stores.Add(store);
         await _db.SaveChangesAsync();
+
+        // Magasin, document, produit et photos en SQL, avec les colonnes de l'époque : le modèle actuel a changé depuis
+        // (villes du magasin dans store_cities, colonnes produit ajoutées).
+        var storeId = Guid.NewGuid();
+        await _db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO stores (id, owner_id, name, phone_number, address, city_id, latitude, longitude, logo_url, facade_photo_url, " +
+            "status, is_accepting_orders, created_at, updated_at) VALUES ({0}, {1}, 'Cave Akwa', '+237670000099', 'Akwa', {2}, 4.05, 9.7, " +
+            "'http://10.0.2.2:5046/uploads/stores/logo.jpg', '/uploads/stores/facade.jpg', 1, 1, '2026-12-17 00:00:00', '2026-12-17 00:00:00')",
+            Text(storeId), Text(owner.Id), Text(CityConfiguration.DoualaId));
+        await _db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO store_documents (id, store_id, type, file_url, created_at, updated_at) " +
+            "VALUES ({0}, {1}, 1, 'http://localhost:5046/api/v1/files/private/rccm.pdf', '2026-12-17 00:00:00', '2026-12-17 00:00:00')",
+            Text(Guid.NewGuid()), Text(storeId));
 
         // Produit et photos en SQL, avec les colonnes de l'époque : le modèle actuel a des colonnes que ce schéma n'a pas encore.
         var category = await _db.Categories.Select(c => c.Id).FirstAsync();
@@ -64,7 +64,7 @@ public sealed class NormalizeFileUrlsMigrationTests : IDisposable
         await _db.Database.ExecuteSqlRawAsync(
             "INSERT INTO products (id, store_id, category_id, name, price, stock, is_active, created_at, updated_at) "
             + "VALUES ({0}, {1}, {2}, 'Heineken 33 cl', 900, 0, 0, '2026-12-17 00:00:00', '2026-12-17 00:00:00')",
-            Text(productId), Text(store.Id), Text(category));
+            Text(productId), Text(storeId), Text(category));
         foreach (var (url, order) in new[] { ("https://192.168.1.20:5046/uploads/products/a.jpg", 0), ("/uploads/products/b.jpg", 1) })
         {
             await _db.Database.ExecuteSqlRawAsync(
@@ -81,6 +81,7 @@ public sealed class NormalizeFileUrlsMigrationTests : IDisposable
         Assert.Equal("/uploads/stores/logo.jpg", saved.LogoUrl);
         Assert.Equal("/uploads/stores/facade.jpg", saved.FacadePhotoUrl);
         Assert.Equal("/api/v1/files/private/rccm.pdf", saved.Documents.Single().FileUrl);
+        Assert.Equal(CityConfiguration.DoualaId, (await _db.Set<StoreCity>().SingleAsync(c => c.StoreId == saved.Id)).CityId); // ville recopiée
         Assert.Equal(
             ["/uploads/products/a.jpg", "/uploads/products/b.jpg"],
             await _db.Set<ProductPhoto>().OrderBy(p => p.SortOrder).Select(p => p.Url).ToListAsync());

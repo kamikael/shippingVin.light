@@ -796,6 +796,20 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("INTEGER")
                         .HasColumnName("payment_method");
 
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product_name");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("quantity");
+
                     b.Property<string>("Reference")
                         .IsRequired()
                         .HasMaxLength(12)
@@ -815,19 +829,15 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("store_accepted_at");
 
-                    b.Property<Guid>("StoreId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("store_id");
-
-                    b.Property<double>("Subtotal")
-                        .HasPrecision(10)
-                        .HasColumnType("REAL")
-                        .HasColumnName("subtotal");
-
                     b.Property<double>("Total")
                         .HasPrecision(10)
                         .HasColumnType("REAL")
                         .HasColumnName("total");
+
+                    b.Property<double>("UnitPrice")
+                        .HasPrecision(10)
+                        .HasColumnType("REAL")
+                        .HasColumnName("unit_price");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT")
@@ -841,136 +851,28 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                     b.HasKey("Id")
                         .HasName("pk_orders");
 
-                    b.HasIndex("Reference")
-                        .IsUnique()
-                        .HasDatabaseName("ix_orders_reference");
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_orders_product_id");
 
                     b.HasIndex("ClientId", "CreatedAt")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_orders_client_id_created_at");
 
+                    b.HasIndex("Reference", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_orders_reference_product_id");
+
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("ix_orders_status_created_at");
 
-                    b.HasIndex("StoreId", "Status")
-                        .HasDatabaseName("ix_orders_store_id_status");
-
                     b.ToTable("orders", null, t =>
                         {
-                            t.HasCheckConstraint("ck_orders_amounts_not_negative", "subtotal >= 0 AND delivery_fee >= 0 AND total >= 0 AND commission_amount >= 0");
+                            t.HasCheckConstraint("ck_orders_amounts", "unit_price > 0 AND total > 0 AND delivery_fee >= 0 AND commission_amount >= 0");
 
                             t.HasCheckConstraint("ck_orders_commission_percent", "commission_percent BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_orders_quantity_positive", "quantity > 0");
                         });
-                });
-
-            modelBuilder.Entity("api.shippingVin.light.Orders.OrderLine", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("created_at");
-
-                    b.Property<double>("LineTotal")
-                        .HasPrecision(10)
-                        .HasColumnType("REAL")
-                        .HasColumnName("line_total");
-
-                    b.Property<Guid>("OrderId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("order_id");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("product_id");
-
-                    b.Property<string>("ProductName")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("product_name");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("quantity");
-
-                    b.Property<double>("UnitPrice")
-                        .HasPrecision(10)
-                        .HasColumnType("REAL")
-                        .HasColumnName("unit_price");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("Id")
-                        .HasName("pk_order_lines");
-
-                    b.HasIndex("OrderId")
-                        .HasDatabaseName("ix_order_lines_order_id");
-
-                    b.HasIndex("ProductId")
-                        .HasDatabaseName("ix_order_lines_product_id");
-
-                    b.ToTable("order_lines", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_order_lines_amounts_positive", "unit_price > 0 AND line_total > 0");
-
-                            t.HasCheckConstraint("ck_order_lines_quantity_positive", "quantity > 0");
-                        });
-                });
-
-            modelBuilder.Entity("api.shippingVin.light.Orders.OrderStatusChange", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<DateTime>("At")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("at");
-
-                    b.Property<Guid?>("ByUserId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("by_user_id");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("created_at");
-
-                    b.Property<int?>("FromStatus")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("from_status");
-
-                    b.Property<Guid>("OrderId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("order_id");
-
-                    b.Property<string>("Reason")
-                        .HasMaxLength(300)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("reason");
-
-                    b.Property<int>("ToStatus")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("to_status");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("Id")
-                        .HasName("pk_order_status_history");
-
-                    b.HasIndex("ByUserId")
-                        .HasDatabaseName("ix_order_status_history_by_user_id");
-
-                    b.HasIndex("OrderId", "At")
-                        .HasDatabaseName("ix_order_status_history_order_id_at");
-
-                    b.ToTable("order_status_history", (string)null);
                 });
 
             modelBuilder.Entity("api.shippingVin.light.Products.Product", b =>
@@ -1203,10 +1105,6 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("address");
 
-                    b.Property<Guid>("CityId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("city_id");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
@@ -1275,10 +1173,29 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .IsUnique()
                         .HasDatabaseName("ix_stores_owner_id");
 
-                    b.HasIndex("CityId", "Status")
-                        .HasDatabaseName("ix_stores_city_id_status");
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_stores_status");
 
                     b.ToTable("stores", (string)null);
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Stores.StoreCity", b =>
+                {
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("store_id");
+
+                    b.Property<Guid>("CityId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("city_id");
+
+                    b.HasKey("StoreId", "CityId")
+                        .HasName("pk_store_cities");
+
+                    b.HasIndex("CityId")
+                        .HasDatabaseName("ix_store_cities_city_id");
+
+                    b.ToTable("store_cities", (string)null);
                 });
 
             modelBuilder.Entity("api.shippingVin.light.Stores.StoreDocument", b =>
@@ -1496,51 +1413,16 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .IsRequired()
                         .HasConstraintName("fk_orders_users_client_id");
 
-                    b.HasOne("api.shippingVin.light.Stores.Store", "Store")
-                        .WithMany()
-                        .HasForeignKey("StoreId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_orders_stores_store_id");
-
-                    b.Navigation("Client");
-
-                    b.Navigation("Store");
-                });
-
-            modelBuilder.Entity("api.shippingVin.light.Orders.OrderLine", b =>
-                {
-                    b.HasOne("api.shippingVin.light.Orders.Order", null)
-                        .WithMany("Lines")
-                        .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_order_lines_orders_order_id");
-
                     b.HasOne("api.shippingVin.light.Products.Product", "Product")
                         .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_order_lines_products_product_id");
+                        .HasConstraintName("fk_orders_products_product_id");
+
+                    b.Navigation("Client");
 
                     b.Navigation("Product");
-                });
-
-            modelBuilder.Entity("api.shippingVin.light.Orders.OrderStatusChange", b =>
-                {
-                    b.HasOne("api.shippingVin.light.Data.Identity.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("ByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_order_status_history_users_by_user_id");
-
-                    b.HasOne("api.shippingVin.light.Orders.Order", null)
-                        .WithMany("History")
-                        .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_order_status_history_orders_order_id");
                 });
 
             modelBuilder.Entity("api.shippingVin.light.Products.Product", b =>
@@ -1587,13 +1469,6 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
 
             modelBuilder.Entity("api.shippingVin.light.Stores.Store", b =>
                 {
-                    b.HasOne("api.shippingVin.light.Cities.City", "City")
-                        .WithMany()
-                        .HasForeignKey("CityId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_stores_cities_city_id");
-
                     b.HasOne("api.shippingVin.light.Data.Identity.AppUser", "Owner")
                         .WithOne()
                         .HasForeignKey("api.shippingVin.light.Stores.Store", "OwnerId")
@@ -1601,9 +1476,26 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .IsRequired()
                         .HasConstraintName("fk_stores_users_owner_id");
 
-                    b.Navigation("City");
-
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Stores.StoreCity", b =>
+                {
+                    b.HasOne("api.shippingVin.light.Cities.City", "City")
+                        .WithMany()
+                        .HasForeignKey("CityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_cities_cities_city_id");
+
+                    b.HasOne("api.shippingVin.light.Stores.Store", null)
+                        .WithMany("Cities")
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_cities_stores_store_id");
+
+                    b.Navigation("City");
                 });
 
             modelBuilder.Entity("api.shippingVin.light.Stores.StoreDocument", b =>
@@ -1626,13 +1518,6 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasConstraintName("fk_store_opening_hours_stores_store_id");
                 });
 
-            modelBuilder.Entity("api.shippingVin.light.Orders.Order", b =>
-                {
-                    b.Navigation("History");
-
-                    b.Navigation("Lines");
-                });
-
             modelBuilder.Entity("api.shippingVin.light.Products.Product", b =>
                 {
                     b.Navigation("Photos");
@@ -1640,6 +1525,8 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
 
             modelBuilder.Entity("api.shippingVin.light.Stores.Store", b =>
                 {
+                    b.Navigation("Cities");
+
                     b.Navigation("Documents");
 
                     b.Navigation("OpeningHours");

@@ -22,21 +22,21 @@ public static partial class BusinessEvents
 
     [LoggerMessage(EventId = 2001, EventName = "CommandeCreee", Level = LogLevel.Information,
         Message = "Événement métier : commande {CommandeId} créée par le client {ClientId} chez le magasin {MagasinId}, total {MontantFcfa} FCFA")]
-    public static partial void OrderCreated(this ILogger logger, Guid commandeId, Guid clientId, Guid magasinId, decimal montantFcfa);
+    public static partial void OrderCreated(this ILogger logger, string commandeId, Guid clientId, Guid magasinId, decimal montantFcfa);
 
     [LoggerMessage(EventId = 2002, EventName = "CommandeAcceptee", Level = LogLevel.Information,
         Message = "Événement métier : commande {CommandeId} acceptée par le magasin {MagasinId}")]
-    public static partial void OrderAccepted(this ILogger logger, Guid commandeId, Guid magasinId);
+    public static partial void OrderAccepted(this ILogger logger, string commandeId, Guid magasinId);
 
     [LoggerMessage(EventId = 2003, EventName = "CommandeRefusee", Level = LogLevel.Information,
         Message = "Événement métier : commande {CommandeId} refusée par le magasin {MagasinId}. Motif : {Motif}")]
-    public static partial void OrderRefused(this ILogger logger, Guid commandeId, Guid magasinId, string motif);
+    public static partial void OrderRefused(this ILogger logger, string commandeId, Guid magasinId, string motif);
 
     // ---------- Paiements (3xxx) : à appeler par le module Paiements ----------
 
     [LoggerMessage(EventId = 3001, EventName = "PaiementRecu", Level = LogLevel.Information,
         Message = "Événement métier : paiement reçu pour la commande {CommandeId} : {MontantFcfa} FCFA via {MoyenPaiement}, transaction {TransactionId}")]
-    public static partial void PaymentReceived(this ILogger logger, Guid commandeId, decimal montantFcfa, string moyenPaiement, string transactionId);
+    public static partial void PaymentReceived(this ILogger logger, string commandeId, decimal montantFcfa, string moyenPaiement, string transactionId);
 
     /// <summary>Webhook du prestataire refusé (signature invalide, montant incohérent, rejeu…) : à surveiller.</summary>
     [LoggerMessage(EventId = 3002, EventName = "WebhookRejete", Level = LogLevel.Warning,

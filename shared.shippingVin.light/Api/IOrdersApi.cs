@@ -24,16 +24,16 @@ public interface IOrdersApi
         CancellationToken cancellationToken = default);
 
     [Get("/" + ApiRoutes.Orders.ById)]
-    Task<OrderResponse> GetAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<OrderResponse> GetAsync(string reference, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// « Me localiser » depuis le suivi (écran 11b) : position et repère de livraison indiqués après la commande.
     /// Erreurs possibles (code) : location_locked (409, livreur déjà parti), address_out_of_zone.
     /// </summary>
     [Put("/" + ApiRoutes.Orders.Location)]
-    Task<OrderResponse> SetLocationAsync(Guid id, [Body] UpdateDeliveryLocationRequest request, CancellationToken cancellationToken = default);
+    Task<OrderResponse> SetLocationAsync(string reference, [Body] UpdateDeliveryLocationRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Annulation par le client, seulement avant paiement (sinon 409 « invalid_transition »).</summary>
     [Post("/" + ApiRoutes.Orders.Cancel)]
-    Task<OrderResponse> CancelAsync(Guid id, [Body] CancelOrderRequest request, CancellationToken cancellationToken = default);
+    Task<OrderResponse> CancelAsync(string reference, [Body] CancelOrderRequest request, CancellationToken cancellationToken = default);
 }
