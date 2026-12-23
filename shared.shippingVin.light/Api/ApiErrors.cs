@@ -25,9 +25,14 @@ public static class ApiErrors
     public static Exception Unwrap(Exception exception) =>
         exception is ApiRequestException { InnerException: { } inner } ? Unwrap(inner) : exception;
 
-    /// <summary>Appel qui n'a pas atteint le serveur (pas de réseau, serveur injoignable, délai dépassé).</summary>
+    /// <summary>
+    /// Appel qui n'a pas atteint le serveur (pas de réseau, serveur injoignable, délai dépassé, connexion coupée).
+    /// Sur Android, la panne d'origine peut être une exception Java (« Socket closed ») inconnue ici : toute
+    /// <see cref="ApiRequestException"/> qui n'est pas une annulation volontaire compte comme une erreur réseau.
+    /// </summary>
     public static bool IsNetworkError(Exception exception) =>
-        Unwrap(exception) is HttpRequestException { StatusCode: null } or TaskCanceledException { InnerException: TimeoutException } or IOException;
+        Unwrap(exception) is HttpRequestException { StatusCode: null } or TaskCanceledException { InnerException: TimeoutException } or IOException
+        || (exception is ApiRequestException && !IsCancellation(exception));
 
     /// <summary>Message pour l'utilisateur, ou null si l'exception n'est pas une erreur d'appel API.</summary>
     public static string? Describe(Exception exception) => Unwrap(exception) switch
@@ -36,6 +41,8 @@ public static class ApiErrors
         ApiException api => DescribeApiError(api),
         TaskCanceledException { InnerException: TimeoutException } => Timeout,
         HttpRequestException => Unreachable,
+        OperationCanceledException => null, // annulation volontaire : rien à afficher (voir IsCancellation)
+        _ when exception is ApiRequestException => Unreachable, // panne réseau propre à la plateforme (ex. Java « Socket closed »)
         _ => null,
     };
 

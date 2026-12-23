@@ -53,6 +53,17 @@ public sealed class ApiErrorsTests
     }
 
     [Fact]
+    public void Wrapped_platform_socket_error_is_a_network_error_not_a_crash()
+    {
+        // Android : AndroidMessageHandler remonte une exception Java (« Socket closed »), ni HttpRequestException ni IOException.
+        var socketClosed = Wrapped(new InvalidOperationException("Socket closed"));
+
+        Assert.Equal(ApiErrors.Unreachable, ApiErrors.Describe(socketClosed));
+        Assert.True(ApiErrors.IsNetworkError(socketClosed));
+        Assert.False(ApiErrors.IsCancellation(socketClosed));
+    }
+
+    [Fact]
     public void Wrapped_missing_connection_is_described()
     {
         var offline = Wrapped(new NoConnectionException());
