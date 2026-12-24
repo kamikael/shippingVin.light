@@ -36,4 +36,11 @@ public interface IOrdersApi
     /// <summary>Annulation par le client, seulement avant paiement (sinon 409 « invalid_transition »).</summary>
     [Post("/" + ApiRoutes.Orders.Cancel)]
     Task<OrderResponse> CancelAsync(string reference, [Body] CancelOrderRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Mobile Money ↔ paiement à la livraison, tant que la commande n'est pas payée.
+    /// Erreurs possibles (code) : payment_method_locked (409), payment_method_disabled.
+    /// </summary>
+    [Post("/" + ApiRoutes.Orders.PaymentMethod)]
+    Task<OrderResponse> ChangePaymentMethodAsync(string reference, [Body] ChangePaymentMethodRequest request, CancellationToken cancellationToken = default);
 }

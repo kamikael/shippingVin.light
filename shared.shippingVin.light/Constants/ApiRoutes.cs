@@ -71,10 +71,12 @@ public static class ApiRoutes
         public const string ById = Base + "/{reference}";
         public const string Cancel = ById + "/cancel";
         public const string Location = ById + "/location";
+        public const string PaymentMethod = ById + "/payment-method";
 
         public static string For(string reference) => $"{Base}/{reference}";
         public static string CancelFor(string reference) => $"{Base}/{reference}/cancel";
         public static string LocationFor(string reference) => $"{Base}/{reference}/location";
+        public static string PaymentMethodFor(string reference) => $"{Base}/{reference}/payment-method";
     }
 
     /// <summary>Paiement Mobile Money et retours des opérateurs.</summary>
@@ -100,7 +102,8 @@ public static class ApiRoutes
         public const string AcceptingOrders = Me + "/accepting-orders";
         public const string Documents = Me + "/documents";
         public const string Orders = Base + "/orders";
-        public const string OrderById = Orders + "/{id}";
+        /// <summary>Une commande est identifiée par sa référence (« BX-1048 »).</summary>
+        public const string OrderById = Orders + "/{reference}";
         public const string AcceptOrder = OrderById + "/accept";
         public const string RejectOrder = OrderById + "/reject";
         public const string OrderReady = OrderById + "/ready";
@@ -116,9 +119,9 @@ public static class ApiRoutes
         /// <summary>Offre de la semaine du magasin connecté (GET, PUT pour créer ou remplacer, DELETE pour retirer).</summary>
         public const string Offer = Me + "/offer";
 
-        public static string AcceptOrderFor(Guid id) => $"{Orders}/{id}/accept";
-        public static string RejectOrderFor(Guid id) => $"{Orders}/{id}/reject";
-        public static string OrderReadyFor(Guid id) => $"{Orders}/{id}/ready";
+        public static string AcceptOrderFor(string reference) => $"{Orders}/{reference}/accept";
+        public static string RejectOrderFor(string reference) => $"{Orders}/{reference}/reject";
+        public static string OrderReadyFor(string reference) => $"{Orders}/{reference}/ready";
         public static string ProductFor(Guid id) => $"{Products}/{id}";
     }
 
@@ -166,7 +169,8 @@ public static class ApiRoutes
         public const string ReactivateDriver = DriverById + "/reactivate";
 
         public const string Orders = Base + "/orders";
-        public const string OrderById = Orders + "/{id}";
+        /// <summary>Une commande est identifiée par sa référence (« BX-1048 »).</summary>
+        public const string OrderById = Orders + "/{reference}";
         public const string MarkRefunded = OrderById + "/refund";
 
         public const string Customers = Base + "/customers";

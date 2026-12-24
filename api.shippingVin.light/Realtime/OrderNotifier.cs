@@ -1,0 +1,87 @@
+using api.shippingVin.light.Orders;
+using Microsoft.AspNetCore.SignalR;
+using shared.shippingVin.light.Constants;
+using shared.shippingVin.light.Contracts.Orders;
+using shared.shippingVin.light.Enums;
+
+namespace api.shippingVin.light.Realtime;
+
+/// <summary>Une commande vient de changer : qui prévenir et quoi leur dire.</summary>
+/// <param name="Previous">État précédent ; null pour une nouvelle commande.</param>
+/// <param name="Reason">Motif à montrer au client (refus, délai dépassé…).</param>
+public sealed record OrderChange(
+    OrderGroup Order,
+    OrderStatus? Previous,
+    string? Reason,
+    Guid StoreId,
+    string StoreName,
+    string StoreAddress,
+    Guid CityId,
+    DateTime ChangedAt);
+
+/// <summary>
+/// Diffuse les changements de commande (écran 08b, magasin, livreurs). Une erreur de diffusion ne doit jamais
+/// annuler la commande : elle est journalisée et ignorée (le client recharge la commande à la reconnexion).
+/// Notifications push : SHIP-64.
+/// </summary>
+public interface IOrderNotifier
+{
+    Task NotifyAsync(OrderChange change, CancellationToken cancellationToken);
+}
+
+public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<SignalROrderNotifier> logger) : IOrderNotifier
+{
+    public async Task NotifyAsync(OrderChange change, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var order = change.Order;
+            var store = hub.Clients.Group(HubEvents.Groups.Store(change.StoreId));
+
+            if (change.Previous is null)
+            {
+                await store.SendAsync(HubEvents.NewOrder,
+                    new NewOrderEvent(order.Reference, order.Total, order.ItemCount, order.PaymentMethod, order.CreatedAt),
+                    cancellationToken);
+                return;
+            }
+
+            var statusChanged = OrderEvents.StatusChanged(change);
+            await hub.Clients.Group(HubEvents.Groups.User(order.ClientId)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
+            await store.SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
+
+            var drivers = hub.Clients.Group(HubEvents.Groups.CityDrivers(change.CityId));
+            if (order.Status == OrderStatus.AcceptedByStore && change.Previous != OrderStatus.AcceptedByStore)
+            {
+                await drivers.SendAsync(HubEvents.MissionOffered,
+                    new MissionOfferedEvent(order.Reference, change.StoreId, change.StoreName, change.StoreAddress, order.DeliveryFee),
+                    cancellationToken);
+            }
+            else if (change.Previous == OrderStatus.AcceptedByStore && order.Status != OrderStatus.AcceptedByStore)
+            {
+                await drivers.SendAsync(HubEvents.MissionWithdrawn, new MissionWithdrawnEvent(order.Reference), cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Diffusion temps réel impossible pour la commande {CommandeId}", change.Order.Reference);
+        }
+    }
+}
+
+public static class OrderEvents
+{
+    /// <summary>Après un refus ou une expiration (paiement non fait compris) : proposer « Commander ailleurs ».</summary>
+    public static bool SuggestsOrderElsewhere(OrderChange change) =>
+        change.Order.Status is OrderStatus.RejectedByStore or OrderStatus.Expired
+        || (change.Order.Status == OrderStatus.Cancelled && change.Reason == OrderService.PaymentTimeoutReason);
+
+    public static OrderStatusChangedEvent StatusChanged(OrderChange change) => new(
+        change.Order.Reference,
+        change.Order.Status,
+        change.Order.PaymentMethod,
+        change.Reason,
+        OrderStateMachine.CanPay(change.Order.Status),
+        SuggestsOrderElsewhere(change),
+        change.ChangedAt);
+}

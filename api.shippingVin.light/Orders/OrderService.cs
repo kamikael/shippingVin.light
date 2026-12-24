@@ -3,6 +3,7 @@ using api.shippingVin.light.Data;
 using api.shippingVin.light.Errors;
 using api.shippingVin.light.Observability;
 using api.shippingVin.light.Products;
+using api.shippingVin.light.Realtime;
 using api.shippingVin.light.Settings;
 using api.shippingVin.light.Stores;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,7 @@ public sealed class OrderService(
     ISettingsService settings,
     TimeProvider time,
     IOptions<PhoneOptions> phoneOptions,
+    IOrderNotifier notifier,
     ILogger<OrderService> logger)
 {
     public const int MaxLines = 50;
@@ -89,38 +91,221 @@ public sealed class OrderService(
             db.Orders.AddRange(rows);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return new OrderGroup(rows);
+            return (Group: new OrderGroup(rows), Store: store);
         });
 
-        logger.OrderCreated(group.Reference, clientId, request.StoreId, group.Total);
-        return group;
+        logger.OrderCreated(group.Group.Reference, clientId, request.StoreId, group.Group.Total);
+        await notifier.NotifyAsync(new OrderChange(group.Group, null, null, group.Store.Id, group.Store.Name, group.Store.Address,
+            group.Store.CityId, time.GetUtcNow().UtcDateTime), cancellationToken);
+        return group.Group;
     }
+
+    /// <summary>Délai pour payer (Mobile Money) une fois le magasin et le livreur d'accord ; ensuite : annulée.</summary>
+    public static readonly TimeSpan PaymentTimeout = TimeSpan.FromMinutes(15);
+
+    public const string StoreTimeoutReason = "Le magasin n'a pas répondu à temps. Votre commande a expiré et rien ne vous a été facturé.";
+    public const string DriverTimeoutReason = "Aucun livreur n'était disponible à temps. Votre commande a expiré et rien ne vous a été facturé.";
+    public const string PaymentTimeoutReason = "Le paiement n'a pas été fait dans les 15 minutes : la commande est annulée.";
 
     /// <summary>
     /// Fait passer toutes les lignes de la commande <paramref name="reference"/> à <paramref name="to"/> si la machine à
     /// états l'autorise (sinon 409). <paramref name="isVisibleTo"/> : la commande appartient-elle à l'appelant ?
     /// Sinon 404 (on ne révèle pas son existence).
     /// </summary>
-    public async Task<OrderGroup> TransitionAsync(
+    public Task<OrderGroup> TransitionAsync(
         string reference,
         OrderStatus to,
         string? reason,
         Func<OrderGroup, bool> isVisibleTo,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        TransitionCoreAsync(reference, _ => to, reason, isVisibleTo, expectedFrom: null,
+            notifyReason: to == OrderStatus.RejectedByStore ? reason : null, cancellationToken);
+
+    /// <summary>Le magasin accepte : la commande part en recherche de livreur, proposée aux livreurs de la ville.</summary>
+    public async Task<OrderGroup> AcceptByStoreAsync(string reference, Guid storeId, CancellationToken cancellationToken)
     {
+        var order = await TransitionCoreAsync(reference, _ => OrderStatus.AcceptedByStore, null,
+            o => o.Rows[0].Product.StoreId == storeId, expectedFrom: null, notifyReason: null, cancellationToken);
+        logger.OrderAccepted(reference, storeId);
+        return order;
+    }
+
+    /// <summary>Le magasin refuse (rupture, fermé, autre) : le stock revient, le client est prévenu.</summary>
+    public async Task<OrderGroup> RejectByStoreAsync(
+        string reference, Guid storeId, OrderRejectionReason reason, string? details, CancellationToken cancellationToken)
+    {
+        var text = RejectionText(reason, details);
+        var order = await TransitionCoreAsync(reference, _ => OrderStatus.RejectedByStore, text,
+            o => o.Rows[0].Product.StoreId == storeId, expectedFrom: null, notifyReason: text, cancellationToken);
+        logger.OrderRefused(reference, storeId, text);
+        return order;
+    }
+
+    public static string RejectionText(OrderRejectionReason reason, string? details)
+    {
+        details = string.IsNullOrWhiteSpace(details) ? null : details.Trim();
+        var label = reason switch
+        {
+            OrderRejectionReason.OutOfStock => "Un produit est en rupture de stock",
+            OrderRejectionReason.StoreClosed => "Le magasin est fermé",
+            _ => "Refusée par le magasin",
+        };
+        var text = details is null ? $"{label}." : $"{label} : {details}";
+        return text.Length > Order.ReasonMaxLength ? text[..Order.ReasonMaxLength] : text;
+    }
+
+    /// <summary>
+    /// Un livreur de la ville du magasin accepte la mission : Mobile Money → en attente de paiement (« Payer maintenant ») ;
+    /// paiement à la livraison → en préparation directement. Commande d'une autre ville : 404.
+    /// </summary>
+    public async Task<OrderGroup> AcceptByDriverAsync(string reference, Guid driverCityId, CancellationToken cancellationToken)
+    {
+        var order = await TransitionCoreAsync(reference,
+            o => OrderStateMachine.IsMobileMoney(o.PaymentMethod) ? OrderStatus.AwaitingPayment : OrderStatus.Preparing,
+            null, o => o.Rows[0].Product.Store.CityId == driverCityId, expectedFrom: OrderStatus.AcceptedByStore,
+            notifyReason: null, cancellationToken);
+        logger.OrderAcceptedByDriver(reference, order.Status.ToString());
+        return order;
+    }
+
+    /// <summary>
+    /// Mobile Money ↔ paiement à la livraison tant que la commande n'est pas payée (sinon 409 « payment_method_locked »).
+    /// En attente de paiement, passer à la livraison envoie la commande en préparation (le livreur a déjà accepté).
+    /// </summary>
+    public async Task<OrderGroup> ChangePaymentMethodAsync(
+        string reference, Guid clientId, PaymentMethod method, CancellationToken cancellationToken)
+    {
+        var platform = await settings.GetAsync(cancellationToken);
         var strategy = db.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        var (order, previous, previousMethod) = await strategy.ExecuteAsync(async () =>
         {
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-            var rows = await db.Orders.Where(o => o.Reference == reference).ToListAsync(cancellationToken);
+            var rows = await LoadRowsAsync(reference, cancellationToken);
+            if (rows.Count == 0 || rows[0].ClientId != clientId)
+            {
+                throw ApiException.NotFound("Commande introuvable.", "order_not_found");
+            }
+
+            var from = rows[0].Status;
+            var fromMethod = rows[0].PaymentMethod;
+            if (fromMethod == method)
+            {
+                return (new OrderGroup(rows), from, fromMethod);
+            }
+
+            if (!OrderStateMachine.CanChangePaymentMethod(from))
+            {
+                throw ApiException.Conflict(
+                    "La commande est déjà payée ou en préparation : le moyen de paiement ne peut plus changer.",
+                    "payment_method_locked");
+            }
+
+            if (!platform.IsEnabled(method))
+            {
+                throw ApiException.BadRequest("Ce moyen de paiement n'est pas disponible pour le moment. Choisissez-en un autre.", "payment_method_disabled");
+            }
+
+            var to = from == OrderStatus.AwaitingPayment && !OrderStateMachine.IsMobileMoney(method) ? OrderStatus.Preparing : from;
+            foreach (var row in rows)
+            {
+                row.PaymentMethod = method;
+                row.Status = to;
+            }
+
+            await db.SaveChangesAsync(cancellationToken); // Version : 409 si la commande a changé entre-temps
+            await transaction.CommitAsync(cancellationToken);
+            return (new OrderGroup(rows), from, fromMethod);
+        });
+
+        if (previousMethod != method)
+        {
+            logger.OrderPaymentMethodChanged(reference, previousMethod.ToString(), method.ToString());
+            await NotifyAsync(order, previous, null, cancellationToken);
+        }
+
+        return order;
+    }
+
+    /// <summary>
+    /// Expirations (toutes les minutes, <see cref="OrderExpirationWorker"/>), délais lus dans les paramètres :
+    /// magasin sans réponse → expirée ; aucun livreur → expirée ; paiement non fait 15 min après l'accord du
+    /// livreur → annulée. Le stock revient et le client est prévenu (« Commander ailleurs »).
+    /// Une commande qui change entre-temps (le magasin accepte au même moment) est laissée telle quelle.
+    /// </summary>
+    /// <returns>Nombre de commandes expirées ou annulées.</returns>
+    public async Task<int> ExpireDueAsync(CancellationToken cancellationToken)
+    {
+        var platform = await settings.GetAsync(cancellationToken);
+        var now = time.GetUtcNow().UtcDateTime;
+        var storeLimit = now.AddMinutes(-platform.StoreAcceptanceTimeoutMinutes);
+        var driverLimit = now.AddMinutes(-platform.DriverSearchTimeoutMinutes);
+        var paymentLimit = now - PaymentTimeout;
+
+        var due = await db.Orders.AsNoTracking()
+            .Where(o => (o.Status == OrderStatus.Placed && o.CreatedAt <= storeLimit)
+                || (o.Status == OrderStatus.AcceptedByStore && o.StoreAcceptedAt <= driverLimit)
+                || (o.Status == OrderStatus.AwaitingPayment && o.DriverAcceptedAt <= paymentLimit))
+            .Select(o => new { o.Reference, o.Status })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var count = 0;
+        foreach (var order in due)
+        {
+            var (to, reason) = order.Status switch
+            {
+                OrderStatus.Placed => (OrderStatus.Expired, StoreTimeoutReason),
+                OrderStatus.AcceptedByStore => (OrderStatus.Expired, DriverTimeoutReason),
+                _ => (OrderStatus.Cancelled, PaymentTimeoutReason),
+            };
+
+            try
+            {
+                await TransitionCoreAsync(order.Reference, _ => to, null, _ => true, expectedFrom: order.Status,
+                    notifyReason: reason, cancellationToken);
+                logger.OrderExpired(order.Reference, OrderStateMachine.Label(to), reason);
+                count++;
+            }
+            catch (Exception ex) when (ex is ApiException or DbUpdateConcurrencyException)
+            {
+                // Changée entre-temps (acceptée, annulée, payée) : rien à faire.
+            }
+        }
+
+        return count;
+    }
+
+    private async Task<OrderGroup> TransitionCoreAsync(
+        string reference,
+        Func<OrderGroup, OrderStatus> target,
+        string? reason,
+        Func<OrderGroup, bool> isVisibleTo,
+        OrderStatus? expectedFrom,
+        string? notifyReason,
+        CancellationToken cancellationToken)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        var (order, from) = await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            var rows = await LoadRowsAsync(reference, cancellationToken);
             if (rows.Count == 0 || !isVisibleTo(new OrderGroup(rows)))
             {
                 throw ApiException.NotFound("Commande introuvable.", "order_not_found");
             }
 
             var from = rows[0].Status;
+            if (expectedFrom is { } expected && from != expected)
+            {
+                throw ApiException.Conflict(
+                    $"Action impossible : la commande est « {OrderStateMachine.Label(from)} ».", "invalid_transition");
+            }
+
+            var to = target(new OrderGroup(rows));
             OrderStateMachine.EnsureCanTransition(from, to, rows[0].PaymentMethod);
 
             var now = time.GetUtcNow().UtcDateTime;
@@ -159,8 +344,26 @@ public sealed class OrderService(
 
             await db.SaveChangesAsync(cancellationToken); // Version : échoue si une ligne a changé entre-temps
             await transaction.CommitAsync(cancellationToken);
-            return new OrderGroup(rows);
+            return (new OrderGroup(rows), from);
         });
+
+        await NotifyAsync(order, from, notifyReason, cancellationToken);
+        return order;
+    }
+
+    /// <summary>Lignes de la commande avec produit et magasin (appartenance, ville, diffusion).</summary>
+    private Task<List<Order>> LoadRowsAsync(string reference, CancellationToken cancellationToken) =>
+        db.Orders
+            .Include(o => o.Product).ThenInclude(p => p.Store)
+            .Where(o => o.Reference == reference)
+            .ToListAsync(cancellationToken);
+
+    private Task NotifyAsync(OrderGroup order, OrderStatus? previous, string? reason, CancellationToken cancellationToken)
+    {
+        var store = order.Rows[0].Product.Store;
+        return notifier.NotifyAsync(
+            new OrderChange(order, previous, reason, store.Id, store.Name, store.Address, store.CityId, time.GetUtcNow().UtcDateTime),
+            cancellationToken);
     }
 
     /// <summary>

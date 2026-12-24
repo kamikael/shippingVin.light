@@ -1,6 +1,7 @@
 using Refit;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Auth;
+using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Contracts.Stores;
 
 namespace shared.shippingVin.light.Api;
@@ -33,4 +34,14 @@ public interface IStoreSpaceApi
     [Post("/" + ApiRoutes.StoreSpace.Documents)]
     [Headers("Authorization: Bearer")]
     Task<StoreProfileResponse> SubmitDocumentAsync([Body] SubmitStoreDocumentRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Accepte la commande : elle part en recherche de livreur. Erreur possible : invalid_transition (409).</summary>
+    [Post("/" + ApiRoutes.StoreSpace.AcceptOrder)]
+    [Headers("Authorization: Bearer")]
+    Task AcceptOrderAsync(string reference, CancellationToken cancellationToken = default);
+
+    /// <summary>Refuse la commande (rupture, magasin fermé, autre) : le stock revient, le client est prévenu.</summary>
+    [Post("/" + ApiRoutes.StoreSpace.RejectOrder)]
+    [Headers("Authorization: Bearer")]
+    Task RejectOrderAsync(string reference, [Body] RejectOrderRequest request, CancellationToken cancellationToken = default);
 }

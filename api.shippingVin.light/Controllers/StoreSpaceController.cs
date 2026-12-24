@@ -1,6 +1,7 @@
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Errors;
+using api.shippingVin.light.Orders;
 using api.shippingVin.light.Storage;
 using api.shippingVin.light.Stores;
 using Microsoft.AspNetCore.Authorization;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Auth;
+using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Contracts.Stores;
 using shared.shippingVin.light.Enums;
 using shared.shippingVin.light.Storage;
@@ -26,6 +28,7 @@ public sealed class StoreSpaceController(
     IFileStorage storage,
     FileUrls fileUrls,
     TimeProvider time,
+    OrderService orders,
     ILogger<StoreSpaceController> logger) : ControllerBase
 {
     /// <summary>Inscription : crée le compte du responsable (rôle Store) et le magasin en attente de validation.</summary>
@@ -180,6 +183,39 @@ public sealed class StoreSpaceController(
         }
 
         return store.ToProfile(time.GetUtcNow());
+    }
+
+    /// <summary>
+    /// Accepte une commande reçue : elle passe « en recherche de livreur » et est proposée aux livreurs de la ville.
+    /// Le client ne paie qu'après l'accord d'un livreur.
+    /// </summary>
+    [HttpPost(ApiRoutes.StoreSpace.AcceptOrder)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AcceptOrder(string reference, CancellationToken cancellationToken)
+    {
+        await orders.AcceptByStoreAsync(reference, await MyStoreIdAsync(cancellationToken), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Refuse une commande (rupture, magasin fermé, autre) : le stock revient et le client est prévenu.</summary>
+    [HttpPost(ApiRoutes.StoreSpace.RejectOrder)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RejectOrder(string reference, RejectOrderRequest request, CancellationToken cancellationToken)
+    {
+        await orders.RejectByStoreAsync(reference, await MyStoreIdAsync(cancellationToken), request.Reason, request.Details, cancellationToken);
+        return NoContent();
+    }
+
+    private async Task<Guid> MyStoreIdAsync(CancellationToken cancellationToken)
+    {
+        var ownerId = User.GetUserId();
+        return await db.Stores.Where(s => s.OwnerId == ownerId).Select(s => (Guid?)s.Id).SingleOrDefaultAsync(cancellationToken)
+            ?? throw ApiException.NotFound("Aucun magasin n'est associé à ce compte.", "store_not_found");
     }
 
     private async Task<Store> LoadMyStoreAsync(CancellationToken cancellationToken)

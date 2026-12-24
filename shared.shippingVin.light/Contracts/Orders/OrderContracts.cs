@@ -73,6 +73,15 @@ public static class DeliveryLandmark
 
 public sealed record CancelOrderRequest(string? Reason);
 
+/// <summary>Refus d'une commande par le magasin. <paramref name="Details"/> : obligatoire pour « Autre ».</summary>
+public sealed record RejectOrderRequest(OrderRejectionReason Reason, string? Details);
+
+/// <summary>
+/// Changement du moyen de paiement tant que la commande n'est pas payée : Mobile Money ↔ paiement à la livraison.
+/// En attente de paiement, passer à la livraison envoie directement la commande en préparation.
+/// </summary>
+public sealed record ChangePaymentMethodRequest(PaymentMethod PaymentMethod);
+
 public sealed record OrderLineResponse(Guid ProductId, string ProductName, decimal UnitPrice, int Quantity, decimal LineTotal);
 
 public sealed record DeliveryAddressResponse(double? Latitude, double? Longitude, string? Landmark, string Phone);
@@ -83,6 +92,9 @@ public sealed record DeliveryAddressResponse(double? Latitude, double? Longitude
 /// </summary>
 /// <param name="CanCancel">Le client peut encore annuler (avant paiement).</param>
 /// <param name="CanChangeLocation">Le client peut encore indiquer où le livrer (« Me localiser », écran 11b).</param>
+/// <param name="CanPay">« Payer maintenant » : seulement quand le magasin ET un livreur ont accepté (Mobile Money).</param>
+/// <param name="CanChangePaymentMethod">Le client peut encore passer de Mobile Money à la livraison (ou inversement).</param>
+/// <param name="SuggestOrderElsewhere">Refusée ou expirée : proposer « Commander ailleurs ».</param>
 public sealed record OrderResponse(
     string Reference,
     OrderStatus Status,
@@ -101,7 +113,10 @@ public sealed record OrderResponse(
     DateTime? PaidAt,
     DateTime? DeliveredAt,
     bool CanCancel,
-    bool CanChangeLocation);
+    bool CanChangeLocation,
+    bool CanPay,
+    bool CanChangePaymentMethod,
+    bool SuggestOrderElsewhere);
 
 /// <summary>Ligne de la liste « Commandes » du client.</summary>
 public sealed record OrderSummaryResponse(

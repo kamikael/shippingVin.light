@@ -8,10 +8,12 @@ using api.shippingVin.light.Observability;
 using api.shippingVin.light.OpenApi;
 using api.shippingVin.light.Orders;
 using api.shippingVin.light.RateLimiting;
+using api.shippingVin.light.Realtime;
 using api.shippingVin.light.Settings;
 using api.shippingVin.light.Storage;
 using api.shippingVin.light.Stores;
 using api.shippingVin.light.Validation;
+using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Storage;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -79,12 +81,32 @@ try
                 NameClaimType = AuthClaims.Name,
                 RoleClaimType = AuthClaims.Role
             };
+
+            // SignalR (WebSocket) : le jeton arrive dans l'URL du hub, pas dans l'en-tête.
+            options.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = context =>
+                {
+                    var token = context.Request.Query["access_token"];
+                    if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments(HubEvents.HubPath))
+                    {
+                        context.Token = token;
+                    }
+
+                    return Task.CompletedTask;
+                }
+            };
         });
 
     builder.Services.AddAuthorization();
     builder.Services.AddScoped<TokenService>();
     builder.Services.AddScoped<AccountService>();
     builder.Services.AddScoped<OrderService>();
+    builder.Services.AddHostedService<OrderExpirationWorker>(); // expirations : toutes les minutes
+
+    // ---------- Temps réel (SignalR) ----------
+    builder.Services.AddSignalR();
+    builder.Services.AddSingleton<IOrderNotifier, SignalROrderNotifier>();
     builder.Services.AddScoped<api.shippingVin.light.Offers.StoreOfferService>();
 
     // ---------- Paramètres de la plateforme (cache mémoire vidé à chaque modification) ----------
@@ -164,6 +186,7 @@ try
     app.UseRateLimiter(); // après l'authentification : un client connecté est limité par compte, un anonyme par IP
 
     app.MapControllers();
+    app.MapHub<OrdersHub>(HubEvents.HubPath);
 
     app.Run();
 }

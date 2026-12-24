@@ -1,3 +1,4 @@
+using shared.shippingVin.light.Enums;
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Orders;
 using FluentValidation;
@@ -77,5 +78,29 @@ public sealed class CancelOrderRequestValidator : AbstractValidator<CancelOrderR
         RuleFor(r => r.Reason)
             .MaximumLength(Order.ReasonMaxLength)
             .WithMessage($"Motif trop long ({Order.ReasonMaxLength} caractères maximum).");
+    }
+}
+
+public sealed class RejectOrderRequestValidator : AbstractValidator<RejectOrderRequest>
+{
+    public const int DetailsMaxLength = 200;
+
+    public RejectOrderRequestValidator()
+    {
+        RuleFor(r => r.Reason).IsInEnum().WithMessage("Choisissez un motif de refus.");
+        RuleFor(r => r.Details)
+            .NotEmpty().When(r => r.Reason == OrderRejectionReason.Other)
+            .WithMessage("Précisez le motif du refus.");
+        RuleFor(r => r.Details)
+            .MaximumLength(DetailsMaxLength)
+            .WithMessage($"Motif trop long ({DetailsMaxLength} caractères maximum).");
+    }
+}
+
+public sealed class ChangePaymentMethodRequestValidator : AbstractValidator<ChangePaymentMethodRequest>
+{
+    public ChangePaymentMethodRequestValidator()
+    {
+        RuleFor(r => r.PaymentMethod).IsInEnum().WithMessage("Moyen de paiement inconnu.");
     }
 }

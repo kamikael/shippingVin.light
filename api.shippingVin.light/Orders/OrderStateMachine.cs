@@ -30,6 +30,12 @@ public static class OrderStateMachine
 
     public static bool CanCancelByClient(OrderStatus status) => BeforePayment.Contains(status);
 
+    /// <summary>« Payer maintenant » : seulement quand le magasin ET un livreur ont accepté (jamais avant).</summary>
+    public static bool CanPay(OrderStatus status) => status == OrderStatus.AwaitingPayment;
+
+    /// <summary>Mobile Money ↔ paiement à la livraison : tant que la commande n'est ni payée ni en préparation.</summary>
+    public static bool CanChangePaymentMethod(OrderStatus status) => BeforePayment.Contains(status);
+
     /// <summary>
     /// Le client peut encore indiquer ou corriger où le livrer (écran 11b) : jusqu'à ce que le livreur parte avec la commande.
     /// </summary>

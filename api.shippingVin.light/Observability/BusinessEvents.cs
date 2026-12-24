@@ -32,6 +32,18 @@ public static partial class BusinessEvents
         Message = "Événement métier : commande {CommandeId} refusée par le magasin {MagasinId}. Motif : {Motif}")]
     public static partial void OrderRefused(this ILogger logger, string commandeId, Guid magasinId, string motif);
 
+    [LoggerMessage(EventId = 2004, EventName = "CommandeAccepteeLivreur", Level = LogLevel.Information,
+        Message = "Événement métier : commande {CommandeId} acceptée par un livreur → {Statut}")]
+    public static partial void OrderAcceptedByDriver(this ILogger logger, string commandeId, string statut);
+
+    [LoggerMessage(EventId = 2005, EventName = "CommandeExpiree", Level = LogLevel.Information,
+        Message = "Événement métier : commande {CommandeId} {Statut} automatiquement. Motif : {Motif}")]
+    public static partial void OrderExpired(this ILogger logger, string commandeId, string statut, string motif);
+
+    [LoggerMessage(EventId = 2006, EventName = "MoyenPaiementChange", Level = LogLevel.Information,
+        Message = "Événement métier : commande {CommandeId} : paiement {Avant} → {Apres}")]
+    public static partial void OrderPaymentMethodChanged(this ILogger logger, string commandeId, string avant, string apres);
+
     // ---------- Paiements (3xxx) : à appeler par le module Paiements ----------
 
     [LoggerMessage(EventId = 3001, EventName = "PaiementRecu", Level = LogLevel.Information,

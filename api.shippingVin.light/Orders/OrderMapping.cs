@@ -1,4 +1,5 @@
 using shared.shippingVin.light.Contracts.Orders;
+using shared.shippingVin.light.Enums;
 
 namespace api.shippingVin.light.Orders;
 
@@ -26,6 +27,9 @@ public static class OrderMapping
             order.PaidAt,
             order.DeliveredAt,
             OrderStateMachine.CanCancelByClient(order.Status),
-            OrderStateMachine.CanChangeDeliveryLocation(order.Status));
+            OrderStateMachine.CanChangeDeliveryLocation(order.Status),
+            OrderStateMachine.CanPay(order.Status),
+            OrderStateMachine.CanChangePaymentMethod(order.Status),
+            order.Status is OrderStatus.RejectedByStore or OrderStatus.Expired);
     }
 }

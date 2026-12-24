@@ -117,6 +117,21 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
         return (await LoadMineAsync(reference, cancellationToken)).ToClientResponse();
     }
 
+    /// <summary>
+    /// Passe de Mobile Money au paiement à la livraison (ou inversement) tant que la commande n'est pas payée
+    /// (sinon 409 « payment_method_locked »). En attente de paiement, passer à la livraison lance la préparation.
+    /// </summary>
+    [HttpPost(ApiRoutes.Orders.PaymentMethod)]
+    [ProducesResponseType<OrderResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<OrderResponse> ChangePaymentMethod(string reference, ChangePaymentMethodRequest request, CancellationToken cancellationToken)
+    {
+        await orders.ChangePaymentMethodAsync(reference, User.GetUserId(), request.PaymentMethod, cancellationToken);
+        return (await LoadMineAsync(reference, cancellationToken)).ToClientResponse();
+    }
+
     private async Task<OrderGroup> LoadMineAsync(string reference, CancellationToken cancellationToken)
     {
         var clientId = User.GetUserId();

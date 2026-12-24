@@ -6,6 +6,7 @@ using api.shippingVin.light.Data.Identity;
 using api.shippingVin.light.Errors;
 using api.shippingVin.light.Orders;
 using api.shippingVin.light.Products;
+using api.shippingVin.light.Realtime;
 using api.shippingVin.light.Settings;
 using api.shippingVin.light.Stores;
 using Microsoft.Data.Sqlite;
@@ -36,6 +37,7 @@ public sealed class OrderServiceTests : IDisposable
     private readonly List<SqliteAppDbContext> _contexts = [];
     private readonly List<SqliteConnection> _connections = [];
     private readonly SqliteAppDbContext _db;
+    private readonly RecordingNotifier _notifier = new();
 
     public OrderServiceTests()
     {
@@ -467,6 +469,262 @@ public sealed class OrderServiceTests : IDisposable
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => b.SaveChangesAsync());
     }
 
+    // ---------- Accord du magasin et du livreur ----------
+
+    [Fact]
+    public async Task Store_acceptance_starts_the_driver_search_and_offers_the_mission_to_the_city()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
+
+        var accepted = await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+
+        Assert.Equal(OrderStatus.AcceptedByStore, accepted.Status);
+        Assert.NotNull(accepted.StoreAcceptedAt);
+        Assert.False(accepted.ToClientResponse().CanPay); // pas de paiement avant le livreur
+        var change = _notifier.Changes.Last();
+        Assert.Equal(OrderStatus.Placed, change.Previous);
+        Assert.Equal(CityConfiguration.DoualaId, change.CityId); // proposée aux livreurs de la ville du magasin
+        Assert.Null(_notifier.Changes.First().Previous); // création : nouvelle commande pour le magasin
+    }
+
+    [Fact]
+    public async Task A_store_cannot_accept_or_reject_another_stores_order()
+    {
+        var (client, store) = await SeedAsync();
+        var (_, other) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+
+        var accept = await Assert.ThrowsAsync<ApiException>(() => Service().AcceptByStoreAsync(order.Reference, other.Id, default));
+        var reject = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().RejectByStoreAsync(order.Reference, other.Id, OrderRejectionReason.OutOfStock, null, default));
+
+        Assert.Equal(404, accept.StatusCode);
+        Assert.Equal(404, reject.StatusCode);
+        Assert.Equal(OrderStatus.Placed, (await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference)).Status);
+    }
+
+    [Theory]
+    [InlineData(OrderRejectionReason.OutOfStock, null, "Un produit est en rupture de stock.")]
+    [InlineData(OrderRejectionReason.StoreClosed, null, "Le magasin est fermé.")]
+    [InlineData(OrderRejectionReason.Other, "Plus de livreur ce soir", "Refusée par le magasin : Plus de livreur ce soir")]
+    public async Task Store_rejection_returns_the_stock_and_suggests_ordering_elsewhere(
+        OrderRejectionReason reason, string? details, string expected)
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 2)), default);
+
+        var rejected = await Service().RejectByStoreAsync(order.Reference, store.Id, reason, details, default);
+
+        Assert.Equal(OrderStatus.RejectedByStore, rejected.Status);
+        Assert.Equal(expected, rejected.RejectionReason);
+        Assert.Equal(5, await StockOf(wine));
+        var change = _notifier.Changes.Last();
+        Assert.Equal(expected, change.Reason);
+        Assert.True(OrderEvents.StatusChanged(change).SuggestOrderElsewhere);
+    }
+
+    [Fact]
+    public async Task Driver_acceptance_asks_for_payment_with_mobile_money()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
+        Assert.False(OrderStateMachine.CanPay(order.Status));
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+
+        var found = await Service().AcceptByDriverAsync(order.Reference, CityConfiguration.DoualaId, default);
+
+        Assert.Equal(OrderStatus.AwaitingPayment, found.Status);
+        Assert.NotNull(found.DriverAcceptedAt);
+        Assert.True(found.ToClientResponse().CanPay); // « Payer maintenant »
+        Assert.True(OrderEvents.StatusChanged(_notifier.Changes.Last()).CanPay);
+    }
+
+    [Fact]
+    public async Task Driver_acceptance_sends_a_cash_order_straight_to_preparation()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.CashOnDelivery, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+
+        var found = await Service().AcceptByDriverAsync(order.Reference, CityConfiguration.DoualaId, default);
+
+        Assert.Equal(OrderStatus.Preparing, found.Status);
+        Assert.False(found.ToClientResponse().CanPay);
+    }
+
+    [Fact]
+    public async Task Pay_now_is_never_possible_before_the_driver_accepts()
+    {
+        foreach (var status in Enum.GetValues<OrderStatus>().Where(s => s != OrderStatus.AwaitingPayment))
+        {
+            Assert.False(OrderStateMachine.CanPay(status));
+        }
+
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.OrangeMoney, (wine, 1)), default);
+
+        // Sans livreur, la commande ne peut pas passer en attente de paiement.
+        var early = await Assert.ThrowsAsync<ApiException>(() => Service().AcceptByDriverAsync(order.Reference, CityConfiguration.DoualaId, default));
+        Assert.Equal("invalid_transition", early.Code);
+        Assert.Equal(OrderStatus.Placed, (await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference)).Status);
+    }
+
+    [Fact]
+    public async Task A_driver_of_another_city_cannot_take_the_mission()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().AcceptByDriverAsync(order.Reference, CityConfiguration.YaoundeId, default));
+
+        Assert.Equal(404, error.StatusCode);
+    }
+
+    // ---------- Changement du moyen de paiement ----------
+
+    [Fact]
+    public async Task Switching_to_cash_while_awaiting_payment_starts_the_preparation()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+        await Service().AcceptByDriverAsync(order.Reference, CityConfiguration.DoualaId, default);
+
+        var changed = await Service().ChangePaymentMethodAsync(order.Reference, client.Id, PaymentMethod.CashOnDelivery, default);
+
+        Assert.Equal(PaymentMethod.CashOnDelivery, changed.PaymentMethod);
+        Assert.Equal(OrderStatus.Preparing, changed.Status);
+        Assert.Equal(OrderStatus.AwaitingPayment, _notifier.Changes.Last().Previous);
+    }
+
+    [Fact]
+    public async Task Switching_from_cash_to_mobile_money_before_the_driver_keeps_the_status()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.CashOnDelivery, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+
+        var changed = await Service().ChangePaymentMethodAsync(order.Reference, client.Id, PaymentMethod.OrangeMoney, default);
+        Assert.Equal(OrderStatus.AcceptedByStore, changed.Status);
+
+        var found = await Service().AcceptByDriverAsync(order.Reference, CityConfiguration.DoualaId, default);
+        Assert.Equal(OrderStatus.AwaitingPayment, found.Status); // le livreur accepte : paiement demandé
+    }
+
+    [Fact]
+    public async Task Payment_method_cannot_change_once_paid_or_in_preparation()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.CashOnDelivery, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+        await Service().AcceptByDriverAsync(order.Reference, CityConfiguration.DoualaId, default); // en préparation
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().ChangePaymentMethodAsync(order.Reference, client.Id, PaymentMethod.MtnMobileMoney, default));
+
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal("payment_method_locked", error.Code);
+    }
+
+    [Fact]
+    public async Task Payment_method_of_another_clients_order_is_not_found()
+    {
+        var (client, store) = await SeedAsync();
+        var stranger = await AddClientAsync(CityConfiguration.DoualaId);
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            Service().ChangePaymentMethodAsync(order.Reference, stranger.Id, PaymentMethod.MtnMobileMoney, default));
+
+        Assert.Equal(404, error.StatusCode);
+    }
+
+    // ---------- Expirations ----------
+
+    [Fact]
+    public async Task An_order_without_store_answer_expires_after_the_delay_and_the_stock_comes_back()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 2)), default);
+        var createdAt = await BackdateAsync(order.Reference);
+
+        Assert.Equal(0, await Service(At(createdAt, minutes: 9)).ExpireDueAsync(default)); // délai : 10 min (paramètres)
+        Assert.Equal(3, await StockOf(wine));
+
+        Assert.Equal(1, await Service(At(createdAt, minutes: 10)).ExpireDueAsync(default));
+
+        Assert.Equal(OrderStatus.Expired, (await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference)).Status);
+        Assert.Equal(5, await StockOf(wine));
+        var change = _notifier.Changes.Last();
+        Assert.Equal(OrderService.StoreTimeoutReason, change.Reason);
+        Assert.True(OrderEvents.StatusChanged(change).SuggestOrderElsewhere); // « Commander ailleurs »
+    }
+
+    [Fact]
+    public async Task An_order_without_driver_expires_after_the_driver_search_delay()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+        await Service(OpenNow).AcceptByStoreAsync(order.Reference, store.Id, default); // StoreAcceptedAt = OpenNow
+
+        Assert.Equal(0, await Service(OpenNow.AddMinutes(14)).ExpireDueAsync(default)); // délai : 15 min
+        Assert.Equal(1, await Service(OpenNow.AddMinutes(15)).ExpireDueAsync(default));
+
+        Assert.Equal(OrderStatus.Expired, (await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference)).Status);
+        Assert.Equal(5, await StockOf(wine));
+        Assert.Equal(OrderService.DriverTimeoutReason, _notifier.Changes.Last().Reason);
+    }
+
+    [Fact]
+    public async Task An_unpaid_order_is_cancelled_15_minutes_after_the_driver_accepted()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
+        await Service(OpenNow).AcceptByStoreAsync(order.Reference, store.Id, default);
+        await Service(OpenNow.AddMinutes(2)).AcceptByDriverAsync(order.Reference, CityConfiguration.DoualaId, default);
+
+        Assert.Equal(0, await Service(OpenNow.AddMinutes(16)).ExpireDueAsync(default));
+        Assert.Equal(1, await Service(OpenNow.AddMinutes(17)).ExpireDueAsync(default));
+
+        Assert.Equal(OrderStatus.Cancelled, (await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference)).Status);
+        Assert.Equal(5, await StockOf(wine));
+        var change = _notifier.Changes.Last();
+        Assert.Equal(OrderService.PaymentTimeoutReason, change.Reason);
+        Assert.True(OrderEvents.StatusChanged(change).SuggestOrderElsewhere);
+    }
+
+    [Fact]
+    public async Task Paid_or_answered_orders_never_expire()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
+        foreach (var step in new[] { OrderStatus.AcceptedByStore, OrderStatus.AwaitingPayment, OrderStatus.Paid })
+        {
+            await Service(OpenNow).TransitionAsync(order.Reference, step, null, _ => true, default);
+        }
+
+        Assert.Equal(0, await Service(OpenNow.AddDays(1)).ExpireDueAsync(default));
+        Assert.Equal(OrderStatus.Paid, (await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference)).Status);
+    }
+
     [Fact]
     public void Commission_is_rounded_to_the_franc()
     {
@@ -493,6 +751,16 @@ public sealed class OrderServiceTests : IDisposable
 
     private SqliteAppDbContext Fresh() => NewContext();
 
+    /// <summary>Date de création fixée à <see cref="OpenNow"/> (sinon : horloge réelle).</summary>
+    private async Task<DateTimeOffset> BackdateAsync(string reference)
+    {
+        var at = OpenNow.UtcDateTime;
+        await Fresh().Orders.Where(o => o.Reference == reference).ExecuteUpdateAsync(s => s.SetProperty(o => o.CreatedAt, at));
+        return OpenNow;
+    }
+
+    private static DateTimeOffset At(DateTimeOffset start, int minutes) => start.AddMinutes(minutes);
+
     private OrderService Service(DateTimeOffset? now = null)
     {
         var db = NewContext();
@@ -501,6 +769,7 @@ public sealed class OrderServiceTests : IDisposable
             new SettingsService(db, new MemoryCache(new MemoryCacheOptions())),
             new FixedTime(now ?? OpenNow),
             Options.Create(new PhoneOptions()),
+            _notifier,
             NullLogger<OrderService>.Instance);
     }
 
@@ -576,6 +845,21 @@ public sealed class OrderServiceTests : IDisposable
         lines.Select(l => new OrderLineRequest(l.Product.Id, l.Quantity)).ToList(),
         method,
         new DeliveryAddressRequest(4.0511, 9.7679, "Face pharmacie du Rond-point", "690000099"));
+
+    private sealed class RecordingNotifier : IOrderNotifier
+    {
+        public List<OrderChange> Changes { get; } = [];
+
+        public Task NotifyAsync(OrderChange change, CancellationToken cancellationToken)
+        {
+            lock (Changes)
+            {
+                Changes.Add(change);
+            }
+
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {
