@@ -52,8 +52,8 @@ public sealed class OrderService(
             db.ChangeTracker.Clear(); // nouvel essai après une erreur réseau : on repart de zéro
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-            var clientCity = await LoadClientCityAsync(clientId, cancellationToken);
-            var store = await LoadOrderableStoreAsync(request.StoreId, clientCity, request.Delivery, cancellationToken);
+            var deliveryCity = await LoadDeliveryCityAsync(request.CityId, cancellationToken);
+            var store = await LoadOrderableStoreAsync(request.StoreId, deliveryCity, request.Delivery, cancellationToken);
             var products = await LoadProductsAsync(store.Id, quantities, cancellationToken);
             var reference = await NextReferenceAsync(cancellationToken);
             var landmark = string.IsNullOrWhiteSpace(request.Delivery.Landmark) ? null : request.Delivery.Landmark.Trim();
@@ -77,7 +77,7 @@ public sealed class OrderService(
                     Total = total,
                     Status = OrderStatus.Placed,
                     PaymentMethod = request.PaymentMethod,
-                    DeliveryFee = clientCity.DeliveryFee,
+                    DeliveryFee = deliveryCity.DeliveryFee,
                     CommissionPercent = platform.CommissionPercent,
                     CommissionAmount = CommissionOf(total, platform.CommissionPercent),
                     DeliveryLatitude = request.Delivery.Latitude,
@@ -166,12 +166,15 @@ public sealed class OrderService(
 
     /// <summary>
     /// « Me localiser » après la commande (écran 11b) : remplace la position et le repère de toutes les lignes tant que
-    /// le livreur n'est pas parti avec la commande. Position hors de la zone de la ville du client : 400.
+    /// le livreur n'est pas parti avec la commande. Position hors de la zone de toutes les villes du magasin : 400.
     /// </summary>
     public async Task<OrderGroup> UpdateDeliveryLocationAsync(
         string reference, Guid clientId, UpdateDeliveryLocationRequest request, CancellationToken cancellationToken)
     {
-        var rows = await db.Orders.Where(o => o.Reference == reference && o.ClientId == clientId).ToListAsync(cancellationToken);
+        var rows = await db.Orders
+            .Include(o => o.Product).ThenInclude(p => p.Store).ThenInclude(s => s.Cities).ThenInclude(c => c.City)
+            .Where(o => o.Reference == reference && o.ClientId == clientId)
+            .ToListAsync(cancellationToken);
         if (rows.Count == 0)
         {
             throw ApiException.NotFound("Commande introuvable.", "order_not_found");
@@ -182,7 +185,15 @@ public sealed class OrderService(
             throw ApiException.Conflict("Le livreur est déjà en route : l'adresse ne peut plus changer. Appelez-le si besoin.", "location_locked");
         }
 
-        EnsureInZone(await LoadClientCityAsync(clientId, cancellationToken), request.Latitude, request.Longitude);
+        // La ville de livraison n'est pas enregistrée : la position doit être dans la zone d'une des villes du magasin.
+        var storeCities = rows[0].Product.Store.Cities.Select(c => c.City).ToList();
+        if (request.Latitude is { } lat && request.Longitude is { } lng && !storeCities.Any(c => c.ContainsPosition(lat, lng)))
+        {
+            throw ApiException.BadRequest(
+                "Cette position est hors des zones de livraison du magasin. Vérifiez votre position ou indiquez seulement des précisions.",
+                "address_out_of_zone");
+        }
+
         var landmark = string.IsNullOrWhiteSpace(request.Landmark) ? null : request.Landmark.Trim();
         foreach (var row in rows)
         {
@@ -199,13 +210,13 @@ public sealed class OrderService(
     public static decimal CommissionOf(decimal amount, decimal percent) =>
         Math.Round(amount * percent / 100m, 0, MidpointRounding.AwayFromZero);
 
-    /// <summary>La ville du client donne les frais et la zone de livraison ; sans ville, pas de commande.</summary>
-    private async Task<Cities.City> LoadClientCityAsync(Guid clientId, CancellationToken cancellationToken) =>
-        await db.Users.Where(u => u.Id == clientId).Select(u => u.City).SingleOrDefaultAsync(cancellationToken)
-        ?? throw ApiException.BadRequest("Choisissez d'abord votre ville.", "city_required");
+    /// <summary>Ville de livraison choisie dans l'app : elle doit être desservie (active).</summary>
+    private async Task<Cities.City> LoadDeliveryCityAsync(Guid cityId, CancellationToken cancellationToken) =>
+        await db.Cities.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cityId && c.Status == CityStatus.Active, cancellationToken)
+        ?? throw ApiException.BadRequest("Cette ville n'est pas desservie pour le moment.", "city_unavailable");
 
     private async Task<Store> LoadOrderableStoreAsync(
-        Guid storeId, Cities.City clientCity, DeliveryAddressRequest delivery, CancellationToken cancellationToken)
+        Guid storeId, Cities.City deliveryCity, DeliveryAddressRequest delivery, CancellationToken cancellationToken)
     {
         var store = await db.Stores.AsNoTracking()
             .Include(s => s.Cities).ThenInclude(c => c.City)
@@ -218,12 +229,12 @@ public sealed class OrderService(
             throw ApiException.BadRequest("Ce magasin n'accepte pas de commandes.", "store_unavailable");
         }
 
-        if (store.Cities.All(c => c.CityId != clientCity.Id))
+        if (store.Cities.All(c => c.CityId != deliveryCity.Id))
         {
-            throw ApiException.BadRequest("Ce magasin ne livre pas dans votre ville.", "store_other_city");
+            throw ApiException.BadRequest($"Ce magasin ne livre pas à {deliveryCity.Name}.", "store_other_city");
         }
 
-        EnsureInZone(clientCity, delivery.Latitude, delivery.Longitude);
+        EnsureInZone(deliveryCity, delivery.Latitude, delivery.Longitude);
 
         if (!store.OpenStatus(time.GetUtcNow()).IsOpenNow)
         {

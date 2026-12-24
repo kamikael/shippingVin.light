@@ -90,6 +90,7 @@ public sealed class OrderServiceTests : IDisposable
         var json = $$"""
             {
               "storeId": "{{store.Id}}",
+              "cityId": "{{CityConfiguration.DoualaId}}",
               "paymentMethod": "CashOnDelivery",
               "lines": [ { "productId": "{{wine.Id}}", "quantity": 1, "unitPrice": 1, "price": 1 } ],
               "subtotal": 1, "total": 1,
@@ -289,37 +290,50 @@ public sealed class OrderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Cannot_order_from_a_store_in_another_city()
+    public async Task Cannot_order_from_a_store_that_does_not_sell_in_the_chosen_city()
     {
-        var (client, store) = await SeedAsync(clientCity: CityConfiguration.YaoundeId);
+        var (client, store) = await SeedAsync(); // magasin de Douala seulement
         var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
 
         var error = await Assert.ThrowsAsync<ApiException>(() =>
-            Service().CreateAsync(client.Id, Request(store, (wine, 1)), default));
+            Service().CreateAsync(client.Id, Request(store, (wine, 1)) with { CityId = CityConfiguration.YaoundeId }, default));
 
         Assert.Equal("store_other_city", error.Code);
     }
 
     [Fact]
-    public async Task Store_selling_in_two_cities_delivers_in_the_client_default_city()
+    public async Task Client_can_order_in_another_city_without_changing_his_default_city()
     {
-        var (_, store) = await SeedAsync();
+        var (client, store) = await SeedAsync(clientCity: CityConfiguration.YaoundeId); // client de Yaoundé, magasin de Douala
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default); // livraison à Douala
+
+        Assert.Equal(OrderStatus.Placed, order.Status);
+        Assert.Equal(1_000, order.DeliveryFee); // frais de Douala
+        Assert.Equal(CityConfiguration.YaoundeId, (await Fresh().Users.SingleAsync(u => u.Id == client.Id)).CityId); // inchangée
+    }
+
+    [Fact]
+    public async Task Store_selling_in_two_cities_delivers_in_the_chosen_city()
+    {
+        var (client, store) = await SeedAsync();
         _db.Set<StoreCity>().Add(new StoreCity { StoreId = store.Id, CityId = CityConfiguration.YaoundeId });
         await _db.Cities.Where(c => c.Id == CityConfiguration.YaoundeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.DeliveryFee, 1_500m));
         await _db.SaveChangesAsync();
-        var yaoundeClient = await AddClientAsync(CityConfiguration.YaoundeId);
         var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
         var request = Request(store, (wine, 1)) with
         {
+            CityId = CityConfiguration.YaoundeId,
             Delivery = new DeliveryAddressRequest(3.8480, 11.5021, "Centre de Yaoundé", "690000099"),
         };
 
-        var order = await Service().CreateAsync(yaoundeClient.Id, request, default);
+        var order = await Service().CreateAsync(client.Id, request, default);
 
-        Assert.Equal(1_500, order.DeliveryFee); // frais de la ville par défaut du client
-        var douala = await Assert.ThrowsAsync<ApiException>(() => Service().CreateAsync(yaoundeClient.Id,
+        Assert.Equal(1_500, order.DeliveryFee); // frais de la ville choisie
+        var wrongPlace = await Assert.ThrowsAsync<ApiException>(() => Service().CreateAsync(client.Id,
             request with { Delivery = new DeliveryAddressRequest(4.0469, 9.7016, "Akwa", "690000099") }, default));
-        Assert.Equal("address_out_of_zone", douala.Code); // la position doit être dans sa ville
+        Assert.Equal("address_out_of_zone", wrongPlace.Code); // la position doit être dans la ville choisie
     }
 
     [Fact]
@@ -376,16 +390,15 @@ public sealed class OrderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Client_without_city_must_choose_one()
+    public async Task Delivery_city_must_be_served()
     {
-        var (_, store) = await SeedAsync();
-        var client = await AddClientAsync(cityId: null);
+        var (client, store) = await SeedAsync();
         var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
 
         var error = await Assert.ThrowsAsync<ApiException>(() =>
-            Service().CreateAsync(client.Id, Request(store, (wine, 1)), default));
+            Service().CreateAsync(client.Id, Request(store, (wine, 1)) with { CityId = Guid.NewGuid() }, default));
 
-        Assert.Equal("city_required", error.Code);
+        Assert.Equal("city_unavailable", error.Code);
     }
 
     [Fact]
@@ -602,6 +615,7 @@ public sealed class OrderServiceTests : IDisposable
 
     private static CreateOrderRequest Request(Store store, PaymentMethod method, params (Product Product, int Quantity)[] lines) => new(
         store.Id,
+        CityConfiguration.DoualaId, // ville affichée dans l'app (livraison)
         lines.Select(l => new OrderLineRequest(l.Product.Id, l.Quantity)).ToList(),
         method,
         new DeliveryAddressRequest(4.0511, 9.7679, "Face pharmacie du Rond-point", "690000099"));
