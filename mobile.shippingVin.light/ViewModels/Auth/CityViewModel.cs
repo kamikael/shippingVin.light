@@ -11,35 +11,56 @@ using shared.shippingVin.light.Contracts.Auth;
 namespace mobile.shippingVin.light.ViewModels.Auth;
 
 /// <summary>
-/// Écran 04 Choix de la ville : villes actives uniquement, ni quartier ni géolocalisation.
-/// Après l'inscription (« Continuer » → espace client) ou depuis le Profil (« Enregistrer » → retour).
+/// Écran 04 Choix de la ville : villes actives uniquement, ni quartier ni géolocalisation. Trois usages :
+/// - après l'inscription : ville par défaut (« Continuer » → espace client) ;
+/// - depuis le Profil (<see cref="ChangeMode"/>) : change la ville par défaut (« Enregistrer » → retour) ;
+/// - depuis l'accueil (<see cref="BrowseMode"/>) : regarder les boutiques d'une autre ville, sans changer la ville par défaut.
 /// </summary>
 public sealed partial class CityViewModel(
     IReferenceDataApi referenceData,
     IAuthApi auth,
     AuthSession session,
     AppNavigator navigator,
+    Services.Catalog.BrowseCityState browseCity,
     IApiErrorPresenter errors) : ViewModelBase(errors), IQueryAttributable
 {
     public const string ChangeModeParameter = "mode";
     public const string ChangeMode = "change";
+    public const string BrowseMode = "browse";
 
     public ObservableCollection<CityChoice> Cities { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SubmitText))]
+    [NotifyPropertyChangedFor(nameof(SubmitText), nameof(IsOnboarding))]
     public partial bool IsChange { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SubmitText), nameof(Heading), nameof(Subheading), nameof(IsOnboarding))]
+    public partial bool IsBrowse { get; set; }
+
+    /// <summary>Après l'inscription : bouton « Se déconnecter » (ce n'est pas mon compte).</summary>
+    public bool IsOnboarding => !IsChange && !IsBrowse;
+
+    public string Heading => IsBrowse ? "Quelle ville voulez-vous voir ?" : "Dans quelle ville êtes-vous ?";
+
+    public string Subheading => IsBrowse
+        ? "Vous verrez ses magasins. Votre ville par défaut ne change pas : elle se modifie dans le Profil."
+        : "Vous verrez tous les magasins partenaires de votre ville.";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
     public partial bool IsLoaded { get; set; }
 
-    public string SubmitText => IsChange ? "Enregistrer" : "Continuer";
+    public string SubmitText => IsBrowse ? "Voir cette ville" : IsChange ? "Enregistrer" : "Continuer";
 
     public bool IsEmpty => IsLoaded && Cities.Count == 0;
 
-    public void ApplyQueryAttributes(IDictionary<string, object> query) =>
-        IsChange = query.TryGetValue(ChangeModeParameter, out var mode) && mode as string == ChangeMode;
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        var mode = query.TryGetValue(ChangeModeParameter, out var value) ? value as string : null;
+        IsChange = mode == ChangeMode;
+        IsBrowse = mode == BrowseMode;
+    }
 
     [RelayCommand]
     private async Task LoadAsync()
@@ -50,7 +71,7 @@ public sealed partial class CityViewModel(
             return;
         }
 
-        var current = (await session.GetUserAsync())?.CityId;
+        var current = (IsBrowse ? browseCity.CityId : null) ?? (await session.GetUserAsync())?.CityId;
         Cities.Clear();
         foreach (var city in cities.OrderBy(c => c.Name, StringComparer.CurrentCulture))
         {
@@ -81,6 +102,22 @@ public sealed partial class CityViewModel(
             return;
         }
 
+        if (IsBrowse)
+        {
+            // Simple consultation : rien n'est enregistré sur le compte.
+            if (selected.Id == (await session.GetUserAsync())?.CityId)
+            {
+                browseCity.Clear();
+            }
+            else
+            {
+                browseCity.Browse(selected.Id, selected.Name);
+            }
+
+            await Shell.Current.GoToAsync("..");
+            return;
+        }
+
         var profile = await RunAsync(() => auth.SetCityAsync(new SetCityRequest(selected.Id)));
         if (profile is null)
         {
@@ -88,6 +125,7 @@ public sealed partial class CityViewModel(
         }
 
         await session.UpdateUserAsync(profile);
+        browseCity.Clear(); // nouvelle ville par défaut : l'accueil y revient
         if (IsChange)
         {
             await Shell.Current.GoToAsync("..");
@@ -106,7 +144,7 @@ public sealed partial class CityViewModel(
     [RelayCommand]
     private async Task BackAsync()
     {
-        if (IsChange)
+        if (IsChange || IsBrowse)
         {
             await Shell.Current.GoToAsync("..");
             return;

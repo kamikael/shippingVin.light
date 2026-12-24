@@ -19,6 +19,7 @@ namespace mobile.shippingVin.light.ViewModels.Home;
 public sealed partial class HomeViewModel(
     IStoresApi catalog,
     AuthSession session,
+    Services.Catalog.BrowseCityState browseCity,
     TimeProvider time,
     ILogger<HomeViewModel> logger,
     IApiErrorPresenter errors) : ViewModelBase(errors)
@@ -49,6 +50,17 @@ public sealed partial class HomeViewModel(
     public partial string CityName { get; set; } = "";
 
     public string StoresTitle => $"Magasins à {CityName}";
+
+    /// <summary>Le client regarde une autre ville que sa ville par défaut (option « parcourir », rien n'est enregistré).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CityCaption))]
+    public partial bool IsBrowsingOtherCity { get; set; }
+
+    [ObservableProperty]
+    public partial string DefaultCityName { get; set; } = "";
+
+    /// <summary>« Votre ville » ou « Vous regardez » (autre ville que la ville par défaut).</summary>
+    public string CityCaption => IsBrowsingOtherCity ? "Vous regardez" : "Votre ville";
 
     // ---------- Offres de la semaine (magasins de la ville) ----------
     public ObservableCollection<OfferCardItem> Offers { get; } = [];
@@ -85,9 +97,12 @@ public sealed partial class HomeViewModel(
     private async Task AppearAsync()
     {
         var user = await session.GetUserAsync();
-        CityName = user?.CityName ?? "";
-        var cityChanged = user?.CityId != _cityId;
-        _cityId = user?.CityId;
+        DefaultCityName = user?.CityName ?? "";
+        IsBrowsingOtherCity = browseCity.CityId is { } browsed && browsed != user?.CityId;
+        CityName = IsBrowsingOtherCity ? browseCity.CityName! : DefaultCityName;
+        var cityId = IsBrowsingOtherCity ? browseCity.CityId : user?.CityId;
+        var cityChanged = cityId != _cityId;
+        _cityId = cityId;
 
         if (cityChanged || time.GetUtcNow() - _loadedAt > StaleAfter)
         {
@@ -165,9 +180,18 @@ public sealed partial class HomeViewModel(
 
     // ---------- Actions ----------
 
+    /// <summary>Regarder les magasins d'une autre ville, sans changer la ville par défaut.</summary>
     [RelayCommand]
     private static Task ChangeCityAsync() =>
-        Shell.Current.GoToAsync($"{Routes.ChangeCity}?{CityViewModel.ChangeModeParameter}={CityViewModel.ChangeMode}");
+        Shell.Current.GoToAsync($"{Routes.ChangeCity}?{CityViewModel.ChangeModeParameter}={CityViewModel.BrowseMode}");
+
+    /// <summary>« Revenir à Douala » : retour à la ville par défaut.</summary>
+    [RelayCommand]
+    private Task BackToDefaultCityAsync()
+    {
+        browseCity.Clear();
+        return AppearAsync();
+    }
 
     [RelayCommand]
     private async Task SelectGroupAsync(GroupChip chip)

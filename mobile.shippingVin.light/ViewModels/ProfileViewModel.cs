@@ -78,9 +78,6 @@ public sealed partial class ProfileViewModel(
         Shell.Current.GoToAsync($"{Routes.ChangeCity}?{CityViewModel.ChangeModeParameter}={CityViewModel.ChangeMode}");
 
     [RelayCommand]
-    private static Task AddressesAsync() => Shell.Current.GoToAsync(Routes.Addresses);
-
-    [RelayCommand]
     private async Task SignOutAsync()
     {
         if (!await Shell.Current.DisplayAlertAsync("Se déconnecter", "Voulez-vous vous déconnecter de BOIT EXPRESS ?", "Se déconnecter", "Annuler"))

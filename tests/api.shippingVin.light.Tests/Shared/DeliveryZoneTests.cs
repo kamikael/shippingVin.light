@@ -1,4 +1,3 @@
-using shared.shippingVin.light.Contracts.Addresses;
 using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Geo;
 
@@ -28,21 +27,6 @@ public sealed class DeliveryZoneTests
     [InlineData(3.8480, 11.5021, false)] // Yaoundé
     public void Zone_is_a_circle_around_the_city_center(double lat, double lng, bool inside) =>
         Assert.Equal(inside, DeliveryZone.Contains(DoualaLat, DoualaLng, 25, lat, lng));
-
-    [Fact]
-    public void Longest_landmark_fits_in_an_order()
-    {
-        var landmark = AddressText.Landmark(
-            new string('q', AddressText.DistrictMaxLength),
-            new string('r', AddressText.StreetMaxLength),
-            new string('p', AddressText.DetailsMaxLength));
-
-        Assert.True(landmark.Length <= api.shippingVin.light.Orders.Order.LandmarkMaxLength);
-    }
-
-    [Fact]
-    public void Landmark_without_details_has_no_dash() =>
-        Assert.Equal("Bonanjo, avenue de Gaulle", AddressText.Landmark(" Bonanjo ", "avenue de Gaulle ", "  "));
 
     [Theory]
     [InlineData("Akwa, près de la rue Joss", "portail bleu", "Akwa, près de la rue Joss — portail bleu")]

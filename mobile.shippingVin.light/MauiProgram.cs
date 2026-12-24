@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using CommunityToolkit.Maui;
 using mobile.shippingVin.light.Pages;
-using mobile.shippingVin.light.Pages.Addresses;
 using mobile.shippingVin.light.Pages.Home;
 using mobile.shippingVin.light.Pages.Auth;
 using mobile.shippingVin.light.Pages.Store;
@@ -15,7 +14,6 @@ using mobile.shippingVin.light.Services.Navigation;
 using mobile.shippingVin.light.Services.Photos;
 using mobile.shippingVin.light.Shells;
 using mobile.shippingVin.light.ViewModels;
-using mobile.shippingVin.light.ViewModels.Addresses;
 using mobile.shippingVin.light.ViewModels.Home;
 using mobile.shippingVin.light.ViewModels.Auth;
 using mobile.shippingVin.light.ViewModels.Store;
@@ -68,6 +66,8 @@ public static class MauiProgram
         services.AddSingleton(Preferences.Default);
         services.AddSingleton<CartService>();
         services.AddSingleton<ISignOutCleanup>(sp => sp.GetRequiredService<CartService>());
+        services.AddSingleton<mobile.shippingVin.light.Services.Catalog.BrowseCityState>();
+        services.AddSingleton<ISignOutCleanup>(sp => sp.GetRequiredService<mobile.shippingVin.light.Services.Catalog.BrowseCityState>());
 
         // Navigation : un Shell par espace, choisi selon le rôle du JWT (pages et ViewModels transitoires)
         services.AddSingleton<AppNavigator>();
@@ -97,10 +97,6 @@ public static class MauiProgram
         services.AddTransient<StoresViewModel>();
 
         // Adresses du client (« Mes adresses », « Nouvelle adresse »)
-        services.AddTransient<AddressesPage>();
-        services.AddTransient<AddressesViewModel>();
-        services.AddTransient<AddressFormPage>();
-        services.AddTransient<AddressFormViewModel>();
 
         // Bloc « Me localiser » + précisions des écrans 09 et 11b (une instance par écran)
         services.AddTransient<mobile.shippingVin.light.ViewModels.Delivery.DeliveryLocationViewModel>();

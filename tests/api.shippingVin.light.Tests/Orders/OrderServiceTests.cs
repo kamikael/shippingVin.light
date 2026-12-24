@@ -301,6 +301,28 @@ public sealed class OrderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Store_selling_in_two_cities_delivers_in_the_client_default_city()
+    {
+        var (_, store) = await SeedAsync();
+        _db.Set<StoreCity>().Add(new StoreCity { StoreId = store.Id, CityId = CityConfiguration.YaoundeId });
+        await _db.Cities.Where(c => c.Id == CityConfiguration.YaoundeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.DeliveryFee, 1_500m));
+        await _db.SaveChangesAsync();
+        var yaoundeClient = await AddClientAsync(CityConfiguration.YaoundeId);
+        var wine = await AddProductAsync(store, "Château Margaux", price: 25_000, stock: 5);
+        var request = Request(store, (wine, 1)) with
+        {
+            Delivery = new DeliveryAddressRequest(3.8480, 11.5021, "Centre de Yaoundé", "690000099"),
+        };
+
+        var order = await Service().CreateAsync(yaoundeClient.Id, request, default);
+
+        Assert.Equal(1_500, order.DeliveryFee); // frais de la ville par défaut du client
+        var douala = await Assert.ThrowsAsync<ApiException>(() => Service().CreateAsync(yaoundeClient.Id,
+            request with { Delivery = new DeliveryAddressRequest(4.0469, 9.7016, "Akwa", "690000099") }, default));
+        Assert.Equal("address_out_of_zone", douala.Code); // la position doit être dans sa ville
+    }
+
+    [Fact]
     public async Task Inactive_or_foreign_products_are_refused_and_nothing_is_reserved()
     {
         var (client, store) = await SeedAsync();

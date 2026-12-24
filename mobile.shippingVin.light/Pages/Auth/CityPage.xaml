@@ -27,8 +27,8 @@
             <VerticalStackLayout Spacing="12">
                 <!-- Depuis le Profil : page précédente. Après l'inscription : retour à l'accueil (après confirmation). -->
                 <controls:BackButton Command="{Binding BackCommand}" />
-                <Label Style="{StaticResource H1}" Text="Dans quelle ville êtes-vous ?" />
-                <Label Style="{StaticResource Muted}" Margin="0,0,0,12" Text="Vous verrez tous les magasins partenaires de votre ville." />
+                <Label Style="{StaticResource H1}" Text="{Binding Heading}" />
+                <Label Style="{StaticResource Muted}" Margin="0,0,0,12" Text="{Binding Subheading}" />
 
                 <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
 
@@ -97,7 +97,7 @@
         <VerticalStackLayout Grid.Row="1" Spacing="4" Padding="0,12,0,0">
             <Button Text="{Binding SubmitText}" Command="{Binding SubmitCommand}" IsEnabled="{Binding IsNotBusy}" />
             <Button Style="{StaticResource TextButton}" FontSize="13" Text="Ce n'est pas mon compte · Se déconnecter"
-                    IsVisible="{Binding IsChange, Converter={StaticResource InvertBool}}" Command="{Binding SignOutCommand}" />
+                    IsVisible="{Binding IsOnboarding}" Command="{Binding SignOutCommand}" />
         </VerticalStackLayout>
     </Grid>
 </ContentPage>

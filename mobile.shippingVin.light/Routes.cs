@@ -12,9 +12,6 @@ public static class Routes
     /// <summary>Changement de ville depuis le Profil (page empilée).</summary>
     public const string ChangeCity = "change-city";
 
-    /// <summary>« Mes adresses » (depuis le Profil) et formulaire d'adresse (paramètre : l'adresse à modifier).</summary>
-    public const string Addresses = "addresses";
-    public const string AddressForm = "address-form";
 
     /// <summary>« Tout voir » de l'accueil : tous les magasins de la ville.</summary>
     public const string Stores = "stores";
@@ -49,8 +46,6 @@ public static class RouteRegistry
         Routing.RegisterRoute(Routes.Login, typeof(Pages.Auth.LoginPage));
         Routing.RegisterRoute(Routes.Register, typeof(Pages.Auth.RegisterPage));
         Routing.RegisterRoute(Routes.ChangeCity, typeof(Pages.Auth.CityPage));
-        Routing.RegisterRoute(Routes.Addresses, typeof(Pages.Addresses.AddressesPage));
-        Routing.RegisterRoute(Routes.AddressForm, typeof(Pages.Addresses.AddressFormPage));
         Routing.RegisterRoute(Routes.Stores, typeof(Pages.Home.StoresPage));
         Routing.RegisterRoute(Routes.Product, typeof(Pages.Catalog.ProductPage));
         Routing.RegisterRoute(Routes.StoreProductForm, typeof(Pages.Store.StoreProductFormPage));

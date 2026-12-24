@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using shared.shippingVin.light.Cart;
-using shared.shippingVin.light.Contracts.Addresses;
 using shared.shippingVin.light.Contracts.Admin;
 using shared.shippingVin.light.Contracts.Auth;
 using shared.shippingVin.light.Contracts.Catalog;
@@ -71,9 +70,6 @@ namespace shared.shippingVin.light.Api;
 // Panier enregistré sur le téléphone (Preferences)
 [JsonSerializable(typeof(CartSnapshot))]
 // Adresses
-[JsonSerializable(typeof(SaveAddressRequest))]
-[JsonSerializable(typeof(AddressResponse))]
-[JsonSerializable(typeof(IReadOnlyList<AddressResponse>))]
 // Commandes
 [JsonSerializable(typeof(CreateOrderRequest))]
 [JsonSerializable(typeof(CancelOrderRequest))]

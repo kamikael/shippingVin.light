@@ -107,7 +107,16 @@ public sealed class AppNavigator
                 break;
 
             case AppSpace.Driver:
-                SetRoot(_services.GetRequiredService<DriverShell>());
+                // Comme le client, le livreur doit avoir une ville par défaut (celle où il livre).
+                if ((await _session.GetUserAsync())?.CityId is null)
+                {
+                    ShowAuth(_services.GetRequiredService<AuthShell>().WithCityOnboarding());
+                }
+                else
+                {
+                    SetRoot(_services.GetRequiredService<DriverShell>());
+                }
+
                 break;
 
             case AppSpace.Store:
