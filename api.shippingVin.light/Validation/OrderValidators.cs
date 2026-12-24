@@ -11,7 +11,6 @@ public sealed class CreateOrderRequestValidator : AbstractValidator<CreateOrderR
     public CreateOrderRequestValidator(IOptions<PhoneOptions> phone)
     {
         RuleFor(r => r.StoreId).NotEmpty().WithMessage("Magasin manquant.");
-        RuleFor(r => r.CityId).NotEmpty().WithMessage("Ville de livraison manquante.");
         RuleFor(r => r.PaymentMethod).IsInEnum().WithMessage("Choisissez un moyen de paiement.");
 
         RuleFor(r => r.Lines)

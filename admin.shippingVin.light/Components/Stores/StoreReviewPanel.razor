@@ -37,7 +37,7 @@
             {
                 <dt>E-mail</dt><dd><a href="mailto:@email">@email</a></dd>
             }
-            <dt>Adresse</dt><dd>@store.Address, @store.CityNames</dd>
+            <dt>Adresse</dt><dd>@store.Address, @store.CityName</dd>
             <dt>Inscrit le</dt><dd>@AdminFormats.DateAndTime(store.CreatedAt)</dd>
             @if (store.ValidatedAt is { } validated)
             {
@@ -158,7 +158,7 @@
         StateHasChanged();
     }
 
-    private Task ApproveAsync() => DecideAsync(() => Decisions.ApproveAsync(StoreId, _detail!.Store.Name, _detail.Store.CityNames));
+    private Task ApproveAsync() => DecideAsync(() => Decisions.ApproveAsync(StoreId, _detail!.Store.Name, _detail.Store.CityName));
 
     private Task RejectAsync() => Reason is { } reason
         ? DecideAsync(() => Decisions.RejectAsync(StoreId, _detail!.Store.Name, reason))

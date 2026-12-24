@@ -10,15 +10,15 @@ namespace api.shippingVin.light.Stores;
 public static class StoreQueries
 {
     /// <summary>
-    /// Seuls les magasins validés, non suspendus, qui vendent dans au moins une ville active sont visibles des clients.
-    /// Toute requête du catalogue public doit passer par ce filtre (et par <see cref="SellingIn"/> pour une ville).
+    /// Seuls les magasins validés, non suspendus, d'une ville active sont visibles des clients.
+    /// Toute requête du catalogue public doit passer par ce filtre.
     /// </summary>
     public static IQueryable<Store> VisibleToPublic(this IQueryable<Store> stores) =>
-        stores.Where(s => s.Status == StoreStatus.Active && s.Cities.Any(c => c.City.Status == CityStatus.Active));
+        stores.Where(s => s.Status == StoreStatus.Active && s.City.Status == CityStatus.Active);
 
-    /// <summary>Magasins qui vendent dans cette ville (table store_cities).</summary>
-    public static IQueryable<Store> SellingIn(this IQueryable<Store> stores, Guid cityId) =>
-        stores.Where(s => s.Cities.Any(c => c.CityId == cityId));
+    /// <summary>Magasins situés dans cette ville.</summary>
+    public static IQueryable<Store> InCity(this IQueryable<Store> stores, Guid cityId) =>
+        stores.Where(s => s.CityId == cityId);
 
     /// <summary>
     /// Projection SQL directe (sans charger les entités) de ce qu'il faut pour une carte magasin du catalogue.
@@ -29,13 +29,13 @@ public static class StoreQueries
             s.Id,
             s.Name,
             s.Address,
-            s.Cities.Select(c => c.CityId).ToList(),
+            s.CityId,
             s.Latitude,
             s.Longitude,
             s.LogoUrl,
             s.FacadePhotoUrl,
             s.IsAcceptingOrders,
-            s.Cities.OrderBy(c => c.City.Name).Select(c => c.City.TimeZoneId).FirstOrDefault() ?? StoreMapping.DefaultTimeZoneId,
+            s.City.TimeZoneId,
             s.OpeningHours.Select(h => new OpeningHoursDto(h.DayOfWeek, h.Opens, h.Closes, h.IsClosed)).ToList(),
             products.Count(p => p.StoreId == s.Id && p.IsActive)));
 
@@ -56,7 +56,7 @@ public static class StoreQueries
     }
 
     public static IQueryable<Store> WithDetails(this IQueryable<Store> stores) => stores
-        .Include(s => s.Cities).ThenInclude(c => c.City)
+        .Include(s => s.City)
         .Include(s => s.OpeningHours)
         .Include(s => s.Documents)
         .AsSplitQuery();
@@ -64,16 +64,6 @@ public static class StoreQueries
 
 public static class StoreMapping
 {
-    /// <summary>Fuseau utilisé si le magasin n'a pas (encore) de ville : toutes les villes actuelles sont au Cameroun.</summary>
-    public const string DefaultTimeZoneId = "Africa/Douala";
-
-    /// <summary>Fuseau des horaires du magasin : celui de sa première ville (par nom). Nécessite Cities.City chargé.</summary>
-    public static string TimeZoneId(this Store store) =>
-        store.Cities.Select(c => c.City).OrderBy(c => c.Name).Select(c => c.TimeZoneId).FirstOrDefault() ?? DefaultTimeZoneId;
-
-    /// <summary>« Douala, Yaoundé ». Nécessite Cities.City chargé.</summary>
-    public static string CityNames(this Store store) =>
-        string.Join(", ", store.Cities.Select(c => c.City.Name).Order());
 
     /// <summary>Horaires par défaut à l'inscription : tous les jours 09:00 – 21:00, modifiables ensuite.</summary>
     public static List<StoreOpeningHours> DefaultOpeningHours() =>
@@ -83,9 +73,9 @@ public static class StoreMapping
 
     public static OpeningHoursDto ToDto(this StoreOpeningHours h) => new(h.DayOfWeek, h.Opens, h.Closes, h.IsClosed);
 
-    /// <summary>Nécessite Cities.City et OpeningHours chargés.</summary>
+    /// <summary>Nécessite City et OpeningHours chargés.</summary>
     public static StoreOpenStatus OpenStatus(this Store store, DateTimeOffset now) =>
-        OpenStatus(store.OpeningHours.Select(ToDto), store.IsAcceptingOrders, store.TimeZoneId(), now);
+        OpenStatus(store.OpeningHours.Select(ToDto), store.IsAcceptingOrders, store.City.TimeZoneId, now);
 
     public static StoreOpenStatus OpenStatus(
         IEnumerable<OpeningHoursDto> openingHours, bool isAcceptingOrders, string timeZoneId, DateTimeOffset now) =>
@@ -97,7 +87,8 @@ public static class StoreMapping
         store.Name,
         store.PhoneNumber,
         store.Address,
-        store.Cities.Select(c => c.City).OrderBy(c => c.Name).Select(c => new StoreCityResponse(c.Id, c.Name)).ToList(),
+        store.CityId,
+        store.City.Name,
         store.Latitude,
         store.Longitude,
         store.LogoUrl,
@@ -118,7 +109,7 @@ public static class StoreMapping
         row.Id,
         row.Name,
         row.Address,
-        row.CityIds,
+        row.CityId,
         row.Latitude,
         row.Longitude,
         row.LogoUrl,
@@ -132,7 +123,7 @@ public sealed record StoreCardRow(
     Guid Id,
     string Name,
     string Address,
-    List<Guid> CityIds,
+    Guid CityId,
     double Latitude,
     double Longitude,
     string? LogoUrl,

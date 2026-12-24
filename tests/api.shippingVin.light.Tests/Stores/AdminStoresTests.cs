@@ -125,7 +125,7 @@ public sealed class AdminStoresTests : IDisposable
     }
 
     private Task<bool> VisibleInDoualaAsync(Guid storeId) =>
-        _db.Stores.AsNoTracking().VisibleToPublic().SellingIn(Douala).AnyAsync(s => s.Id == storeId);
+        _db.Stores.AsNoTracking().VisibleToPublic().InCity(Douala).AnyAsync(s => s.Id == storeId);
 
     private async Task<Store> SeedStoreAsync(string name, StoreStatus status, Guid? cityId = null, bool withDocuments = false)
     {
@@ -135,7 +135,7 @@ public sealed class AdminStoresTests : IDisposable
             Name = name,
             PhoneNumber = "+2376" + Random.Shared.Next(10000000, 99999999),
             Address = "Akwa, Douala",
-            Cities = [new StoreCity { CityId = cityId ?? Douala }],
+            CityId = cityId ?? Douala,
             Status = status,
             OpeningHours = StoreMapping.DefaultOpeningHours(),
         };

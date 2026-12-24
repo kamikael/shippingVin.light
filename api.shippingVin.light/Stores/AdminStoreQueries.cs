@@ -28,7 +28,7 @@ public static class AdminStoreQueries
         var scope = db.Stores.AsNoTracking().SearchByName(search, db.Database);
         if (cityId is not null)
         {
-            scope = scope.SellingIn(cityId.Value);
+            scope = scope.InCity(cityId.Value);
         }
 
         // Compteurs des filtres : ville et recherche appliquées, statut non.
@@ -54,7 +54,7 @@ public static class AdminStoreQueries
             .Select(s => new AdminStoreListItem(
                 s.Id,
                 s.Name,
-                string.Join(", ", s.Cities.Select(c => c.City.Name).OrderBy(n => n)),
+                s.City.Name,
                 s.Address,
                 s.Status,
                 s.Owner.FullName,

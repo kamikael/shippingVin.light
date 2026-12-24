@@ -66,7 +66,7 @@
                     </span>
                 </div>
             </MudTd>
-            <MudTd DataLabel="Ville">@context.CityNames · @context.Address</MudTd>
+            <MudTd DataLabel="Ville">@context.CityName · @context.Address</MudTd>
             <MudTd DataLabel="Statut"><StatusBadge Status="context.Status" /></MudTd>
             <MudTd DataLabel="Produits" Style="text-align:right">@context.ProductsCount</MudTd>
             <MudTd DataLabel="Commandes 30 j" Style="text-align:right">@(context.OrdersLast30Days?.ToString() ?? "—")</MudTd>

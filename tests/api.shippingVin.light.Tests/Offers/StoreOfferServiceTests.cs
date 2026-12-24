@@ -263,7 +263,7 @@ public sealed class StoreOfferServiceTests : IDisposable
             Name = name,
             PhoneNumber = "+2376" + Random.Shared.Next(10000000, 99999999),
             Address = "Akwa, Douala",
-            Cities = [new StoreCity { CityId = city ?? CityConfiguration.DoualaId }],
+            CityId = city ?? CityConfiguration.DoualaId,
             Status = status,
             OpeningHours = StoreMapping.DefaultOpeningHours(),
         };

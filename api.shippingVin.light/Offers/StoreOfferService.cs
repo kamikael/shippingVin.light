@@ -92,7 +92,7 @@ public sealed class StoreOfferService(AppDbContext db, TimeProvider time, ILogge
 
         var today = Today(timeZoneId);
         var rows = await db.StoreOffers.AsNoTracking()
-            .Where(o => o.Status == OfferStatus.Approved && o.EndsOn >= today && o.Store.Cities.Any(c => c.CityId == cityId))
+            .Where(o => o.Status == OfferStatus.Approved && o.EndsOn >= today && o.Store.CityId == cityId)
             .Where(o => db.Stores.VisibleToPublic().Any(s => s.Id == o.StoreId))
             .OrderBy(o => o.EndsOn).ThenByDescending(o => o.ReviewedAt)
             .Take(StoreOfferRules.MaxOnHome)
@@ -173,7 +173,7 @@ public sealed class StoreOfferService(AppDbContext db, TimeProvider time, ILogge
 
     private async Task<(StoreOffer Offer, DateOnly Today)> LoadForDecisionAsync(Guid id, CancellationToken cancellationToken)
     {
-        var offer = await db.StoreOffers.Include(o => o.Store).ThenInclude(s => s.Cities).ThenInclude(c => c.City)
+        var offer = await db.StoreOffers.Include(o => o.Store).ThenInclude(s => s.City)
             .SingleOrDefaultAsync(o => o.Id == id, cancellationToken)
             ?? throw ApiException.NotFound("Demande d'offre introuvable (le magasin l'a peut-être retirée).", "offer_not_found");
 
@@ -183,7 +183,7 @@ public sealed class StoreOfferService(AppDbContext db, TimeProvider time, ILogge
             throw ApiException.Conflict("Cette demande a déjà été traitée.", "offer_already_reviewed");
         }
 
-        return (offer, Today(offer.Store.TimeZoneId()));
+        return (offer, Today(offer.Store.City.TimeZoneId));
     }
 
     private async Task<AdminOfferListItem> DecideAsync(StoreOffer offer, Guid adminId, CancellationToken cancellationToken)
@@ -204,7 +204,7 @@ public sealed class StoreOfferService(AppDbContext db, TimeProvider time, ILogge
         DateOnly EndsOn, OfferStatus Status, string? RejectionReason, DateTime SubmittedAt, DateTime? ReviewedAt);
 
     private static readonly System.Linq.Expressions.Expression<Func<StoreOffer, AdminRow>> Row = o => new AdminRow(
-        o.Id, o.StoreId, o.Store.Name, o.Store.LogoUrl, string.Join(", ", o.Store.Cities.Select(c => c.City.Name).OrderBy(n => n)), o.Title, o.Details,
+        o.Id, o.StoreId, o.Store.Name, o.Store.LogoUrl, o.Store.City.Name, o.Title, o.Details,
         o.EndsOn, o.Status, o.RejectionReason, o.SubmittedAt, o.ReviewedAt);
 
     private static AdminOfferListItem ToAdmin(AdminRow r, DateOnly today) => new(
@@ -217,7 +217,7 @@ public sealed class StoreOfferService(AppDbContext db, TimeProvider time, ILogge
     private async Task<(Guid Id, string TimeZoneId)> LoadMyStoreAsync(Guid ownerId, CancellationToken cancellationToken)
     {
         var store = await db.Stores.Where(s => s.OwnerId == ownerId)
-            .Select(s => new { s.Id, TimeZoneId = s.Cities.OrderBy(c => c.City.Name).Select(c => c.City.TimeZoneId).FirstOrDefault() ?? StoreMapping.DefaultTimeZoneId })
+            .Select(s => new { s.Id, s.City.TimeZoneId })
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ApiException.NotFound("Aucun magasin n'est associé à ce compte.", "store_not_found");
         return (store.Id, store.TimeZoneId);

@@ -17,7 +17,7 @@ public sealed class RegisterStoreRequestValidator : AbstractValidator<RegisterSt
         RuleFor(r => r.Email).ValidEmail();
         RuleFor(r => r.PhoneNumber).ValidPhoneNumber(phone.Value.DefaultCountryCode);
         RuleFor(r => r.Password).ValidPassword();
-        StoreRules.Apply(this, r => r.StoreName, r => r.Address, r => r.CityIds, r => r.Latitude, r => r.Longitude, db);
+        StoreRules.Apply(this, r => r.StoreName, r => r.Address, r => r.CityId, r => r.Latitude, r => r.Longitude, db);
 
         RuleFor(r => r.AcceptTerms)
             .Equal(true).WithMessage("Vous devez accepter les conditions d'utilisation.");
@@ -29,7 +29,7 @@ public sealed class UpdateStoreProfileRequestValidator : AbstractValidator<Updat
     public UpdateStoreProfileRequestValidator(AppDbContext db, IOptions<PhoneOptions> phone, FileUrls fileUrls)
     {
         RuleFor(r => r.PhoneNumber).ValidPhoneNumber(phone.Value.DefaultCountryCode);
-        StoreRules.Apply(this, r => r.Name, r => r.Address, r => r.CityIds, r => r.Latitude, r => r.Longitude, db);
+        StoreRules.Apply(this, r => r.Name, r => r.Address, r => r.CityId, r => r.Latitude, r => r.Longitude, db);
 
         RuleFor(r => r.LogoUrl)
             .Must(fileUrls.IsStoreImage).When(r => r.LogoUrl is not null)
@@ -91,7 +91,7 @@ internal static class StoreRules
         AbstractValidator<T> validator,
         System.Linq.Expressions.Expression<Func<T, string>> name,
         System.Linq.Expressions.Expression<Func<T, string>> address,
-        System.Linq.Expressions.Expression<Func<T, IReadOnlyList<Guid>>> cityIds,
+        System.Linq.Expressions.Expression<Func<T, Guid>> cityId,
         System.Linq.Expressions.Expression<Func<T, double>> latitude,
         System.Linq.Expressions.Expression<Func<T, double>> longitude,
         AppDbContext db)
@@ -106,16 +106,8 @@ internal static class StoreRules
             .NotEmpty().WithMessage("L'adresse est obligatoire.")
             .MaximumLength(250).WithMessage("L'adresse ne doit pas dépasser 250 caractères.");
 
-        validator.RuleFor(cityIds)
-            .Cascade(CascadeMode.Stop)
-            .Must(ids => ids is { Count: > 0 }).WithMessage("Choisissez au moins une ville où vous vendez.")
-            .Must(ids => ids.Distinct().Count() <= StoreCityRules.MaxCities)
-            .WithMessage($"{StoreCityRules.MaxCities} villes au plus.")
-            .MustAsync(async (ids, ct) =>
-            {
-                var distinct = ids.Distinct().ToList();
-                return await db.Cities.CountAsync(c => distinct.Contains(c.Id) && c.Status == CityStatus.Active, ct) == distinct.Count;
-            })
+        validator.RuleFor(cityId)
+            .MustAsync((id, ct) => db.Cities.AnyAsync(c => c.Id == id && c.Status == CityStatus.Active, ct))
             .WithMessage("Ville inconnue ou pas encore desservie.");
 
         validator.RuleFor(latitude).ValidLatitude();

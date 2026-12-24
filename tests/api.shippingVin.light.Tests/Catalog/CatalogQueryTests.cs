@@ -63,7 +63,7 @@ public sealed class CatalogQueryTests : IDisposable
         var cityId = Guid.NewGuid();
         var group = CategoryGroup.Beer;
         var sql = _db.Stores.AsNoTracking().VisibleToPublic()
-            .SellingIn(cityId)
+            .InCity(cityId)
             .Where(s => _db.Products.Any(p => p.StoreId == s.Id && p.IsActive && p.Category.Group == group))
             .SelectCards(_db.Products)
             .ToQueryString();
@@ -100,7 +100,7 @@ public sealed class CatalogQueryTests : IDisposable
                 p.Id,
                 StoreName = p.Store.Name,
                 PhotoUrls = p.Photos.OrderBy(ph => ph.SortOrder).Select(ph => ph.Url).ToList(),
-                TimeZoneId = p.Store.Cities.OrderBy(c => c.City.Name).Select(c => c.City.TimeZoneId).FirstOrDefault(),
+                p.Store.City.TimeZoneId,
                 OpeningHours = p.Store.OpeningHours
                     .Select(h => new shared.shippingVin.light.Contracts.Stores.OpeningHoursDto(h.DayOfWeek, h.Opens, h.Closes, h.IsClosed))
                     .ToList(),

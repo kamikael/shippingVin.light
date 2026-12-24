@@ -61,7 +61,7 @@ public sealed class CatalogController(AppDbContext db, TimeProvider time, StoreO
 
         (page, pageSize) = ClampPaging(page, pageSize);
 
-        var query = db.Stores.AsNoTracking().VisibleToPublic().SellingIn(cityId.Value);
+        var query = db.Stores.AsNoTracking().VisibleToPublic().InCity(cityId.Value);
         if (group is not null)
         {
             query = query.Where(s => db.Products.Any(p => p.StoreId == s.Id && p.IsActive && p.Category.Group == group));
@@ -101,7 +101,7 @@ public sealed class CatalogController(AppDbContext db, TimeProvider time, StoreO
         }
 
         var storeRows = await db.Stores.AsNoTracking().VisibleToPublic()
-            .SellingIn(cityId.Value)
+            .InCity(cityId.Value)
             .SearchByName(q, db.Database)
             .OrderBy(s => s.Name)
             .Take(CatalogSearch.MaxStores * 3) // tri final (ouverts d'abord) après calcul des horaires
@@ -117,7 +117,7 @@ public sealed class CatalogController(AppDbContext db, TimeProvider time, StoreO
             .ToList();
 
         var products = await db.Products.AsNoTracking().VisibleToPublic()
-            .Where(p => p.Store.Cities.Any(c => c.CityId == cityId))
+            .Where(p => p.Store.CityId == cityId)
             .SearchByName(q, db.Database)
             .OrderBy(p => p.Stock == 0).ThenBy(p => p.Name).ThenBy(p => p.Store.Name).ThenBy(p => p.Id)
             .Take(CatalogSearch.MaxProducts)
@@ -263,7 +263,7 @@ public sealed class CatalogController(AppDbContext db, TimeProvider time, StoreO
                 p.Stock,
                 PhotoUrls = p.Photos.OrderBy(ph => ph.SortOrder).Select(ph => ph.Url).ToList(),
                 p.Store.IsAcceptingOrders,
-                TimeZoneId = p.Store.Cities.OrderBy(c => c.City.Name).Select(c => c.City.TimeZoneId).FirstOrDefault() ?? StoreMapping.DefaultTimeZoneId,
+                p.Store.City.TimeZoneId,
                 OpeningHours = p.Store.OpeningHours
                     .Select(h => new OpeningHoursDto(h.DayOfWeek, h.Opens, h.Closes, h.IsClosed))
                     .ToList(),

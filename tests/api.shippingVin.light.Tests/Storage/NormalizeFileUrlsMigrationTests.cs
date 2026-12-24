@@ -81,7 +81,7 @@ public sealed class NormalizeFileUrlsMigrationTests : IDisposable
         Assert.Equal("/uploads/stores/logo.jpg", saved.LogoUrl);
         Assert.Equal("/uploads/stores/facade.jpg", saved.FacadePhotoUrl);
         Assert.Equal("/api/v1/files/private/rccm.pdf", saved.Documents.Single().FileUrl);
-        Assert.Equal(CityConfiguration.DoualaId, (await _db.Set<StoreCity>().SingleAsync(c => c.StoreId == saved.Id)).CityId); // ville recopiée
+        Assert.Equal(CityConfiguration.DoualaId, saved.CityId); // ville gardée à travers les migrations
         Assert.Equal(
             ["/uploads/products/a.jpg", "/uploads/products/b.jpg"],
             await _db.Set<ProductPhoto>().OrderBy(p => p.SortOrder).Select(p => p.Url).ToListAsync());

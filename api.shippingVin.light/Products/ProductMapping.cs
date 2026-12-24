@@ -11,10 +11,10 @@ public static class ProductQueries
 {
     /// <summary>
     /// Produits visibles des clients : actifs, d'un magasin lui-même visible (mêmes conditions que
-    /// <see cref="StoreQueries.VisibleToPublic"/> : magasin actif, vendant dans une ville active). Les produits épuisés restent visibles.
+    /// <see cref="StoreQueries.VisibleToPublic"/> : magasin actif, ville active). Les produits épuisés restent visibles.
     /// </summary>
     public static IQueryable<Product> VisibleToPublic(this IQueryable<Product> products) =>
-        products.Where(p => p.IsActive && p.Store.Status == StoreStatus.Active && p.Store.Cities.Any(c => c.City.Status == CityStatus.Active));
+        products.Where(p => p.IsActive && p.Store.Status == StoreStatus.Active && p.Store.City.Status == CityStatus.Active);
 
     /// <summary>
     /// Recherche « contient » dans le nom, insensible à la casse et aux accents (« heineken » trouve « Heineken 33 cl »,

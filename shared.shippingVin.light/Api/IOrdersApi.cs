@@ -9,9 +9,9 @@ namespace shared.shippingVin.light.Api;
 public interface IOrdersApi
 {
     /// <summary>
-    /// Passe la commande (écran 09). Erreurs possibles (code) : store_closed, store_unavailable, store_other_city,
-    /// product_unavailable, out_of_stock, payment_method_disabled, city_unavailable,
-    /// address_out_of_zone (position hors de la zone de livraison de la ville choisie).
+    /// Passe la commande (écran 09). Erreurs possibles (code) : store_closed, store_unavailable,
+    /// product_unavailable, out_of_stock, payment_method_disabled,
+    /// address_out_of_zone (position hors de la zone de livraison de la ville du magasin).
     /// </summary>
     [Post("/" + ApiRoutes.Orders.Base)]
     Task<OrderResponse> CreateAsync([Body] CreateOrderRequest request, CancellationToken cancellationToken = default);

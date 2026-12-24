@@ -6,14 +6,12 @@ namespace shared.shippingVin.light.Contracts.Orders;
 /// Commande passée depuis le panier (écran 09). Ne contient aucun prix : sous-total, frais, total et commission
 /// sont calculés par l'API à partir des prix en base. Un prix ajouté à la requête est ignoré.
 /// </summary>
-/// <param name="CityId">
-/// Ville de livraison : celle affichée dans l'app (le client peut commander dans une autre ville que sa ville par défaut,
-/// qui ne change pas). Le magasin doit y vendre ; elle donne les frais et la zone de livraison. Non enregistrée :
-/// les frais sont copiés sur la commande.
-/// </param>
+/// <remarks>
+/// La livraison se fait dans la ville du magasin (frais et zone), même si le client a une autre ville par défaut :
+/// celle-ci ne change pas.
+/// </remarks>
 public sealed record CreateOrderRequest(
     Guid StoreId,
-    Guid CityId,
     IReadOnlyList<OrderLineRequest> Lines,
     PaymentMethod PaymentMethod,
     DeliveryAddressRequest Delivery);

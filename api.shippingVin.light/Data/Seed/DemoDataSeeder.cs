@@ -149,7 +149,7 @@ public static class DemoDataSeeder
                 Name = spec.Name,
                 PhoneNumber = spec.Phone,
                 Address = spec.Address,
-                Cities = [new StoreCity { CityId = spec.CityId }],
+                CityId = spec.CityId,
                 Latitude = spec.Latitude,
                 Longitude = spec.Longitude,
                 Status = spec.Status,
