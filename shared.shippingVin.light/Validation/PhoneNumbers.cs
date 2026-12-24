@@ -1,14 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace api.shippingVin.light.Auth;
-
-/// <summary>Section « Phone » : indicatif appliqué aux numéros saisis sans indicatif (Cameroun au lancement).</summary>
-public class PhoneOptions
-{
-    public const string SectionName = "Phone";
-
-    public string DefaultCountryCode { get; set; } = "237";
-}
+namespace shared.shippingVin.light.Validation;
 
 /// <summary>
 /// Normalise les numéros au format E.164 (+237677458912), pour qu'un même numéro saisi
@@ -16,6 +8,9 @@ public class PhoneOptions
 /// </summary>
 public static partial class PhoneNumbers
 {
+    /// <summary>Indicatif par défaut (Cameroun au lancement) : numéros saisis sans indicatif.</summary>
+    public const string CameroonCountryCode = "237";
+
     public static bool TryNormalize(string? input, string defaultCountryCode, out string normalized)
     {
         normalized = string.Empty;

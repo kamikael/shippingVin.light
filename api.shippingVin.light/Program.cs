@@ -14,7 +14,10 @@ using api.shippingVin.light.Storage;
 using api.shippingVin.light.Stores;
 using api.shippingVin.light.Validation;
 using shared.shippingVin.light.Constants;
+using shared.shippingVin.light.Contracts.Orders;
+using shared.shippingVin.light.Contracts.Payments;
 using shared.shippingVin.light.Storage;
+using shared.shippingVin.light.Validation;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -128,6 +131,12 @@ try
     builder.Services.AddApiRateLimiting(builder.Configuration);
 
     builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+    // Validateurs partagés (commandes, paiements) : mêmes règles dans l'app ; indicatif lu dans la section « Phone ».
+    builder.Services.AddValidatorsFromAssemblyContaining<CreateOrderRequestValidator>();
+    builder.Services.AddScoped<IValidator<CreateOrderRequest>>(sp =>
+        new CreateOrderRequestValidator(sp.GetRequiredService<IOptions<PhoneOptions>>().Value.DefaultCountryCode));
+    builder.Services.AddScoped<IValidator<InitiatePaymentRequest>>(sp =>
+        new InitiatePaymentRequestValidator(sp.GetRequiredService<IOptions<PhoneOptions>>().Value.DefaultCountryCode));
     builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>())
         .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = InvalidRequestResponse.Create);
     builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>

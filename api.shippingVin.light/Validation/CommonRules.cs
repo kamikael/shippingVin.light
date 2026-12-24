@@ -1,4 +1,3 @@
-using api.shippingVin.light.Auth;
 using FluentValidation;
 
 namespace api.shippingVin.light.Validation;
@@ -11,13 +10,6 @@ public static class CommonRules
         .NotEmpty().WithMessage("Le nom complet est obligatoire.")
         .MinimumLength(2).WithMessage("Le nom complet est trop court.")
         .MaximumLength(150).WithMessage("Le nom complet ne doit pas dépasser 150 caractères.");
-
-    /// <summary>Téléphone normalisable en E.164 ; au Cameroun : +237 et 9 chiffres.</summary>
-    public static IRuleBuilderOptions<T, string> ValidPhoneNumber<T>(this IRuleBuilderInitial<T, string> rule, string defaultCountryCode) => rule
-        .Cascade(CascadeMode.Stop)
-        .NotEmpty().WithMessage("Le téléphone est obligatoire.")
-        .Must(p => PhoneNumbers.TryNormalize(p, defaultCountryCode, out _))
-            .WithMessage("Numéro de téléphone invalide (Cameroun : +237 suivi de 9 chiffres).");
 
     public static IRuleBuilderOptions<T, string> ValidEmail<T>(this IRuleBuilderInitial<T, string> rule) => rule
         .Cascade(CascadeMode.Stop)

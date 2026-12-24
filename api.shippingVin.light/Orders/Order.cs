@@ -3,6 +3,7 @@ using api.shippingVin.light.Data.Identity;
 using api.shippingVin.light.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Enums;
 
 namespace api.shippingVin.light.Orders;
@@ -16,9 +17,9 @@ namespace api.shippingVin.light.Orders;
 public class Order : BaseEntity
 {
     public const int ReferenceMaxLength = 12;
-    public const int LandmarkMaxLength = 250;
+    public const int LandmarkMaxLength = shared.shippingVin.light.Contracts.Orders.DeliveryLandmark.MaxLength;
     public const int PhoneMaxLength = 20;
-    public const int ReasonMaxLength = 300;
+    public const int ReasonMaxLength = OrderLimits.ReasonMaxLength;
     public const int ProductNameMaxLength = 150;
 
     /// <summary>Numéro de la commande, commun à toutes les lignes d'un même panier : « BX-1048 ».</summary>

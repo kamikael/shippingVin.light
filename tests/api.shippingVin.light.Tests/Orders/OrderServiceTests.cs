@@ -590,6 +590,30 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Equal(404, error.StatusCode);
     }
 
+    [Fact]
+    public async Task Order_detail_shows_history_payment_and_delivery_steps()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
+        await Service(OpenNow).AcceptByStoreAsync(order.Reference, store.Id, default);
+        var awaiting = (await Service(OpenNow.AddMinutes(3)).AcceptByDriverAsync(order.Reference, CityConfiguration.DoualaId, default)).ToClientResponse();
+
+        Assert.Equal([OrderStatus.Placed, OrderStatus.AcceptedByStore, OrderStatus.AwaitingPayment], awaiting.History.Select(h => h.Status));
+        Assert.Equal("En recherche de livreur", awaiting.History[1].Label);
+        Assert.Equal(OpenNow.AddMinutes(3).UtcDateTime, awaiting.History[2].At);
+        Assert.Equal(PaymentStatus.Pending, awaiting.PaymentStatus);
+        Assert.Equal(DeliveryStatus.DriverAssigned, awaiting.DeliveryStatus);
+        Assert.Null(awaiting.Driver);
+
+        var other = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+        var rejected = (await Service().RejectByStoreAsync(other.Reference, store.Id, OrderRejectionReason.StoreClosed, null, default)).ToClientResponse();
+
+        Assert.Equal([OrderStatus.Placed, OrderStatus.RejectedByStore], rejected.History.Select(h => h.Status));
+        Assert.Equal(PaymentStatus.Cancelled, rejected.PaymentStatus);
+        Assert.Null(rejected.DeliveryStatus);
+    }
+
     // ---------- Changement du moyen de paiement ----------
 
     [Fact]

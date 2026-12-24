@@ -1,4 +1,5 @@
 using api.shippingVin.light.Errors;
+using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Enums;
 
 namespace api.shippingVin.light.Orders;
@@ -74,19 +75,6 @@ public static class OrderStateMachine
         }
     }
 
-    public static string Label(OrderStatus status) => status switch
-    {
-        OrderStatus.Placed => "en attente du magasin",
-        OrderStatus.AcceptedByStore => "en recherche de livreur",
-        OrderStatus.AwaitingPayment => "en attente de paiement",
-        OrderStatus.Paid => "payée",
-        OrderStatus.Preparing => "en préparation",
-        OrderStatus.InDelivery => "en livraison",
-        OrderStatus.Delivered => "livrée",
-        OrderStatus.RejectedByStore => "refusée par le magasin",
-        OrderStatus.Cancelled => "annulée",
-        OrderStatus.Expired => "expirée",
-        OrderStatus.DeliveryFailed => "livraison échouée",
-        _ => status.ToString(),
-    };
+    /// <summary>Libellé dans une phrase (« en attente du magasin ») : <see cref="OrderStatusLabels"/>, partagé.</summary>
+    public static string Label(OrderStatus status) => OrderStatusLabels.InSentence(status);
 }

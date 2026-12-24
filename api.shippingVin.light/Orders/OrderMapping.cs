@@ -30,6 +30,66 @@ public static class OrderMapping
             OrderStateMachine.CanChangeDeliveryLocation(order.Status),
             OrderStateMachine.CanPay(order.Status),
             OrderStateMachine.CanChangePaymentMethod(order.Status),
-            order.Status is OrderStatus.RejectedByStore or OrderStatus.Expired);
+            order.Status is OrderStatus.RejectedByStore or OrderStatus.Expired,
+            PaymentStatusOf(order),
+            DeliveryStatusOf(order),
+            HistoryOf(order),
+            Driver: null); // le livreur n'est pas encore enregistré sur la commande (espace livreur, SHIP-58)
+    }
+
+    /// <summary>Paiement déduit de la commande : payé dès PaidAt ; annulé si la commande s'arrête avant paiement.</summary>
+    public static PaymentStatus PaymentStatusOf(OrderGroup order) => order switch
+    {
+        { PaidAt: not null } => PaymentStatus.Paid,
+        { Status: OrderStatus.RejectedByStore or OrderStatus.Cancelled or OrderStatus.Expired or OrderStatus.DeliveryFailed } => PaymentStatus.Cancelled,
+        _ => PaymentStatus.Pending,
+    };
+
+    /// <summary>Étape de la livraison, à partir de l'accord du magasin (null avant, ou si le magasin a refusé).</summary>
+    public static DeliveryStatus? DeliveryStatusOf(OrderGroup order) => order.Status switch
+    {
+        OrderStatus.AcceptedByStore => DeliveryStatus.SearchingDriver,
+        OrderStatus.AwaitingPayment or OrderStatus.Paid or OrderStatus.Preparing => DeliveryStatus.DriverAssigned,
+        OrderStatus.InDelivery => DeliveryStatus.InTransit,
+        OrderStatus.Delivered => DeliveryStatus.Delivered,
+        OrderStatus.DeliveryFailed => DeliveryStatus.Failed,
+        OrderStatus.Cancelled or OrderStatus.Expired when order.StoreAcceptedAt is not null => DeliveryStatus.Cancelled,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Historique reconstitué à partir des dates de la commande (création, accord du magasin, accord du livreur,
+    /// paiement, livraison) ; le statut actuel termine la liste s'il n'a pas de date propre (date : dernière modification).
+    /// </summary>
+    public static IReadOnlyList<OrderHistoryStepResponse> HistoryOf(OrderGroup order)
+    {
+        var steps = new List<(OrderStatus Status, DateTime At)> { (OrderStatus.Placed, order.CreatedAt) };
+        if (order.StoreAcceptedAt is { } accepted)
+        {
+            steps.Add((OrderStatus.AcceptedByStore, accepted));
+        }
+
+        if (order.DriverAcceptedAt is { } driver)
+        {
+            // Mobile Money : en attente de paiement ; à la livraison : préparation directe.
+            steps.Add((OrderStateMachine.IsMobileMoney(order.PaymentMethod) ? OrderStatus.AwaitingPayment : OrderStatus.Preparing, driver));
+        }
+
+        if (order.PaidAt is { } paid && order.PaidAt != order.DeliveredAt) // à la livraison : encaissé à la remise
+        {
+            steps.Add((OrderStatus.Paid, paid));
+        }
+
+        if (order.DeliveredAt is { } delivered)
+        {
+            steps.Add((OrderStatus.Delivered, delivered));
+        }
+
+        if (steps[^1].Status != order.Status)
+        {
+            steps.Add((order.Status, order.Rows.Max(r => r.UpdatedAt)));
+        }
+
+        return steps.Select(s => new OrderHistoryStepResponse(s.Status, OrderStatusLabels.Of(s.Status), s.At)).ToList();
     }
 }

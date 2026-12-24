@@ -95,6 +95,10 @@ public sealed record DeliveryAddressResponse(double? Latitude, double? Longitude
 /// <param name="CanPay">« Payer maintenant » : seulement quand le magasin ET un livreur ont accepté (Mobile Money).</param>
 /// <param name="CanChangePaymentMethod">Le client peut encore passer de Mobile Money à la livraison (ou inversement).</param>
 /// <param name="SuggestOrderElsewhere">Refusée ou expirée : proposer « Commander ailleurs ».</param>
+/// <param name="PaymentStatus">Où en est le paiement (à venir, payé, annulé…).</param>
+/// <param name="DeliveryStatus">Étape de la livraison, dès que le magasin a accepté ; null avant.</param>
+/// <param name="History">Étapes passées, de la plus ancienne à la plus récente.</param>
+/// <param name="Driver">Livreur de la commande ; null tant qu'aucun livreur n'est connu.</param>
 public sealed record OrderResponse(
     string Reference,
     OrderStatus Status,
@@ -116,7 +120,17 @@ public sealed record OrderResponse(
     bool CanChangeLocation,
     bool CanPay,
     bool CanChangePaymentMethod,
-    bool SuggestOrderElsewhere);
+    bool SuggestOrderElsewhere,
+    PaymentStatus PaymentStatus,
+    DeliveryStatus? DeliveryStatus,
+    IReadOnlyList<OrderHistoryStepResponse> History,
+    OrderDriverResponse? Driver);
+
+/// <summary>Une étape de l'historique : statut atteint, son libellé (<see cref="OrderStatusLabels"/>) et quand.</summary>
+public sealed record OrderHistoryStepResponse(OrderStatus Status, string Label, DateTime At);
+
+/// <summary>Livreur de la commande, à appeler pendant la livraison.</summary>
+public sealed record OrderDriverResponse(string FullName, string PhoneNumber);
 
 /// <summary>Ligne de la liste « Commandes » du client.</summary>
 public sealed record OrderSummaryResponse(

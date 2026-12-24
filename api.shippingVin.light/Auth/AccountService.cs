@@ -1,3 +1,4 @@
+using shared.shippingVin.light.Validation;
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Data.Identity;
 using api.shippingVin.light.Errors;

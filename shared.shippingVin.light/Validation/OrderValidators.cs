@@ -1,35 +1,35 @@
-using shared.shippingVin.light.Enums;
-using api.shippingVin.light.Auth;
-using api.shippingVin.light.Orders;
 using FluentValidation;
-using Microsoft.Extensions.Options;
 using shared.shippingVin.light.Contracts.Orders;
+using shared.shippingVin.light.Contracts.Payments;
+using shared.shippingVin.light.Enums;
 
-namespace api.shippingVin.light.Validation;
+namespace shared.shippingVin.light.Validation;
+
+// Validateurs des commandes et paiements, partagés : l'API les applique à chaque requête, l'app et le
+// back-office peuvent les appliquer avant l'envoi (mêmes règles, mêmes messages).
 
 public sealed class CreateOrderRequestValidator : AbstractValidator<CreateOrderRequest>
 {
-    public CreateOrderRequestValidator(IOptions<PhoneOptions> phone)
+    /// <param name="defaultCountryCode">Indicatif des numéros saisis sans indicatif (API : section « Phone »).</param>
+    public CreateOrderRequestValidator(string defaultCountryCode = PhoneNumbers.CameroonCountryCode)
     {
         RuleFor(r => r.StoreId).NotEmpty().WithMessage("Magasin manquant.");
         RuleFor(r => r.PaymentMethod).IsInEnum().WithMessage("Choisissez un moyen de paiement.");
 
         RuleFor(r => r.Lines)
             .NotEmpty().WithMessage("Votre panier est vide.")
-            .Must(l => l is null || l.Count <= OrderService.MaxLines)
-            .WithMessage($"Pas plus de {OrderService.MaxLines} produits différents par commande.");
+            .Must(l => l is null || l.Count <= OrderLimits.MaxLines)
+            .WithMessage($"Pas plus de {OrderLimits.MaxLines} produits différents par commande.");
         RuleForEach(r => r.Lines).ChildRules(line =>
         {
             line.RuleFor(l => l.ProductId).NotEmpty().WithMessage("Produit manquant.");
-            line.RuleFor(l => l.Quantity)
-                .InclusiveBetween(1, OrderService.MaxQuantityPerLine)
-                .WithMessage($"La quantité doit être comprise entre 1 et {OrderService.MaxQuantityPerLine}.");
+            line.RuleFor(l => l.Quantity).ValidQuantity();
         });
 
         RuleFor(r => r.Delivery).NotNull().WithMessage("Adresse de livraison manquante.");
         When(r => r.Delivery is not null, () =>
         {
-            RuleFor(r => r.Delivery.Phone).ValidPhoneNumber(phone.Value.DefaultCountryCode);
+            RuleFor(r => r.Delivery.Phone).ValidPhoneNumber(defaultCountryCode);
 
             RuleFor(r => r.Delivery)
                 .Must(d => d.Latitude.HasValue == d.Longitude.HasValue)
@@ -44,8 +44,8 @@ public sealed class CreateOrderRequestValidator : AbstractValidator<CreateOrderR
                 .NotEmpty().When(r => r.Delivery.Latitude is null)
                 .WithMessage("Indiquez un repère (ex. « face pharmacie du Rond-point ») pour que le livreur vous trouve.");
             RuleFor(r => r.Delivery.Landmark)
-                .MaximumLength(Order.LandmarkMaxLength)
-                .WithMessage($"Repère trop long ({Order.LandmarkMaxLength} caractères maximum).");
+                .MaximumLength(DeliveryLandmark.MaxLength)
+                .WithMessage($"Repère trop long ({DeliveryLandmark.MaxLength} caractères maximum).");
         });
     }
 }
@@ -66,8 +66,8 @@ public sealed class UpdateDeliveryLocationRequestValidator : AbstractValidator<U
             .NotEmpty().When(r => r.Latitude is null)
             .WithMessage("Sans position, indiquez des précisions (ex. « face pharmacie du Rond-point ») : le livreur vous appellera.");
         RuleFor(r => r.Landmark)
-            .MaximumLength(Order.LandmarkMaxLength)
-            .WithMessage($"Précisions trop longues ({Order.LandmarkMaxLength} caractères maximum).");
+            .MaximumLength(DeliveryLandmark.MaxLength)
+            .WithMessage($"Précisions trop longues ({DeliveryLandmark.MaxLength} caractères maximum).");
     }
 }
 
@@ -76,15 +76,13 @@ public sealed class CancelOrderRequestValidator : AbstractValidator<CancelOrderR
     public CancelOrderRequestValidator()
     {
         RuleFor(r => r.Reason)
-            .MaximumLength(Order.ReasonMaxLength)
-            .WithMessage($"Motif trop long ({Order.ReasonMaxLength} caractères maximum).");
+            .MaximumLength(OrderLimits.ReasonMaxLength)
+            .WithMessage($"Motif trop long ({OrderLimits.ReasonMaxLength} caractères maximum).");
     }
 }
 
 public sealed class RejectOrderRequestValidator : AbstractValidator<RejectOrderRequest>
 {
-    public const int DetailsMaxLength = 200;
-
     public RejectOrderRequestValidator()
     {
         RuleFor(r => r.Reason).IsInEnum().WithMessage("Choisissez un motif de refus.");
@@ -92,8 +90,8 @@ public sealed class RejectOrderRequestValidator : AbstractValidator<RejectOrderR
             .NotEmpty().When(r => r.Reason == OrderRejectionReason.Other)
             .WithMessage("Précisez le motif du refus.");
         RuleFor(r => r.Details)
-            .MaximumLength(DetailsMaxLength)
-            .WithMessage($"Motif trop long ({DetailsMaxLength} caractères maximum).");
+            .MaximumLength(OrderLimits.RejectDetailsMaxLength)
+            .WithMessage($"Motif trop long ({OrderLimits.RejectDetailsMaxLength} caractères maximum).");
     }
 }
 
@@ -102,5 +100,14 @@ public sealed class ChangePaymentMethodRequestValidator : AbstractValidator<Chan
     public ChangePaymentMethodRequestValidator()
     {
         RuleFor(r => r.PaymentMethod).IsInEnum().WithMessage("Moyen de paiement inconnu.");
+    }
+}
+
+public sealed class InitiatePaymentRequestValidator : AbstractValidator<InitiatePaymentRequest>
+{
+    /// <param name="defaultCountryCode">Indicatif des numéros saisis sans indicatif (API : section « Phone »).</param>
+    public InitiatePaymentRequestValidator(string defaultCountryCode = PhoneNumbers.CameroonCountryCode)
+    {
+        RuleFor(r => r.PhoneNumber).ValidPhoneNumber(defaultCountryCode);
     }
 }

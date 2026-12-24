@@ -83,13 +83,14 @@ public static class ApiRoutes
     public static class Payments
     {
         public const string Base = Root + "/payments";
-        public const string Initiate = Root + "/orders/{id}/pay";
+        /// <summary>« Payer maintenant » d'une commande, identifiée par sa référence (« BX-1048 »).</summary>
+        public const string Initiate = Root + "/orders/{reference}/pay";
         public const string Webhook = Base + "/webhooks/{provider}";
 
         /// <summary>Moyens de paiement activés (écran 09).</summary>
         public const string Methods = Base + "/methods";
 
-        public static string InitiateFor(Guid orderId) => $"{Root}/orders/{orderId}/pay";
+        public static string InitiateFor(string reference) => $"{Root}/orders/{reference}/pay";
     }
 
     /// <summary>Espace magasin : inscription, profil, horaires, documents, commandes et catalogue du magasin connecté.</summary>

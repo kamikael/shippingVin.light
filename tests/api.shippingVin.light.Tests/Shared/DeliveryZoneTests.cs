@@ -1,3 +1,4 @@
+using shared.shippingVin.light.Validation;
 using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Geo;
 

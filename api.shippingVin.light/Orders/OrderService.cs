@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Enums;
+using shared.shippingVin.light.Validation;
 
 namespace api.shippingVin.light.Orders;
 
@@ -27,8 +28,8 @@ public sealed class OrderService(
     IOrderNotifier notifier,
     ILogger<OrderService> logger)
 {
-    public const int MaxLines = 50;
-    public const int MaxQuantityPerLine = 99;
+    public const int MaxLines = OrderLimits.MaxLines;
+    public const int MaxQuantityPerLine = OrderLimits.MaxQuantityPerLine;
 
     public async Task<OrderGroup> CreateAsync(Guid clientId, CreateOrderRequest request, CancellationToken cancellationToken)
     {

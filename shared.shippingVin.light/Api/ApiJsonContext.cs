@@ -9,6 +9,7 @@ using shared.shippingVin.light.Contracts.Common;
 using shared.shippingVin.light.Contracts.Files;
 using shared.shippingVin.light.Contracts.Offers;
 using shared.shippingVin.light.Contracts.Orders;
+using shared.shippingVin.light.Contracts.Payments;
 using shared.shippingVin.light.Contracts.Products;
 using shared.shippingVin.light.Contracts.Settings;
 using shared.shippingVin.light.Contracts.Stores;
@@ -75,6 +76,8 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(CancelOrderRequest))]
 [JsonSerializable(typeof(RejectOrderRequest))]
 [JsonSerializable(typeof(ChangePaymentMethodRequest))]
+[JsonSerializable(typeof(InitiatePaymentRequest))]
+[JsonSerializable(typeof(InitiatePaymentResponse))]
 [JsonSerializable(typeof(OrderStatusChangedEvent))]
 [JsonSerializable(typeof(NewOrderEvent))]
 [JsonSerializable(typeof(MissionOfferedEvent))]

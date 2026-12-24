@@ -1,3 +1,4 @@
+using shared.shippingVin.light.Validation;
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Settings;
 using FluentValidation;
