@@ -78,6 +78,8 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(ChangePaymentMethodRequest))]
 [JsonSerializable(typeof(InitiatePaymentRequest))]
 [JsonSerializable(typeof(InitiatePaymentResponse))]
+[JsonSerializable(typeof(PaymentStatusChangedEvent))]
+[JsonSerializable(typeof(PaymentAlertEvent))]
 [JsonSerializable(typeof(OrderStatusChangedEvent))]
 [JsonSerializable(typeof(NewOrderEvent))]
 [JsonSerializable(typeof(MissionOfferedEvent))]

@@ -126,6 +126,18 @@ public sealed class OrderService(
         TransitionCoreAsync(reference, _ => to, reason, isVisibleTo, expectedFrom: null,
             notifyReason: to == OrderStatus.RejectedByStore ? reason : null, cancellationToken);
 
+    /// <summary>
+    /// Annulation par le client : seulement avant paiement (en attente du magasin, de livreur ou de paiement).
+    /// Une commande bloquée pour vérification du paiement ne s'annule pas ici (administrateur).
+    /// </summary>
+    public Task<Order> CancelByClientAsync(string reference, Guid clientId, string? reason, CancellationToken cancellationToken) =>
+        TransitionCoreAsync(reference, o => OrderStateMachine.CanCancelByClient(o.Status)
+                ? OrderStatus.Cancelled
+                : throw ApiException.Conflict(
+                    $"Action impossible : la commande est « {OrderStateMachine.Label(o.Status)} » et ne peut plus être annulée.",
+                    "invalid_transition"),
+            reason, o => o.ClientId == clientId, expectedFrom: null, notifyReason: null, cancellationToken);
+
     /// <summary>Le magasin accepte : la commande part en recherche de livreur, proposée aux livreurs de la ville.</summary>
     public async Task<Order> AcceptByStoreAsync(string reference, Guid storeId, CancellationToken cancellationToken)
     {
@@ -200,6 +212,13 @@ public sealed class OrderService(
                 return (order, from, fromMethod);
             }
 
+            if (await db.Payments.AnyAsync(p => p.OrderId == order.Id && p.Status == PaymentStatus.AwaitingConfirmation, cancellationToken))
+            {
+                throw ApiException.Conflict(
+                    "Un paiement attend votre validation sur votre téléphone : attendez son résultat avant de changer.",
+                    "payment_in_progress");
+            }
+
             if (!OrderStateMachine.CanChangePaymentMethod(from))
             {
                 throw ApiException.Conflict(
@@ -248,7 +267,9 @@ public sealed class OrderService(
         var due = await db.Orders.AsNoTracking()
             .Where(o => (o.Status == OrderStatus.Placed && o.CreatedAt <= storeLimit)
                 || (o.Status == OrderStatus.AcceptedByStore && o.StoreAcceptedAt <= driverLimit)
-                || (o.Status == OrderStatus.AwaitingPayment && o.DriverAcceptedAt <= paymentLimit))
+                || (o.Status == OrderStatus.AwaitingPayment && o.DriverAcceptedAt <= paymentLimit
+                    // paiement en cours de validation : on attend son résultat (filet de sécurité : 10 min max)
+                    && !o.Payments.Any(p => p.Status == PaymentStatus.AwaitingConfirmation)))
             .Select(o => new { o.Reference, o.Status })
             .ToListAsync(cancellationToken);
 
@@ -365,6 +386,7 @@ public sealed class OrderService(
             .Include(o => o.Lines)
             .Include(o => o.Store)
             .Include(o => o.Driver)
+            .Include(o => o.Payments)
             .AsSplitQuery()
             .SingleOrDefaultAsync(o => o.Reference == reference, cancellationToken);
 

@@ -37,10 +37,15 @@ public static class OrderMapping
             order.Driver is { } driver ? new OrderDriverResponse(driver.FullName, driver.PhoneNumber ?? string.Empty) : null);
     }
 
-    /// <summary>Paiement déduit de la commande : payé dès PaidAt ; annulé si la commande s'arrête avant paiement.</summary>
+    /// <summary>
+    /// Paiement de la commande : payé dès PaidAt ; sinon la dernière tentative Mobile Money (en attente de validation,
+    /// refusée…) ; annulé si la commande s'arrête avant paiement. Payments doit être chargé.
+    /// </summary>
     public static PaymentStatus PaymentStatusOf(Order order) => order switch
     {
         { PaidAt: not null } => PaymentStatus.Paid,
+        { Status: OrderStatus.AwaitingPayment or OrderStatus.PaymentReview } when order.Payments.Count > 0
+            => order.Payments.MaxBy(p => p.CreatedAt)!.Status,
         { Status: OrderStatus.RejectedByStore or OrderStatus.Cancelled or OrderStatus.Expired or OrderStatus.DeliveryFailed } => PaymentStatus.Cancelled,
         _ => PaymentStatus.Pending,
     };

@@ -99,9 +99,7 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CancelOrderRequest? request,
         CancellationToken cancellationToken)
     {
-        var clientId = User.GetUserId();
-        await orders.TransitionAsync(reference, OrderStatus.Cancelled, request?.Reason,
-            order => order.ClientId == clientId, cancellationToken);
+        await orders.CancelByClientAsync(reference, User.GetUserId(), request?.Reason, cancellationToken);
 
         return (await LoadMineAsync(reference, cancellationToken)).ToClientResponse();
     }
@@ -128,6 +126,7 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
             .Include(o => o.Lines)
             .Include(o => o.Store)
             .Include(o => o.Driver)
+            .Include(o => o.Payments)
             .AsSplitQuery()
             .SingleOrDefaultAsync(o => o.Reference == reference && o.ClientId == clientId, cancellationToken)
             ?? throw ApiException.NotFound("Commande introuvable.", "order_not_found");

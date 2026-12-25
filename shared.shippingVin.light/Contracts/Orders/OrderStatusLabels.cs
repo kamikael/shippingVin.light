@@ -11,6 +11,7 @@ public static class OrderStatusLabels
         OrderStatus.AcceptedByStore => "En recherche de livreur",
         OrderStatus.AwaitingPayment => "En attente de paiement",
         OrderStatus.Paid => "Payée",
+        OrderStatus.PaymentReview => "Paiement en vérification",
         OrderStatus.Preparing => "En préparation",
         OrderStatus.InDelivery => "En livraison",
         OrderStatus.Delivered => "Livrée",

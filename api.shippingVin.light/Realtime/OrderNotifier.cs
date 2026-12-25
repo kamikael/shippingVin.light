@@ -2,6 +2,7 @@ using api.shippingVin.light.Orders;
 using Microsoft.AspNetCore.SignalR;
 using shared.shippingVin.light.Constants;
 using shared.shippingVin.light.Contracts.Orders;
+using shared.shippingVin.light.Contracts.Payments;
 using shared.shippingVin.light.Enums;
 
 namespace api.shippingVin.light.Realtime;
@@ -27,10 +28,34 @@ public sealed record OrderChange(
 public interface IOrderNotifier
 {
     Task NotifyAsync(OrderChange change, CancellationToken cancellationToken);
+
+    /// <summary>Résultat d'un paiement, pour le client (écran 10).</summary>
+    Task NotifyPaymentAsync(Guid clientId, PaymentStatusChangedEvent payment, CancellationToken cancellationToken);
+
+    /// <summary>Anomalie de paiement : administrateurs connectés.</summary>
+    Task AlertAdminsAsync(PaymentAlertEvent alert, CancellationToken cancellationToken);
 }
 
 public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<SignalROrderNotifier> logger) : IOrderNotifier
 {
+    public Task NotifyPaymentAsync(Guid clientId, PaymentStatusChangedEvent payment, CancellationToken cancellationToken) =>
+        SafeSendAsync(HubEvents.Groups.User(clientId), HubEvents.PaymentStatusChanged, payment, payment.Reference, cancellationToken);
+
+    public Task AlertAdminsAsync(PaymentAlertEvent alert, CancellationToken cancellationToken) =>
+        SafeSendAsync(HubEvents.Groups.Admins, HubEvents.PaymentAlert, alert, alert.Reference, cancellationToken);
+
+    private async Task SafeSendAsync(string group, string method, object payload, string reference, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await hub.Clients.Group(group).SendAsync(method, payload, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Diffusion temps réel impossible pour la commande {CommandeId}", reference);
+        }
+    }
+
     public async Task NotifyAsync(OrderChange change, CancellationToken cancellationToken)
     {
         try
@@ -49,6 +74,10 @@ public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<Sig
             var statusChanged = OrderEvents.StatusChanged(change);
             await hub.Clients.Group(HubEvents.Groups.User(order.ClientId)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
             await store.SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
+            if (order.DriverId is { } driverId)
+            {
+                await hub.Clients.Group(HubEvents.Groups.User(driverId)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
+            }
 
             var drivers = hub.Clients.Group(HubEvents.Groups.CityDrivers(change.CityId));
             if (order.Status == OrderStatus.AcceptedByStore && change.Previous != OrderStatus.AcceptedByStore)

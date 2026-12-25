@@ -33,6 +33,12 @@ public enum OrderStatus
     /// <summary>Paiement Mobile Money confirmé par l'opérateur ; le magasin va préparer.</summary>
     Paid = 7,
 
+    /// <summary>
+    /// Bloquée : le montant reçu de l'opérateur ne correspond pas au total. Un administrateur vérifie
+    /// (ni expiration, ni annulation par le client).
+    /// </summary>
+    PaymentReview = 8,
+
     // --- États finaux d'échec ---
 
     /// <summary>Refusée par le magasin (avec motif).</summary>

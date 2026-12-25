@@ -7,6 +7,7 @@ using api.shippingVin.light.Errors;
 using api.shippingVin.light.Observability;
 using api.shippingVin.light.OpenApi;
 using api.shippingVin.light.Orders;
+using api.shippingVin.light.Payments;
 using api.shippingVin.light.RateLimiting;
 using api.shippingVin.light.Realtime;
 using api.shippingVin.light.Settings;
@@ -106,6 +107,12 @@ try
     builder.Services.AddScoped<AccountService>();
     builder.Services.AddScoped<OrderService>();
     builder.Services.AddHostedService<OrderExpirationWorker>(); // expirations : toutes les minutes
+
+    // ---------- Paiements Mobile Money (Notch Pay ; clés : user-secrets / variables d'environnement) ----------
+    builder.Services.Configure<NotchPayOptions>(builder.Configuration.GetSection(NotchPayOptions.SectionName));
+    builder.Services.AddHttpClient<IPaymentProvider, NotchPayProvider>(client => client.Timeout = TimeSpan.FromSeconds(30));
+    builder.Services.AddScoped<PaymentService>();
+    builder.Services.AddHostedService<PaymentVerificationWorker>(); // filet de sécurité : toutes les minutes
 
     // ---------- Temps réel (SignalR) ----------
     builder.Services.AddSignalR();

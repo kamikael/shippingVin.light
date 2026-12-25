@@ -897,6 +897,12 @@ public sealed class OrderServiceTests : IDisposable
 
             return Task.CompletedTask;
         }
+
+        public Task NotifyPaymentAsync(Guid clientId, shared.shippingVin.light.Contracts.Payments.PaymentStatusChangedEvent payment, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task AlertAdminsAsync(shared.shippingVin.light.Contracts.Payments.PaymentAlertEvent alert, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

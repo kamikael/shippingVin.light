@@ -71,6 +71,9 @@ public class Order : BaseEntity
 
     public List<OrderLine> Lines { get; set; } = [];
 
+    /// <summary>Tentatives de paiement (Mobile Money), la plus récente en dernier.</summary>
+    public List<Payments.Payment> Payments { get; set; } = [];
+
     /// <summary>Nombre de bouteilles / articles.</summary>
     public int ItemCount => Lines.Sum(l => l.Quantity);
 

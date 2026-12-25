@@ -55,6 +55,20 @@ public static partial class BusinessEvents
         Message = "Événement métier : webhook {Prestataire} rejeté : {Motif}")]
     public static partial void WebhookRejected(this ILogger logger, string prestataire, string motif);
 
+    /// <summary>Chaque réponse de l'agrégateur, sans données personnelles (téléphone, e-mail, nom masqués).</summary>
+    [LoggerMessage(EventId = 3003, EventName = "ReponseAgregateur", Level = LogLevel.Information,
+        Message = "Événement métier : {Prestataire} {Operation} pour le paiement {PaiementReference} : HTTP {CodeHttp} {Reponse}")]
+    public static partial void ProviderResponse(this ILogger logger, string prestataire, string operation, string paiementReference, int codeHttp, string reponse);
+
+    [LoggerMessage(EventId = 3004, EventName = "PaiementEchoue", Level = LogLevel.Information,
+        Message = "Événement métier : paiement {PaiementReference} de la commande {CommandeId} → {Statut}. Motif : {Motif}")]
+    public static partial void PaymentNotCompleted(this ILogger logger, string paiementReference, string commandeId, string statut, string motif);
+
+    /// <summary>Montant différent ou paiement sur une commande close : un administrateur doit vérifier.</summary>
+    [LoggerMessage(EventId = 3005, EventName = "AlertePaiement", Level = LogLevel.Warning,
+        Message = "Événement métier : ALERTE paiement {PaiementReference} de la commande {CommandeId} : {Probleme} (attendu {Attendu} FCFA, reçu {Recu} FCFA)")]
+    public static partial void PaymentAlert(this ILogger logger, string paiementReference, string commandeId, string probleme, decimal attendu, decimal? recu);
+
     [LoggerMessage(EventId = 1201, EventName = "OffreEnvoyee", Level = LogLevel.Information,
         Message = "Événement métier : offre {OffreId} envoyée en validation par le magasin {MagasinId}")]
     public static partial void OfferSubmitted(this ILogger logger, Guid offreId, Guid magasinId);

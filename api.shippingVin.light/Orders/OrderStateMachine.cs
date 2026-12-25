@@ -12,6 +12,7 @@ namespace api.shippingVin.light.Orders;
 ///
 /// Sorties : Placed → RejectedByStore ; Placed / AcceptedByStore / AwaitingPayment → Cancelled ou Expired
 /// (avant paiement) ; InDelivery → DeliveryFailed. Les états finaux n'ont aucune sortie.
+/// Montant reçu différent du total : AwaitingPayment → PaymentReview (bloquée), puis Paid ou Cancelled par un admin.
 /// La route dépend du moyen de paiement : une commande payée à la livraison ne passe jamais par AwaitingPayment / Paid.
 /// </summary>
 public static class OrderStateMachine
@@ -53,7 +54,8 @@ public static class OrderStateMachine
             OrderStatus.AcceptedByStore => mobileMoney
                 ? [OrderStatus.AwaitingPayment, OrderStatus.Cancelled, OrderStatus.Expired]
                 : [OrderStatus.Preparing, OrderStatus.Cancelled, OrderStatus.Expired],
-            OrderStatus.AwaitingPayment when mobileMoney => [OrderStatus.Paid, OrderStatus.Cancelled, OrderStatus.Expired],
+            OrderStatus.AwaitingPayment when mobileMoney => [OrderStatus.Paid, OrderStatus.PaymentReview, OrderStatus.Cancelled, OrderStatus.Expired],
+            OrderStatus.PaymentReview when mobileMoney => [OrderStatus.Paid, OrderStatus.Cancelled], // décision d'un administrateur
             OrderStatus.Paid when mobileMoney => [OrderStatus.Preparing],
             OrderStatus.Preparing => [OrderStatus.InDelivery],
             OrderStatus.InDelivery => [OrderStatus.Delivered, OrderStatus.DeliveryFailed],

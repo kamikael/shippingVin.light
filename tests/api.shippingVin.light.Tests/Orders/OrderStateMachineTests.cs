@@ -25,6 +25,9 @@ public class OrderStateMachineTests
         (OrderStatus.AwaitingPayment, OrderStatus.Paid),
         (OrderStatus.AwaitingPayment, OrderStatus.Cancelled),
         (OrderStatus.AwaitingPayment, OrderStatus.Expired),
+        (OrderStatus.AwaitingPayment, OrderStatus.PaymentReview), // montant reçu différent : bloquée
+        (OrderStatus.PaymentReview, OrderStatus.Paid), // décision d'un administrateur
+        (OrderStatus.PaymentReview, OrderStatus.Cancelled),
         (OrderStatus.Paid, OrderStatus.Preparing),
         (OrderStatus.Preparing, OrderStatus.InDelivery),
         (OrderStatus.InDelivery, OrderStatus.Delivered),

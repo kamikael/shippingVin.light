@@ -31,6 +31,7 @@ public sealed class SqliteAppDbContext(DbContextOptions<SqliteAppDbContext> opti
             $"upper(id) = '{Settings.PlatformSettings.SingletonId.ToString().ToUpperInvariant()}'"));
 
         modelBuilder.Entity<Order>().Property(o => o.Version).ValueGeneratedNever().IsConcurrencyToken();
+        modelBuilder.Entity<Payments.Payment>().Property(p => p.RawResponse).HasColumnType("TEXT"); // jsonb : PostgreSQL seulement
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

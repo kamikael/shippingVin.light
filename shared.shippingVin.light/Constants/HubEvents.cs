@@ -17,6 +17,9 @@ public static class HubEvents
     /// <summary>Changement de <c>PaymentStatus</c> (ex. confirmation Mobile Money).</summary>
     public const string PaymentStatusChanged = nameof(PaymentStatusChanged);
 
+    /// <summary>Anomalie de paiement à traiter (montant différent, paiement reçu sur une commande close) : admin.</summary>
+    public const string PaymentAlert = nameof(PaymentAlert);
+
     /// <summary>Changement de <c>DeliveryStatus</c>.</summary>
     public const string DeliveryStatusChanged = nameof(DeliveryStatusChanged);
 

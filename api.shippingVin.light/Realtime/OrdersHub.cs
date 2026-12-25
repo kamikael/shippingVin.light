@@ -12,7 +12,8 @@ namespace api.shippingVin.light.Realtime;
 /// à la connexion, chaque compte rejoint ses groupes :
 /// - tout compte : son groupe utilisateur (le client suit ses commandes, écran 08b) ;
 /// - magasin : le groupe de son magasin (nouvelles commandes, changements) ;
-/// - livreur : le groupe des livreurs de sa ville (missions proposées).
+/// - livreur : le groupe des livreurs de sa ville (missions proposées) ;
+/// - admin : le groupe des administrateurs (alertes de paiement).
 /// Jeton JWT : en-tête Authorization ou paramètre « access_token » (WebSocket).
 /// </summary>
 [Authorize]
@@ -31,6 +32,11 @@ public sealed class OrdersHub(AppDbContext db) : Hub
             {
                 await Groups.AddToGroupAsync(Context.ConnectionId, HubEvents.Groups.Store(id));
             }
+        }
+
+        if (user.IsInRole(AppRoles.Admin))
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, HubEvents.Groups.Admins); // alertes de paiement
         }
 
         if (user.IsInRole(AppRoles.Driver))

@@ -52,6 +52,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<ProductPhoto> ProductPhotos => Set<ProductPhoto>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<Payments.Payment> Payments => Set<Payments.Payment>();
     public DbSet<api.shippingVin.light.Offers.StoreOffer> StoreOffers => Set<api.shippingVin.light.Offers.StoreOffer>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
