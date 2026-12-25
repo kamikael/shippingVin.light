@@ -10,7 +10,7 @@ namespace api.shippingVin.light.Realtime;
 /// <param name="Previous">État précédent ; null pour une nouvelle commande.</param>
 /// <param name="Reason">Motif à montrer au client (refus, délai dépassé…).</param>
 public sealed record OrderChange(
-    OrderGroup Order,
+    Order Order,
     OrderStatus? Previous,
     string? Reason,
     Guid StoreId,

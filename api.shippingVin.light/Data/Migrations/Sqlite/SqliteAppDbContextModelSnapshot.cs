@@ -711,6 +711,10 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("driver_accepted_at");
 
+                    b.Property<Guid?>("DriverId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("driver_id");
+
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("paid_at");
@@ -718,20 +722,6 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                     b.Property<int>("PaymentMethod")
                         .HasColumnType("INTEGER")
                         .HasColumnName("payment_method");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("product_id");
-
-                    b.Property<string>("ProductName")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("product_name");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("quantity");
 
                     b.Property<string>("Reference")
                         .IsRequired()
@@ -752,15 +742,19 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("store_accepted_at");
 
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("store_id");
+
+                    b.Property<double>("Subtotal")
+                        .HasPrecision(10)
+                        .HasColumnType("REAL")
+                        .HasColumnName("subtotal");
+
                     b.Property<double>("Total")
                         .HasPrecision(10)
                         .HasColumnType("REAL")
                         .HasColumnName("total");
-
-                    b.Property<double>("UnitPrice")
-                        .HasPrecision(10)
-                        .HasColumnType("REAL")
-                        .HasColumnName("unit_price");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT")
@@ -774,27 +768,88 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                     b.HasKey("Id")
                         .HasName("pk_orders");
 
-                    b.HasIndex("ProductId")
-                        .HasDatabaseName("ix_orders_product_id");
+                    b.HasIndex("DriverId")
+                        .HasDatabaseName("ix_orders_driver_id");
+
+                    b.HasIndex("Reference")
+                        .IsUnique()
+                        .HasDatabaseName("ix_orders_reference");
 
                     b.HasIndex("ClientId", "CreatedAt")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_orders_client_id_created_at");
 
-                    b.HasIndex("Reference", "ProductId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_orders_reference_product_id");
-
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("ix_orders_status_created_at");
 
+                    b.HasIndex("StoreId", "Status")
+                        .HasDatabaseName("ix_orders_store_id_status");
+
                     b.ToTable("orders", null, t =>
                         {
-                            t.HasCheckConstraint("ck_orders_amounts", "unit_price > 0 AND total > 0 AND delivery_fee >= 0 AND commission_amount >= 0");
+                            t.HasCheckConstraint("ck_orders_amounts", "subtotal > 0 AND total > 0 AND delivery_fee >= 0 AND commission_amount >= 0");
 
                             t.HasCheckConstraint("ck_orders_commission_percent", "commission_percent BETWEEN 0 AND 100");
+                        });
+                });
 
-                            t.HasCheckConstraint("ck_orders_quantity_positive", "quantity > 0");
+            modelBuilder.Entity("api.shippingVin.light.Orders.OrderLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<double>("LineTotal")
+                        .HasPrecision(10)
+                        .HasColumnType("REAL")
+                        .HasColumnName("line_total");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("order_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product_name");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("quantity");
+
+                    b.Property<double>("UnitPrice")
+                        .HasPrecision(10)
+                        .HasColumnType("REAL")
+                        .HasColumnName("unit_price");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_lines");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_order_lines_product_id");
+
+                    b.HasIndex("OrderId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_order_lines_order_id_product_id");
+
+                    b.ToTable("order_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_order_lines_amounts", "unit_price > 0 AND line_total > 0");
+
+                            t.HasCheckConstraint("ck_order_lines_quantity_positive", "quantity > 0");
                         });
                 });
 
@@ -1300,14 +1355,43 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .IsRequired()
                         .HasConstraintName("fk_orders_users_client_id");
 
+                    b.HasOne("api.shippingVin.light.Data.Identity.AppUser", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_orders_users_driver_id");
+
+                    b.HasOne("api.shippingVin.light.Stores.Store", "Store")
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_orders_stores_store_id");
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Driver");
+
+                    b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Orders.OrderLine", b =>
+                {
+                    b.HasOne("api.shippingVin.light.Orders.Order", "Order")
+                        .WithMany("Lines")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_lines_orders_order_id");
+
                     b.HasOne("api.shippingVin.light.Products.Product", "Product")
                         .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_orders_products_product_id");
+                        .HasConstraintName("fk_order_lines_products_product_id");
 
-                    b.Navigation("Client");
+                    b.Navigation("Order");
 
                     b.Navigation("Product");
                 });
@@ -1393,6 +1477,11 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_store_opening_hours_stores_store_id");
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Orders.Order", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("api.shippingVin.light.Products.Product", b =>

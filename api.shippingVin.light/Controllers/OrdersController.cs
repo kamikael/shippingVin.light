@@ -42,7 +42,7 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
         return CreatedAtAction(nameof(Get), new { reference = order.Reference }, created.ToClientResponse());
     }
 
-    /// <summary>Mes commandes (une par panier), les plus récentes d'abord.</summary>
+    /// <summary>Mes commandes, les plus récentes d'abord.</summary>
     [HttpGet(ApiRoutes.Orders.Mine)]
     [ProducesResponseType<PagedResponse<OrderSummaryResponse>>(StatusCodes.Status200OK)]
     public async Task<PagedResponse<OrderSummaryResponse>> GetMine(
@@ -55,27 +55,16 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
         var clientId = User.GetUserId();
 
         var query = db.Orders.AsNoTracking().Where(o => o.ClientId == clientId);
-        var total = await query.Select(o => o.Reference).Distinct().CountAsync(cancellationToken);
+        var total = await query.CountAsync(cancellationToken);
         var items = await query
-            .GroupBy(o => o.Reference)
-            .Select(g => new
-            {
-                Reference = g.Key,
-                Status = g.Max(o => o.Status),
-                StoreName = g.Max(o => o.Product.Store.Name),
-                Subtotal = g.Sum(o => o.Total),
-                DeliveryFee = g.Max(o => o.DeliveryFee),
-                ItemCount = g.Sum(o => o.Quantity),
-                CreatedAt = g.Min(o => o.CreatedAt),
-            })
             .OrderByDescending(o => o.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .Select(o => new OrderSummaryResponse(
+                o.Reference, o.Status, o.Store.Name, o.Total, o.Lines.Sum(l => l.Quantity), o.CreatedAt))
             .ToListAsync(cancellationToken);
 
-        return new PagedResponse<OrderSummaryResponse>(
-            items.Select(o => new OrderSummaryResponse(o.Reference, o.Status, o.StoreName!, o.Subtotal + o.DeliveryFee, o.ItemCount, o.CreatedAt)).ToList(),
-            page, pageSize, total);
+        return new PagedResponse<OrderSummaryResponse>(items, page, pageSize, total);
     }
 
     /// <summary>Détail et suivi d'une de mes commandes (404 si elle appartient à un autre client).</summary>
@@ -132,16 +121,15 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
         return (await LoadMineAsync(reference, cancellationToken)).ToClientResponse();
     }
 
-    private async Task<OrderGroup> LoadMineAsync(string reference, CancellationToken cancellationToken)
+    private async Task<Order> LoadMineAsync(string reference, CancellationToken cancellationToken)
     {
         var clientId = User.GetUserId();
-        var rows = await db.Orders.AsNoTracking()
-            .Include(o => o.Product).ThenInclude(p => p.Store)
-            .Where(o => o.Reference == reference && o.ClientId == clientId)
-            .ToListAsync(cancellationToken);
-
-        return rows.Count == 0
-            ? throw ApiException.NotFound("Commande introuvable.", "order_not_found")
-            : new OrderGroup(rows);
+        return await db.Orders.AsNoTracking()
+            .Include(o => o.Lines)
+            .Include(o => o.Store)
+            .Include(o => o.Driver)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(o => o.Reference == reference && o.ClientId == clientId, cancellationToken)
+            ?? throw ApiException.NotFound("Commande introuvable.", "order_not_found");
     }
 }

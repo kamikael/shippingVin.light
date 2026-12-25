@@ -5,20 +5,20 @@ namespace api.shippingVin.light.Orders;
 
 public static class OrderMapping
 {
-    /// <summary>Vue client : sans la commission (donnée interne plateforme / magasin). Product.Store doit être chargé.</summary>
-    public static OrderResponse ToClientResponse(this OrderGroup order)
+    /// <summary>Vue client : sans la commission (donnée interne plateforme / magasin). Lines, Store et Driver doivent être chargés.</summary>
+    public static OrderResponse ToClientResponse(this Order order)
     {
-        var store = order.Rows[0].Product.Store;
         return new OrderResponse(
             order.Reference,
             order.Status,
-            store.Id,
-            store.Name,
+            order.StoreId,
+            order.Store.Name,
             order.PaymentMethod,
             order.Subtotal,
             order.DeliveryFee,
             order.Total,
-            order.Rows.Select(r => new OrderLineResponse(r.ProductId, r.ProductName, r.UnitPrice, r.Quantity, r.Total)).ToList(),
+            order.Lines.OrderBy(l => l.ProductName).ThenBy(l => l.ProductId)
+                .Select(l => new OrderLineResponse(l.ProductId, l.ProductName, l.UnitPrice, l.Quantity, l.LineTotal)).ToList(),
             new DeliveryAddressResponse(order.DeliveryLatitude, order.DeliveryLongitude, order.DeliveryLandmark, order.DeliveryPhone),
             order.RejectionReason,
             order.CreatedAt,
@@ -34,11 +34,11 @@ public static class OrderMapping
             PaymentStatusOf(order),
             DeliveryStatusOf(order),
             HistoryOf(order),
-            Driver: null); // le livreur n'est pas encore enregistré sur la commande (espace livreur, SHIP-58)
+            order.Driver is { } driver ? new OrderDriverResponse(driver.FullName, driver.PhoneNumber ?? string.Empty) : null);
     }
 
     /// <summary>Paiement déduit de la commande : payé dès PaidAt ; annulé si la commande s'arrête avant paiement.</summary>
-    public static PaymentStatus PaymentStatusOf(OrderGroup order) => order switch
+    public static PaymentStatus PaymentStatusOf(Order order) => order switch
     {
         { PaidAt: not null } => PaymentStatus.Paid,
         { Status: OrderStatus.RejectedByStore or OrderStatus.Cancelled or OrderStatus.Expired or OrderStatus.DeliveryFailed } => PaymentStatus.Cancelled,
@@ -46,7 +46,7 @@ public static class OrderMapping
     };
 
     /// <summary>Étape de la livraison, à partir de l'accord du magasin (null avant, ou si le magasin a refusé).</summary>
-    public static DeliveryStatus? DeliveryStatusOf(OrderGroup order) => order.Status switch
+    public static DeliveryStatus? DeliveryStatusOf(Order order) => order.Status switch
     {
         OrderStatus.AcceptedByStore => DeliveryStatus.SearchingDriver,
         OrderStatus.AwaitingPayment or OrderStatus.Paid or OrderStatus.Preparing => DeliveryStatus.DriverAssigned,
@@ -61,7 +61,7 @@ public static class OrderMapping
     /// Historique reconstitué à partir des dates de la commande (création, accord du magasin, accord du livreur,
     /// paiement, livraison) ; le statut actuel termine la liste s'il n'a pas de date propre (date : dernière modification).
     /// </summary>
-    public static IReadOnlyList<OrderHistoryStepResponse> HistoryOf(OrderGroup order)
+    public static IReadOnlyList<OrderHistoryStepResponse> HistoryOf(Order order)
     {
         var steps = new List<(OrderStatus Status, DateTime At)> { (OrderStatus.Placed, order.CreatedAt) };
         if (order.StoreAcceptedAt is { } accepted)
@@ -87,7 +87,7 @@ public static class OrderMapping
 
         if (steps[^1].Status != order.Status)
         {
-            steps.Add((order.Status, order.Rows.Max(r => r.UpdatedAt)));
+            steps.Add((order.Status, order.UpdatedAt));
         }
 
         return steps.Select(s => new OrderHistoryStepResponse(s.Status, OrderStatusLabels.Of(s.Status), s.At)).ToList();

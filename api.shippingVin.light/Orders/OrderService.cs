@@ -15,8 +15,7 @@ using shared.shippingVin.light.Validation;
 namespace api.shippingVin.light.Orders;
 
 /// <summary>
-/// Création et changements d'état des commandes. Une commande = les lignes <see cref="Order"/> d'un même panier
-/// (même référence), toujours modifiées ensemble, dans une transaction :
+/// Création et changements d'état des commandes (<see cref="Order"/> et ses <see cref="OrderLine"/>), dans une transaction :
 /// - création : contrôles, calculs à partir des prix en base, réservation du stock, référence commune ;
 /// - transition : machine à états, horodatage, retour du stock (refus, annulation, expiration).
 /// </summary>
@@ -31,7 +30,7 @@ public sealed class OrderService(
     public const int MaxLines = OrderLimits.MaxLines;
     public const int MaxQuantityPerLine = OrderLimits.MaxQuantityPerLine;
 
-    public async Task<OrderGroup> CreateAsync(Guid clientId, CreateOrderRequest request, CancellationToken cancellationToken)
+    public async Task<Order> CreateAsync(Guid clientId, CreateOrderRequest request, CancellationToken cancellationToken)
     {
         var platform = await settings.GetAsync(cancellationToken);
         if (!platform.IsEnabled(request.PaymentMethod))
@@ -50,7 +49,7 @@ public sealed class OrderService(
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
 
         var strategy = db.Database.CreateExecutionStrategy();
-        var group = await strategy.ExecuteAsync(async () =>
+        var created = await strategy.ExecuteAsync(async () =>
         {
             db.ChangeTracker.Clear(); // nouvel essai après une erreur réseau : on repart de zéro
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -60,45 +59,50 @@ public sealed class OrderService(
             var reference = await NextReferenceAsync(cancellationToken);
             var landmark = string.IsNullOrWhiteSpace(request.Delivery.Landmark) ? null : request.Delivery.Landmark.Trim();
 
-            var rows = new List<Order>();
+            var order = new Order
+            {
+                Reference = reference,
+                ClientId = clientId,
+                StoreId = store.Id,
+                Status = OrderStatus.Placed,
+                PaymentMethod = request.PaymentMethod,
+                DeliveryFee = store.City.DeliveryFee, // livraison dans la ville du magasin
+                CommissionPercent = platform.CommissionPercent,
+                DeliveryLatitude = request.Delivery.Latitude,
+                DeliveryLongitude = request.Delivery.Longitude,
+                DeliveryLandmark = landmark,
+                DeliveryPhone = phone,
+            };
+
             foreach (var product in products)
             {
                 var quantity = quantities[product.Id];
                 await ReserveStockAsync(product, quantity, cancellationToken);
 
                 var unitPrice = product.PromoPrice ?? product.Price; // prix en base, jamais celui du client
-                var total = unitPrice * quantity;
-                rows.Add(new Order
+                order.Lines.Add(new OrderLine
                 {
-                    Reference = reference,
-                    ClientId = clientId,
                     ProductId = product.Id,
                     ProductName = product.Name,
                     UnitPrice = unitPrice,
                     Quantity = quantity,
-                    Total = total,
-                    Status = OrderStatus.Placed,
-                    PaymentMethod = request.PaymentMethod,
-                    DeliveryFee = store.City.DeliveryFee, // livraison dans la ville du magasin
-                    CommissionPercent = platform.CommissionPercent,
-                    CommissionAmount = CommissionOf(total, platform.CommissionPercent),
-                    DeliveryLatitude = request.Delivery.Latitude,
-                    DeliveryLongitude = request.Delivery.Longitude,
-                    DeliveryLandmark = landmark,
-                    DeliveryPhone = phone,
+                    LineTotal = unitPrice * quantity,
                 });
             }
 
-            db.Orders.AddRange(rows);
+            order.Subtotal = order.Lines.Sum(l => l.LineTotal);
+            order.Total = order.Subtotal + order.DeliveryFee;
+            order.CommissionAmount = CommissionOf(order.Subtotal, platform.CommissionPercent);
+
+            db.Orders.Add(order);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return (Group: new OrderGroup(rows), Store: store);
+            return (Order: order, Store: store);
         });
 
-        logger.OrderCreated(group.Group.Reference, clientId, request.StoreId, group.Group.Total);
-        await notifier.NotifyAsync(new OrderChange(group.Group, null, null, group.Store.Id, group.Store.Name, group.Store.Address,
-            group.Store.CityId, time.GetUtcNow().UtcDateTime), cancellationToken);
-        return group.Group;
+        logger.OrderCreated(created.Order.Reference, clientId, request.StoreId, created.Order.Total);
+        await NotifyAsync(created.Order, created.Store, null, null, cancellationToken);
+        return created.Order;
     }
 
     /// <summary>Délai pour payer (Mobile Money) une fois le magasin et le livreur d'accord ; ensuite : annulée.</summary>
@@ -113,31 +117,31 @@ public sealed class OrderService(
     /// états l'autorise (sinon 409). <paramref name="isVisibleTo"/> : la commande appartient-elle à l'appelant ?
     /// Sinon 404 (on ne révèle pas son existence).
     /// </summary>
-    public Task<OrderGroup> TransitionAsync(
+    public Task<Order> TransitionAsync(
         string reference,
         OrderStatus to,
         string? reason,
-        Func<OrderGroup, bool> isVisibleTo,
+        Func<Order, bool> isVisibleTo,
         CancellationToken cancellationToken) =>
         TransitionCoreAsync(reference, _ => to, reason, isVisibleTo, expectedFrom: null,
             notifyReason: to == OrderStatus.RejectedByStore ? reason : null, cancellationToken);
 
     /// <summary>Le magasin accepte : la commande part en recherche de livreur, proposée aux livreurs de la ville.</summary>
-    public async Task<OrderGroup> AcceptByStoreAsync(string reference, Guid storeId, CancellationToken cancellationToken)
+    public async Task<Order> AcceptByStoreAsync(string reference, Guid storeId, CancellationToken cancellationToken)
     {
         var order = await TransitionCoreAsync(reference, _ => OrderStatus.AcceptedByStore, null,
-            o => o.Rows[0].Product.StoreId == storeId, expectedFrom: null, notifyReason: null, cancellationToken);
+            o => o.StoreId == storeId, expectedFrom: null, notifyReason: null, cancellationToken);
         logger.OrderAccepted(reference, storeId);
         return order;
     }
 
     /// <summary>Le magasin refuse (rupture, fermé, autre) : le stock revient, le client est prévenu.</summary>
-    public async Task<OrderGroup> RejectByStoreAsync(
+    public async Task<Order> RejectByStoreAsync(
         string reference, Guid storeId, OrderRejectionReason reason, string? details, CancellationToken cancellationToken)
     {
         var text = RejectionText(reason, details);
         var order = await TransitionCoreAsync(reference, _ => OrderStatus.RejectedByStore, text,
-            o => o.Rows[0].Product.StoreId == storeId, expectedFrom: null, notifyReason: text, cancellationToken);
+            o => o.StoreId == storeId, expectedFrom: null, notifyReason: text, cancellationToken);
         logger.OrderRefused(reference, storeId, text);
         return order;
     }
@@ -159,12 +163,12 @@ public sealed class OrderService(
     /// Un livreur de la ville du magasin accepte la mission : Mobile Money → en attente de paiement (« Payer maintenant ») ;
     /// paiement à la livraison → en préparation directement. Commande d'une autre ville : 404.
     /// </summary>
-    public async Task<OrderGroup> AcceptByDriverAsync(string reference, Guid driverCityId, CancellationToken cancellationToken)
+    public async Task<Order> AcceptByDriverAsync(string reference, Guid driverId, Guid driverCityId, CancellationToken cancellationToken)
     {
         var order = await TransitionCoreAsync(reference,
             o => OrderStateMachine.IsMobileMoney(o.PaymentMethod) ? OrderStatus.AwaitingPayment : OrderStatus.Preparing,
-            null, o => o.Rows[0].Product.Store.CityId == driverCityId, expectedFrom: OrderStatus.AcceptedByStore,
-            notifyReason: null, cancellationToken);
+            null, o => o.Store.CityId == driverCityId, expectedFrom: OrderStatus.AcceptedByStore,
+            notifyReason: null, cancellationToken, driverId);
         logger.OrderAcceptedByDriver(reference, order.Status.ToString());
         return order;
     }
@@ -173,7 +177,7 @@ public sealed class OrderService(
     /// Mobile Money ↔ paiement à la livraison tant que la commande n'est pas payée (sinon 409 « payment_method_locked »).
     /// En attente de paiement, passer à la livraison envoie la commande en préparation (le livreur a déjà accepté).
     /// </summary>
-    public async Task<OrderGroup> ChangePaymentMethodAsync(
+    public async Task<Order> ChangePaymentMethodAsync(
         string reference, Guid clientId, PaymentMethod method, CancellationToken cancellationToken)
     {
         var platform = await settings.GetAsync(cancellationToken);
@@ -183,17 +187,17 @@ public sealed class OrderService(
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-            var rows = await LoadRowsAsync(reference, cancellationToken);
-            if (rows.Count == 0 || rows[0].ClientId != clientId)
+            var order = await LoadAsync(reference, cancellationToken);
+            if (order is null || order.ClientId != clientId)
             {
                 throw ApiException.NotFound("Commande introuvable.", "order_not_found");
             }
 
-            var from = rows[0].Status;
-            var fromMethod = rows[0].PaymentMethod;
+            var from = order.Status;
+            var fromMethod = order.PaymentMethod;
             if (fromMethod == method)
             {
-                return (new OrderGroup(rows), from, fromMethod);
+                return (order, from, fromMethod);
             }
 
             if (!OrderStateMachine.CanChangePaymentMethod(from))
@@ -209,15 +213,12 @@ public sealed class OrderService(
             }
 
             var to = from == OrderStatus.AwaitingPayment && !OrderStateMachine.IsMobileMoney(method) ? OrderStatus.Preparing : from;
-            foreach (var row in rows)
-            {
-                row.PaymentMethod = method;
-                row.Status = to;
-            }
+            order.PaymentMethod = method;
+            order.Status = to;
 
             await db.SaveChangesAsync(cancellationToken); // Version : 409 si la commande a changé entre-temps
             await transaction.CommitAsync(cancellationToken);
-            return (new OrderGroup(rows), from, fromMethod);
+            return (order, from, fromMethod);
         });
 
         if (previousMethod != method)
@@ -249,7 +250,6 @@ public sealed class OrderService(
                 || (o.Status == OrderStatus.AcceptedByStore && o.StoreAcceptedAt <= driverLimit)
                 || (o.Status == OrderStatus.AwaitingPayment && o.DriverAcceptedAt <= paymentLimit))
             .Select(o => new { o.Reference, o.Status })
-            .Distinct()
             .ToListAsync(cancellationToken);
 
         var count = 0;
@@ -278,14 +278,15 @@ public sealed class OrderService(
         return count;
     }
 
-    private async Task<OrderGroup> TransitionCoreAsync(
+    private async Task<Order> TransitionCoreAsync(
         string reference,
-        Func<OrderGroup, OrderStatus> target,
+        Func<Order, OrderStatus> target,
         string? reason,
-        Func<OrderGroup, bool> isVisibleTo,
+        Func<Order, bool> isVisibleTo,
         OrderStatus? expectedFrom,
         string? notifyReason,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? driverId = null)
     {
         var strategy = db.Database.CreateExecutionStrategy();
         var (order, from) = await strategy.ExecuteAsync(async () =>
@@ -293,114 +294,114 @@ public sealed class OrderService(
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-            var rows = await LoadRowsAsync(reference, cancellationToken);
-            if (rows.Count == 0 || !isVisibleTo(new OrderGroup(rows)))
+            var order = await LoadAsync(reference, cancellationToken);
+            if (order is null || !isVisibleTo(order))
             {
                 throw ApiException.NotFound("Commande introuvable.", "order_not_found");
             }
 
-            var from = rows[0].Status;
+            var from = order.Status;
             if (expectedFrom is { } expected && from != expected)
             {
                 throw ApiException.Conflict(
                     $"Action impossible : la commande est « {OrderStateMachine.Label(from)} ».", "invalid_transition");
             }
 
-            var to = target(new OrderGroup(rows));
-            OrderStateMachine.EnsureCanTransition(from, to, rows[0].PaymentMethod);
+            var to = target(order);
+            OrderStateMachine.EnsureCanTransition(from, to, order.PaymentMethod);
 
             var now = time.GetUtcNow().UtcDateTime;
             reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
-            foreach (var row in rows)
+            order.Status = to;
+            switch (to)
             {
-                row.Status = to;
-                switch (to)
-                {
-                    case OrderStatus.AcceptedByStore:
-                        row.StoreAcceptedAt = now;
-                        break;
-                    case OrderStatus.AwaitingPayment:
-                    case OrderStatus.Preparing when from == OrderStatus.AcceptedByStore: // livreur trouvé (paiement à la livraison)
-                        row.DriverAcceptedAt = now;
-                        break;
-                    case OrderStatus.Paid:
-                        row.PaidAt = now;
-                        break;
-                    case OrderStatus.Delivered:
-                        row.DeliveredAt = now;
-                        row.PaidAt ??= now; // paiement à la livraison : encaissé à la remise
-                        break;
-                    case OrderStatus.RejectedByStore:
-                        row.RejectionReason = reason;
-                        break;
-                }
+                case OrderStatus.AcceptedByStore:
+                    order.StoreAcceptedAt = now;
+                    break;
+                case OrderStatus.AwaitingPayment:
+                case OrderStatus.Preparing when from == OrderStatus.AcceptedByStore: // livreur trouvé (paiement à la livraison)
+                    order.DriverAcceptedAt = now;
+                    order.DriverId = driverId ?? order.DriverId;
+                    break;
+                case OrderStatus.Paid:
+                    order.PaidAt = now;
+                    break;
+                case OrderStatus.Delivered:
+                    order.DeliveredAt = now;
+                    order.PaidAt ??= now; // paiement à la livraison : encaissé à la remise
+                    break;
+                case OrderStatus.RejectedByStore:
+                    order.RejectionReason = reason;
+                    break;
+            }
 
-                if (OrderStateMachine.ReleasesStock(to))
+            if (OrderStateMachine.ReleasesStock(to))
+            {
+                foreach (var line in order.Lines)
                 {
-                    await db.Products.Where(p => p.Id == row.ProductId).ExecuteUpdateAsync(s => s
-                        .SetProperty(p => p.Stock, p => p.Stock + row.Quantity)
+                    await db.Products.Where(p => p.Id == line.ProductId).ExecuteUpdateAsync(s => s
+                        .SetProperty(p => p.Stock, p => p.Stock + line.Quantity)
                         .SetProperty(p => p.UpdatedAt, now), cancellationToken);
                 }
             }
 
-            await db.SaveChangesAsync(cancellationToken); // Version : échoue si une ligne a changé entre-temps
+            await db.SaveChangesAsync(cancellationToken); // Version : échoue si la commande a changé entre-temps
             await transaction.CommitAsync(cancellationToken);
-            return (new OrderGroup(rows), from);
+            if (order.DriverId is not null && order.Driver is null)
+            {
+                await db.Entry(order).Reference(o => o.Driver).LoadAsync(cancellationToken); // livreur qui vient d'accepter
+            }
+
+            return (order, from);
         });
 
         await NotifyAsync(order, from, notifyReason, cancellationToken);
         return order;
     }
 
-    /// <summary>Lignes de la commande avec produit et magasin (appartenance, ville, diffusion).</summary>
-    private Task<List<Order>> LoadRowsAsync(string reference, CancellationToken cancellationToken) =>
+    /// <summary>Commande avec ses lignes, son magasin et son livreur (appartenance, ville, diffusion, réponse).</summary>
+    private Task<Order?> LoadAsync(string reference, CancellationToken cancellationToken) =>
         db.Orders
-            .Include(o => o.Product).ThenInclude(p => p.Store)
-            .Where(o => o.Reference == reference)
-            .ToListAsync(cancellationToken);
+            .Include(o => o.Lines)
+            .Include(o => o.Store)
+            .Include(o => o.Driver)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(o => o.Reference == reference, cancellationToken);
 
-    private Task NotifyAsync(OrderGroup order, OrderStatus? previous, string? reason, CancellationToken cancellationToken)
-    {
-        var store = order.Rows[0].Product.Store;
-        return notifier.NotifyAsync(
+    private Task NotifyAsync(Order order, OrderStatus? previous, string? reason, CancellationToken cancellationToken) =>
+        NotifyAsync(order, order.Store, previous, reason, cancellationToken);
+
+    private Task NotifyAsync(Order order, Store store, OrderStatus? previous, string? reason, CancellationToken cancellationToken) =>
+        notifier.NotifyAsync(
             new OrderChange(order, previous, reason, store.Id, store.Name, store.Address, store.CityId, time.GetUtcNow().UtcDateTime),
             cancellationToken);
-    }
 
     /// <summary>
     /// « Me localiser » après la commande (écran 11b) : remplace la position et le repère de toutes les lignes tant que
     /// le livreur n'est pas parti avec la commande. Position hors de la zone de la ville du magasin : 400.
     /// </summary>
-    public async Task<OrderGroup> UpdateDeliveryLocationAsync(
+    public async Task<Order> UpdateDeliveryLocationAsync(
         string reference, Guid clientId, UpdateDeliveryLocationRequest request, CancellationToken cancellationToken)
     {
-        var rows = await db.Orders
-            .Include(o => o.Product).ThenInclude(p => p.Store).ThenInclude(s => s.City)
-            .Where(o => o.Reference == reference && o.ClientId == clientId)
-            .ToListAsync(cancellationToken);
-        if (rows.Count == 0)
-        {
-            throw ApiException.NotFound("Commande introuvable.", "order_not_found");
-        }
+        var order = await db.Orders
+            .Include(o => o.Store).ThenInclude(s => s.City)
+            .SingleOrDefaultAsync(o => o.Reference == reference && o.ClientId == clientId, cancellationToken)
+            ?? throw ApiException.NotFound("Commande introuvable.", "order_not_found");
 
-        if (!OrderStateMachine.CanChangeDeliveryLocation(rows[0].Status))
+        if (!OrderStateMachine.CanChangeDeliveryLocation(order.Status))
         {
             throw ApiException.Conflict("Le livreur est déjà en route : l'adresse ne peut plus changer. Appelez-le si besoin.", "location_locked");
         }
 
-        // Ville de livraison = ville du magasin (commande → produit → magasin → ville).
-        EnsureInZone(rows[0].Product.Store.City, request.Latitude, request.Longitude);
+        // Ville de livraison = ville du magasin.
+        EnsureInZone(order.Store.City, request.Latitude, request.Longitude);
 
-        var landmark = string.IsNullOrWhiteSpace(request.Landmark) ? null : request.Landmark.Trim();
-        foreach (var row in rows)
-        {
-            row.DeliveryLatitude = request.Latitude;
-            row.DeliveryLongitude = request.Longitude;
-            row.DeliveryLandmark = landmark;
-        }
+        order.DeliveryLatitude = request.Latitude;
+        order.DeliveryLongitude = request.Longitude;
+        order.DeliveryLandmark = string.IsNullOrWhiteSpace(request.Landmark) ? null : request.Landmark.Trim();
 
         await db.SaveChangesAsync(cancellationToken); // Version : 409 si la commande a changé entre-temps
-        return new OrderGroup(rows);
+        return order;
     }
 
     /// <summary>Commission sur le montant des produits (pas sur les frais de livraison), arrondie au franc.</summary>
