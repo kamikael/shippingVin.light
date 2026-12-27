@@ -29,7 +29,9 @@ public class OrderStateMachineTests
         (OrderStatus.PaymentReview, OrderStatus.Paid), // décision d'un administrateur
         (OrderStatus.PaymentReview, OrderStatus.Cancelled),
         (OrderStatus.Paid, OrderStatus.Preparing),
+        (OrderStatus.Preparing, OrderStatus.ReadyForPickup), // « Marquer comme prête »
         (OrderStatus.Preparing, OrderStatus.InDelivery),
+        (OrderStatus.ReadyForPickup, OrderStatus.InDelivery),
         (OrderStatus.InDelivery, OrderStatus.Delivered),
         (OrderStatus.InDelivery, OrderStatus.DeliveryFailed),
     ];
@@ -43,7 +45,9 @@ public class OrderStateMachineTests
         (OrderStatus.AcceptedByStore, OrderStatus.Preparing),
         (OrderStatus.AcceptedByStore, OrderStatus.Cancelled),
         (OrderStatus.AcceptedByStore, OrderStatus.Expired),
+        (OrderStatus.Preparing, OrderStatus.ReadyForPickup),
         (OrderStatus.Preparing, OrderStatus.InDelivery),
+        (OrderStatus.ReadyForPickup, OrderStatus.InDelivery),
         (OrderStatus.InDelivery, OrderStatus.Delivered),
         (OrderStatus.InDelivery, OrderStatus.DeliveryFailed),
     ];

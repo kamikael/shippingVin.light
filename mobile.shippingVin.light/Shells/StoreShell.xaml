@@ -1,19 +1,16 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Espace magasin : Tableau, Commandes, Produits, Ventes, Profil. -->
+<!-- Espace magasin : Accueil, Commandes (n), Produits, Ventes, Profil. -->
 <Shell
     x:Class="mobile.shippingVin.light.Shells.StoreShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:pages="clr-namespace:mobile.shippingVin.light.Pages"
     xmlns:store="clr-namespace:mobile.shippingVin.light.Pages.Store"
+    xmlns:orders="clr-namespace:mobile.shippingVin.light.Pages.StoreOrders"
     FlyoutBehavior="Disabled">
     <TabBar>
-        <ShellContent Title="Tableau" Icon="tab_dashboard.png" Route="store-dashboard">
-            <pages:PlaceholderPage Title="Tableau" Message="Le résumé de votre journée (commandes, ventes) apparaîtra ici." />
-        </ShellContent>
-        <ShellContent Title="Commandes" Icon="tab_orders.png" Route="store-orders">
-            <pages:PlaceholderPage Title="Commandes" Message="Les commandes de vos clients apparaîtront ici." />
-        </ShellContent>
+        <ShellContent Title="Accueil" Icon="tab_home.png" Route="store-dashboard" ContentTemplate="{DataTemplate orders:StoreHomePage}" />
+        <ShellContent x:Name="OrdersTab" Title="Commandes" Icon="tab_orders.png" Route="store-orders" ContentTemplate="{DataTemplate orders:StoreOrdersPage}" />
         <ShellContent Title="Produits" Icon="tab_products.png" Route="store-products" ContentTemplate="{DataTemplate store:StoreProductsPage}" />
         <ShellContent Title="Ventes" Icon="tab_sales.png" Route="store-sales">
             <pages:PlaceholderPage Title="Ventes" Message="Vos ventes et vos reversements apparaîtront ici." />

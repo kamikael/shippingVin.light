@@ -121,6 +121,9 @@ public static class ApiRoutes
         public const string ProductPhotosOrder = ProductPhotos + "/order";
         public const string Stats = Base + "/stats";
 
+        /// <summary>Accueil du magasin : tuiles du jour et commandes « À accepter maintenant ».</summary>
+        public const string Dashboard = Base + "/dashboard";
+
         /// <summary>Offre de la semaine du magasin connecté (GET, PUT pour créer ou remplacer, DELETE pour retirer).</summary>
         public const string Offer = Me + "/offer";
 

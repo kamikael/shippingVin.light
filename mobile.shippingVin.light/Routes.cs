@@ -33,6 +33,9 @@ public static class Routes
     public const string OrderTracking = "order-tracking";
 
     // Espace magasin
+    /// <summary>« Détail d'une commande » (magasin) ; paramètre : reference.</summary>
+    public const string StoreOrderDetail = "store-order";
+
     public const string StoreProducts = "store-products";
     public const string StoreProductForm = "store-product-form";
 
@@ -63,6 +66,7 @@ public static class RouteRegistry
         Routing.RegisterRoute(Routes.Product, typeof(Pages.Catalog.ProductPage));
         Routing.RegisterRoute(Routes.StoreProductForm, typeof(Pages.Store.StoreProductFormPage));
         Routing.RegisterRoute(Routes.StoreOffer, typeof(Pages.Store.StoreOfferPage));
+        Routing.RegisterRoute(Routes.StoreOrderDetail, typeof(Pages.StoreOrders.StoreOrderDetailPage));
         Routing.RegisterRoute(Routes.OrderWaiting, typeof(Pages.Orders.OrderWaitingPage));
         Routing.RegisterRoute(Routes.Checkout, typeof(Pages.Orders.CheckoutPage));
         Routing.RegisterRoute(Routes.Payment, typeof(Pages.Orders.PaymentPage));

@@ -164,12 +164,20 @@ public sealed class OrderService(
         var label = reason switch
         {
             OrderRejectionReason.OutOfStock => "Un produit est en rupture de stock",
-            OrderRejectionReason.StoreClosed => "Le magasin est fermé",
+            OrderRejectionReason.QuantityUnavailable => "La quantité demandée n'est pas disponible",
+            OrderRejectionReason.StoreClosed => "Le magasin est sur le point de fermer",
             _ => "Refusée par le magasin",
         };
         var text = details is null ? $"{label}." : $"{label} : {details}";
         return text.Length > Order.ReasonMaxLength ? text[..Order.ReasonMaxLength] : text;
     }
+
+    /// <summary>
+    /// « Marquer comme prête » : seulement « À préparer » (Mobile Money : donc après le paiement). Le livreur est prévenu.
+    /// </summary>
+    public Task<Order> MarkReadyAsync(string reference, Guid storeId, CancellationToken cancellationToken) =>
+        TransitionCoreAsync(reference, _ => OrderStatus.ReadyForPickup, null, o => o.StoreId == storeId,
+            expectedFrom: OrderStatus.Preparing, notifyReason: null, cancellationToken);
 
     /// <summary>
     /// Un livreur de la ville du magasin accepte la mission : Mobile Money → en attente de paiement (« Payer maintenant ») ;

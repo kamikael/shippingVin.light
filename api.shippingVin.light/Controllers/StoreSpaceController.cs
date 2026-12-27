@@ -185,6 +185,38 @@ public sealed class StoreSpaceController(
         return store.ToProfile(time.GetUtcNow());
     }
 
+    /// <summary>Accueil du magasin : tuiles du jour (ville du magasin) et commandes « À accepter maintenant ».</summary>
+    [HttpGet(ApiRoutes.StoreSpace.Dashboard)]
+    [ProducesResponseType<StoreDashboardResponse>(StatusCodes.Status200OK)]
+    public async Task<StoreDashboardResponse> GetDashboard(CancellationToken cancellationToken) =>
+        await StoreOrderQueries.DashboardAsync(db, await MyStoreIdAsync(cancellationToken), time.GetUtcNow(), cancellationToken);
+
+    /// <summary>Un onglet de « Commandes » : Nouvelles (la plus ancienne d'abord), En cours, Terminées (50 dernières).</summary>
+    [HttpGet(ApiRoutes.StoreSpace.Orders)]
+    [ProducesResponseType<StoreOrderListResponse>(StatusCodes.Status200OK)]
+    public async Task<StoreOrderListResponse> GetOrders([FromQuery] StoreOrderTab tab, CancellationToken cancellationToken) =>
+        await StoreOrderQueries.ListAsync(db, await MyStoreIdAsync(cancellationToken), tab == 0 ? StoreOrderTab.New : tab, cancellationToken);
+
+    /// <summary>Détail d'une commande du magasin : client (prénom et initiale), articles avec le stock actuel, actions possibles.</summary>
+    [HttpGet(ApiRoutes.StoreSpace.OrderById)]
+    [ProducesResponseType<StoreOrderDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<StoreOrderDetailResponse> GetOrder(string reference, CancellationToken cancellationToken) =>
+        await StoreOrderQueries.DetailAsync(db, await MyStoreIdAsync(cancellationToken), reference, cancellationToken);
+
+    /// <summary>
+    /// « Marquer comme prête » : seulement « À préparer » (Mobile Money : donc payée), sinon 409. Le livreur est prévenu.
+    /// </summary>
+    [HttpPost(ApiRoutes.StoreSpace.OrderReady)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> MarkReady(string reference, CancellationToken cancellationToken)
+    {
+        await orders.MarkReadyAsync(reference, await MyStoreIdAsync(cancellationToken), cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>
     /// Accepte une commande reçue : elle passe « en recherche de livreur » et est proposée aux livreurs de la ville.
     /// Le client ne paie qu'après l'accord d'un livreur.

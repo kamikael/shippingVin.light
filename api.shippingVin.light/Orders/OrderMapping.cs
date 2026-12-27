@@ -55,7 +55,7 @@ public static class OrderMapping
     public static DeliveryStatus? DeliveryStatusOf(Order order) => order.Status switch
     {
         OrderStatus.AcceptedByStore => DeliveryStatus.SearchingDriver,
-        OrderStatus.AwaitingPayment or OrderStatus.Paid or OrderStatus.Preparing => DeliveryStatus.DriverAssigned,
+        OrderStatus.AwaitingPayment or OrderStatus.Paid or OrderStatus.Preparing or OrderStatus.ReadyForPickup => DeliveryStatus.DriverAssigned,
         OrderStatus.InDelivery => DeliveryStatus.InTransit,
         OrderStatus.Delivered => DeliveryStatus.Delivered,
         OrderStatus.DeliveryFailed => DeliveryStatus.Failed,

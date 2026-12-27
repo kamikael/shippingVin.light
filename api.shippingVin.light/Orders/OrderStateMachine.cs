@@ -7,7 +7,7 @@ namespace api.shippingVin.light.Orders;
 /// <summary>
 /// Transitions autorisées d'une commande. Toute autre transition est refusée (409 « invalid_transition »).
 ///
-///   Placed ─► AcceptedByStore ─► AwaitingPayment ─► Paid ─► Preparing ─► InDelivery ─► Delivered   (Mobile Money)
+///   Placed ─► AcceptedByStore ─► AwaitingPayment ─► Paid ─► Preparing ─► (ReadyForPickup) ─► InDelivery ─► Delivered   (Mobile Money)
 ///                            └─────────────────────────────► Preparing                              (paiement à la livraison)
 ///
 /// Sorties : Placed → RejectedByStore ; Placed / AcceptedByStore / AwaitingPayment → Cancelled ou Expired
@@ -43,7 +43,7 @@ public static class OrderStateMachine
     /// </summary>
     public static bool CanChangeDeliveryLocation(OrderStatus status) =>
         status is OrderStatus.Placed or OrderStatus.AcceptedByStore or OrderStatus.AwaitingPayment
-            or OrderStatus.Paid or OrderStatus.Preparing;
+            or OrderStatus.Paid or OrderStatus.Preparing or OrderStatus.ReadyForPickup;
 
     public static IReadOnlyList<OrderStatus> AllowedTargets(OrderStatus from, PaymentMethod method)
     {
@@ -57,7 +57,8 @@ public static class OrderStateMachine
             OrderStatus.AwaitingPayment when mobileMoney => [OrderStatus.Paid, OrderStatus.PaymentReview, OrderStatus.Cancelled, OrderStatus.Expired],
             OrderStatus.PaymentReview when mobileMoney => [OrderStatus.Paid, OrderStatus.Cancelled], // décision d'un administrateur
             OrderStatus.Paid when mobileMoney => [OrderStatus.Preparing],
-            OrderStatus.Preparing => [OrderStatus.InDelivery],
+            OrderStatus.Preparing => [OrderStatus.ReadyForPickup, OrderStatus.InDelivery],
+            OrderStatus.ReadyForPickup => [OrderStatus.InDelivery],
             OrderStatus.InDelivery => [OrderStatus.Delivered, OrderStatus.DeliveryFailed],
             _ => [],
         };

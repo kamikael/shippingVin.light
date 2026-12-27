@@ -39,6 +39,9 @@ public enum OrderStatus
     /// </summary>
     PaymentReview = 8,
 
+    /// <summary>Préparée par le magasin (« Marquer comme prête ») : le livreur peut venir la chercher.</summary>
+    ReadyForPickup = 9,
+
     // --- États finaux d'échec ---
 
     /// <summary>Refusée par le magasin (avec motif).</summary>

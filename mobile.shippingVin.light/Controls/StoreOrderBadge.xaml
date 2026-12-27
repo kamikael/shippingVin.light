@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Badge de statut d'une commande vue par le magasin (or, neutre, vert, rouge). BindingContext : StoreOrderItem. -->
+<ContentView
+    x:Class="mobile.shippingVin.light.Controls.StoreOrderBadge"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.StoreOrders"
+    x:DataType="vm:StoreOrderItem">
+    <Grid>
+        <Border Style="{StaticResource BadgeWarning}" IsVisible="{Binding IsGold}">
+            <Label Text="{Binding Status}" Style="{StaticResource BadgeText}" />
+        </Border>
+        <Border Style="{StaticResource BadgeNeutral}" IsVisible="{Binding IsNeutral}">
+            <Label Text="{Binding Status}" Style="{StaticResource BadgeText}" />
+        </Border>
+        <Border Style="{StaticResource BadgeSuccess}" IsVisible="{Binding IsSuccess}">
+            <Label Text="{Binding Status}" Style="{StaticResource BadgeTextOnDark}" />
+        </Border>
+        <Border Style="{StaticResource BadgeDanger}" IsVisible="{Binding IsDanger}">
+            <Label Text="{Binding Status}" Style="{StaticResource BadgeTextOnDark}" />
+        </Border>
+    </Grid>
+</ContentView>

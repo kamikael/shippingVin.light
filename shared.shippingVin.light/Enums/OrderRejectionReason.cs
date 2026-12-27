@@ -9,9 +9,12 @@ public enum OrderRejectionReason
     /// <summary>Un produit n'est plus en stock.</summary>
     OutOfStock = 1,
 
-    /// <summary>Le magasin ne peut pas servir la commande maintenant (fermé).</summary>
+    /// <summary>« Magasin sur le point de fermer » : il ne peut pas servir la commande maintenant.</summary>
     StoreClosed = 2,
 
     /// <summary>Autre motif, précisé par le magasin.</summary>
-    Other = 3
+    Other = 3,
+
+    /// <summary>Le produit existe mais pas dans la quantité demandée.</summary>
+    QuantityUnavailable = 4
 }

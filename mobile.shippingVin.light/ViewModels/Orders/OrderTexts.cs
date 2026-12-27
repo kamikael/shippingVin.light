@@ -50,7 +50,8 @@ public static class OrderTexts
 
     /// <summary>La commande a passé l'étape de paiement (ou n'en a pas besoin) : place au suivi (écran 11).</summary>
     public static bool IsInProgress(OrderStatus status) =>
-        status is OrderStatus.Paid or OrderStatus.PaymentReview or OrderStatus.Preparing or OrderStatus.InDelivery or OrderStatus.Delivered;
+        status is OrderStatus.Paid or OrderStatus.PaymentReview or OrderStatus.Preparing or OrderStatus.ReadyForPickup
+            or OrderStatus.InDelivery or OrderStatus.Delivered;
 
     public static string StoppedTitle(OrderStatus status) => status switch
     {
@@ -113,10 +114,15 @@ public static class OrderSteps
                 });
         }
 
-        steps.Add(new("En préparation", o.Status == OrderStatus.Preparing ? "Le magasin prépare vos articles" : null,
+        steps.Add(new("En préparation", o.Status switch
+            {
+                OrderStatus.Preparing => "Le magasin prépare vos articles",
+                OrderStatus.ReadyForPickup => "Commande prête : le livreur vient la chercher",
+                _ => null,
+            },
             o.Status switch
             {
-                OrderStatus.Preparing => StepState.Current,
+                OrderStatus.Preparing or OrderStatus.ReadyForPickup => StepState.Current,
                 OrderStatus.InDelivery or OrderStatus.Delivered or OrderStatus.DeliveryFailed => StepState.Done,
                 _ => StepState.Todo,
             }));

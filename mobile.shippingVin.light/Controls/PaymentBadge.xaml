@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- « Mobile Money » (crème) / « À la livraison » (bordeaux). BindingContext : StoreOrderItem. -->
+<ContentView
+    x:Class="mobile.shippingVin.light.Controls.PaymentBadge"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.StoreOrders"
+    x:DataType="vm:StoreOrderItem">
+    <ContentView.Resources>
+        <toolkit:InvertedBoolConverter x:Key="Not" />
+    </ContentView.Resources>
+    <Grid>
+        <Border Style="{StaticResource BadgeNeutral}" BackgroundColor="{StaticResource Cream100}" IsVisible="{Binding IsCash, Converter={StaticResource Not}}">
+            <Label Text="{Binding Payment}" Style="{StaticResource BadgeText}" />
+        </Border>
+        <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource Wine700}" IsVisible="{Binding IsCash}">
+            <Label Text="{Binding Payment}" Style="{StaticResource BadgeTextOnDark}" />
+        </Border>
+    </Grid>
+</ContentView>

@@ -511,7 +511,7 @@ public sealed class OrderServiceTests : IDisposable
 
     [Theory]
     [InlineData(OrderRejectionReason.OutOfStock, null, "Un produit est en rupture de stock.")]
-    [InlineData(OrderRejectionReason.StoreClosed, null, "Le magasin est fermé.")]
+    [InlineData(OrderRejectionReason.StoreClosed, null, "Le magasin est sur le point de fermer.")]
     [InlineData(OrderRejectionReason.Other, "Plus de livreur ce soir", "Refusée par le magasin : Plus de livreur ce soir")]
     public async Task Store_rejection_returns_the_stock_and_suggests_ordering_elsewhere(
         OrderRejectionReason reason, string? details, string expected)
@@ -637,6 +637,116 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Equal(OrderStatus.InDelivery, change.Previous);
         Assert.Equal(client.Id, change.Order.ClientId);
         Assert.Equal(OrderStatus.Delivered, OrderEvents.StatusChanged(change).Status);
+    }
+
+    // ---------- Espace magasin : commandes ----------
+
+    [Fact]
+    public async Task Mark_ready_is_impossible_before_mobile_money_payment()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default); // attente du paiement
+
+        var early = await Assert.ThrowsAsync<ApiException>(() => Service().MarkReadyAsync(order.Reference, store.Id, default));
+        Assert.Equal("invalid_transition", early.Code);
+        Assert.False((await StoreOrderQueries.DetailAsync(Fresh(), store.Id, order.Reference, default)).CanMarkReady);
+
+        foreach (var step in new[] { OrderStatus.Paid, OrderStatus.Preparing })
+        {
+            await Service().TransitionAsync(order.Reference, step, null, _ => true, default);
+        }
+
+        Assert.True((await StoreOrderQueries.DetailAsync(Fresh(), store.Id, order.Reference, default)).CanMarkReady);
+        var ready = await Service().MarkReadyAsync(order.Reference, store.Id, default);
+
+        Assert.Equal(OrderStatus.ReadyForPickup, ready.Status);
+        var change = _notifier.Changes.Last(); // envoyé aussi au livreur (DriverId)
+        Assert.Equal(OrderStatus.ReadyForPickup, change.Order.Status);
+        Assert.NotNull(change.Order.DriverId);
+    }
+
+    [Fact]
+    public async Task A_store_cannot_mark_another_stores_order_ready_or_see_it()
+    {
+        var (client, store) = await SeedAsync();
+        var (_, other) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default); // à préparer
+
+        Assert.Equal(404, (await Assert.ThrowsAsync<ApiException>(() => Service().MarkReadyAsync(order.Reference, other.Id, default))).StatusCode);
+        Assert.Equal(404, (await Assert.ThrowsAsync<ApiException>(() => StoreOrderQueries.DetailAsync(Fresh(), other.Id, order.Reference, default))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Store_tabs_split_new_in_progress_and_done_orders_with_counts()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 20);
+        var fresh = await Service().CreateAsync(client.Id, Request(store, (wine, 2)), default);
+        var accepted = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(accepted.Reference, store.Id, default);
+        var refused = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+        await Service().RejectByStoreAsync(refused.Reference, store.Id, OrderRejectionReason.QuantityUnavailable, null, default);
+
+        var tabNew = await StoreOrderQueries.ListAsync(Fresh(), store.Id, StoreOrderTab.New, default);
+        var tabProgress = await StoreOrderQueries.ListAsync(Fresh(), store.Id, StoreOrderTab.InProgress, default);
+        var tabDone = await StoreOrderQueries.ListAsync(Fresh(), store.Id, StoreOrderTab.Done, default);
+
+        Assert.Equal(fresh.Reference, Assert.Single(tabNew.Items).Reference);
+        Assert.Equal(accepted.Reference, Assert.Single(tabProgress.Items).Reference);
+        Assert.Equal(refused.Reference, Assert.Single(tabDone.Items).Reference);
+        Assert.Equal((1, 1), (tabNew.NewCount, tabNew.InProgressCount));
+
+        var item = tabNew.Items[0];
+        Assert.Equal(16_000, item.Amount); // articles, sans la livraison
+        Assert.Equal(14_400, item.NetAmount); // après 10 % de commission
+        Assert.Equal("2", item.Lines.Single().Quantity.ToString());
+    }
+
+    [Fact]
+    public async Task Store_detail_shows_client_first_name_city_and_current_stock()
+    {
+        var (client, store) = await SeedAsync();
+        await Fresh().Users.Where(u => u.Id == client.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.FullName, "Aïcha Ngono"));
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 24);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 2)), default);
+
+        var detail = await StoreOrderQueries.DetailAsync(Fresh(), store.Id, order.Reference, default);
+
+        Assert.Equal("Aïcha N.", detail.ClientName);
+        Assert.Equal("Douala", detail.CityName);
+        Assert.Equal(22, detail.Order.Lines.Single().Stock); // stock actuel (2 réservées)
+        Assert.True(detail.CanAccept);
+        Assert.True(detail.CanReject);
+        Assert.False(detail.CanMarkReady);
+    }
+
+    [Fact]
+    public async Task Store_dashboard_counts_the_day_in_the_store_city_and_lists_orders_to_accept()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 10_000, stock: 20);
+        var waiting = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+        var sold = await Service().CreateAsync(client.Id, Request(store, (wine, 2)), default);
+        await Service().AcceptByStoreAsync(sold.Reference, store.Id, default);
+        await Service().AcceptByDriverAsync(sold.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default); // à la livraison : à préparer
+        var refused = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+        await Service().RejectByStoreAsync(refused.Reference, store.Id, OrderRejectionReason.OutOfStock, null, default);
+
+        var dashboard = await StoreOrderQueries.DashboardAsync(Fresh(), store.Id, DateTimeOffset.UtcNow, default);
+
+        Assert.Equal(2, dashboard.OrdersToday); // la refusée ne compte pas
+        Assert.Equal(1, dashboard.ToAccept);
+        Assert.Equal(20_000, dashboard.SalesToday);
+        Assert.Equal(18_000, dashboard.NetToday);
+        Assert.Equal(waiting.Reference, Assert.Single(dashboard.ToAcceptNow).Reference);
+        Assert.Equal("Douala", dashboard.CityName);
+        Assert.True(dashboard.IsAcceptingOrders);
     }
 
     // ---------- Changement du moyen de paiement ----------

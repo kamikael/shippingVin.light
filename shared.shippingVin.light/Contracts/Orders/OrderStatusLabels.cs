@@ -13,6 +13,7 @@ public static class OrderStatusLabels
         OrderStatus.Paid => "Payée",
         OrderStatus.PaymentReview => "Paiement en vérification",
         OrderStatus.Preparing => "En préparation",
+        OrderStatus.ReadyForPickup => "Prête",
         OrderStatus.InDelivery => "En livraison",
         OrderStatus.Delivered => "Livrée",
         OrderStatus.RejectedByStore => "Refusée par le magasin",

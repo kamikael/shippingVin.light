@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- « Détail d'une commande » (magasin) : référence, heure, client et ville, statut, paiement, articles et stock,
+     « Pour vous, après commission », consigne, motif de refus, Refuser / Accepter, Marquer comme prête, Retour. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.StoreOrders.StoreOrderDetailPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.StoreOrders"
+    x:DataType="vm:StoreOrderDetailViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="{Binding Title}">
+
+    <ContentPage.Resources>
+        <toolkit:InvertedBoolConverter x:Key="Not" />
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,12,16,16" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <controls:BackButton BackgroundColor="{StaticResource Cream100}" CornerRadius="22" Margin="0" />
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                <Label Text="{Binding Title}" Style="{StaticResource H3}" FontSize="19" />
+                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="12" />
+            </VerticalStackLayout>
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="14">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding HasError}">
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" />
+                    <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" Command="{Binding RetryCommand}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="14" IsVisible="{Binding IsLoaded}">
+                    <HorizontalStackLayout Spacing="8">
+                        <Border Style="{StaticResource BadgeWarning}">
+                            <Label Text="{Binding Status}" Style="{StaticResource BadgeText}" />
+                        </Border>
+                        <Border Style="{StaticResource BadgeNeutral}" BackgroundColor="{StaticResource Cream100}" IsVisible="{Binding IsCash, Converter={StaticResource Not}}">
+                            <Label Text="{Binding Payment}" Style="{StaticResource BadgeText}" />
+                        </Border>
+                        <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource Wine700}" IsVisible="{Binding IsCash}">
+                            <Label Text="{Binding Payment}" Style="{StaticResource BadgeTextOnDark}" />
+                        </Border>
+                    </HorizontalStackLayout>
+
+                    <!-- Articles -->
+                    <Border Style="{StaticResource CardCream}" Padding="16,12">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="Articles" Style="{StaticResource Overline}" TextColor="{StaticResource GoldText}" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="10">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:StoreOrderLineItem">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="{Binding Title}" Style="{StaticResource WineName}" />
+                                                <Label Text="{Binding Stock}" FontFamily="MontserratSemiBold" FontSize="12" TextColor="{StaticResource Success}" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Text="{Binding Amount}" FontFamily="MontserratExtraBold" FontSize="15" VerticalOptions="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <BoxView HeightRequest="1" Color="{StaticResource Silver200}" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Montant des articles" Style="{StaticResource Muted}" FontSize="14" />
+                                <Label Grid.Column="1" Text="{Binding Amount}" FontSize="14" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Pour vous, après commission" Style="{StaticResource Muted}" FontSize="14" />
+                                <Label Grid.Column="1" Text="{Binding Net}" FontFamily="MontserratExtraBold" FontSize="15" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Consigne -->
+                    <Border Style="{StaticResource Card}" Padding="14,12">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Image Source="ic_info.png" WidthRequest="20" HeightRequest="20" VerticalOptions="Start" />
+                            <Label Grid.Column="1" Text="{Binding Instruction}" FontSize="13" />
+                        </Grid>
+                    </Border>
+                    <Label Text="{Binding RejectionReason}" FontSize="13" TextColor="{StaticResource Danger}"
+                           IsVisible="{Binding RejectionReason, Converter={StaticResource IsNotNull}}" />
+
+                    <!-- Motif en cas de refus -->
+                    <VerticalStackLayout Spacing="6" IsVisible="{Binding CanDecide}">
+                        <Label Text="Motif en cas de refus" Style="{StaticResource BodyStrong}" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Reasons}" Spacing="2">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RejectionChoice">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding SelectReasonCommand, Source={RelativeSource AncestorType={x:Type vm:StoreOrderDetailViewModel}}, x:DataType=vm:StoreOrderDetailViewModel}"
+                                                                  CommandParameter="{Binding .}" />
+                                        </Grid.GestureRecognizers>
+                                        <RadioButton IsChecked="{Binding IsSelected}" InputTransparent="True" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding Label}" FontSize="14" VerticalOptions="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Label Style="{StaticResource ErrorText}" Text="{Binding ReasonError}" IsVisible="{Binding ReasonError, Converter={StaticResource IsNotNull}}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="2" Spacing="12" IsVisible="{Binding IsLoaded}">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding CanDecide}">
+                <Button Style="{StaticResource SecondaryButton}" Text="Refuser" Command="{Binding ConfirmRejectCommand}" />
+                <Button Grid.Column="1" Text="Accepter" Command="{Binding ConfirmAcceptCommand}" />
+            </Grid>
+            <Button Text="Marquer comme prête" Command="{Binding ConfirmReadyCommand}" IsVisible="{Binding CanMarkReady}" />
+            <Button Style="{StaticResource SecondaryButton}" Text="Retour aux commandes" Command="{Binding BackToOrdersCommand}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

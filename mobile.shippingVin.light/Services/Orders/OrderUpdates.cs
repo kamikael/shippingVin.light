@@ -23,6 +23,12 @@ public sealed class OrderUpdates(AuthSession session, ILoggerFactory loggers) : 
 
     public event EventHandler? Reconnected;
 
+    /// <summary>Nouvelle commande à accepter (magasin).</summary>
+    public event EventHandler<NewOrderEvent>? NewOrder;
+
+    /// <summary>Connecté au temps réel (« En direct »).</summary>
+    public bool IsConnected => _client?.IsConnected == true;
+
     /// <summary>Se connecte si besoin. Ne lève jamais d'exception : en cas d'échec, les écrans relisent la commande.</summary>
     public Task EnsureConnectedAsync() => Client().EnsureConnectedAsync();
 
@@ -69,6 +75,7 @@ public sealed class OrderUpdates(AuthSession session, ILoggerFactory loggers) : 
                 loggers.CreateLogger<OrderHubClient>());
             client.StatusChanged += (_, e) => MainThread.BeginInvokeOnMainThread(() => StatusChanged?.Invoke(this, e));
             client.PaymentChanged += (_, e) => MainThread.BeginInvokeOnMainThread(() => PaymentChanged?.Invoke(this, e));
+            client.NewOrder += (_, e) => MainThread.BeginInvokeOnMainThread(() => NewOrder?.Invoke(this, e));
             client.Reconnected += (_, _) => MainThread.BeginInvokeOnMainThread(() => Reconnected?.Invoke(this, EventArgs.Empty));
             return _client = client;
         }
