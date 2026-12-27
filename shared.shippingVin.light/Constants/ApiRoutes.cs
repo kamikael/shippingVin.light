@@ -73,10 +73,14 @@ public static class ApiRoutes
         public const string Location = ById + "/location";
         public const string PaymentMethod = ById + "/payment-method";
 
+        /// <summary>Reçu (client de la commande, son magasin, admin).</summary>
+        public const string Receipt = ById + "/receipt";
+
         public static string For(string reference) => $"{Base}/{reference}";
         public static string CancelFor(string reference) => $"{Base}/{reference}/cancel";
         public static string LocationFor(string reference) => $"{Base}/{reference}/location";
         public static string PaymentMethodFor(string reference) => $"{Base}/{reference}/payment-method";
+        public static string ReceiptFor(string reference) => $"{Base}/{reference}/receipt";
     }
 
     /// <summary>Paiement Mobile Money et retours des opérateurs.</summary>

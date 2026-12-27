@@ -126,6 +126,25 @@ public sealed record OrderResponse(
     IReadOnlyList<OrderHistoryStepResponse> History,
     OrderDriverResponse? Driver);
 
+/// <summary>
+/// Reçu d'une commande payée ou livrée (écran 11c). Montants identiques à ceux de la commande.
+/// </summary>
+/// <param name="OrderedAt">Date de la commande.</param>
+/// <param name="PaidAt">Paiement Mobile Money confirmé, ou remise au client pour le paiement à la livraison.</param>
+/// <param name="TransactionReference">Référence de la transaction Mobile Money ; null pour le paiement à la livraison.</param>
+public sealed record OrderReceiptResponse(
+    string Reference,
+    DateTime OrderedAt,
+    string StoreName,
+    string StoreAddress,
+    IReadOnlyList<OrderLineResponse> Lines,
+    decimal Subtotal,
+    decimal DeliveryFee,
+    decimal Total,
+    PaymentMethod PaymentMethod,
+    DateTime PaidAt,
+    string? TransactionReference);
+
 /// <summary>Une étape de l'historique : statut atteint, son libellé (<see cref="OrderStatusLabels"/>) et quand.</summary>
 public sealed record OrderHistoryStepResponse(OrderStatus Status, string Label, DateTime At);
 

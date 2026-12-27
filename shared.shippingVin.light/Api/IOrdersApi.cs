@@ -43,4 +43,11 @@ public interface IOrdersApi
     /// </summary>
     [Post("/" + ApiRoutes.Orders.PaymentMethod)]
     Task<OrderResponse> ChangePaymentMethodAsync(string reference, [Body] ChangePaymentMethodRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reçu d'une commande payée ou livrée (écran 11c, bouton « Voir le reçu »).
+    /// Erreurs possibles (code) : receipt_not_available (409, pas encore payée), order_not_found (404).
+    /// </summary>
+    [Get("/" + ApiRoutes.Orders.Receipt)]
+    Task<OrderReceiptResponse> GetReceiptAsync(string reference, CancellationToken cancellationToken = default);
 }

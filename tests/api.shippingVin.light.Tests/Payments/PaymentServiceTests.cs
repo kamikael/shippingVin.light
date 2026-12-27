@@ -264,6 +264,82 @@ public sealed class PaymentServiceTests : IDisposable
         Assert.Equal("payment_in_progress", change.Code);
     }
 
+    // ---------- Reçu ----------
+
+    [Fact]
+    public async Task Receipt_amounts_match_the_order_and_carry_the_transaction_reference()
+    {
+        var (order, client) = await OrderAsync(PaymentMethod.MtnMobileMoney);
+        var payment = await Payments().InitiateAsync(order.Reference, client, Pay(), default);
+        await Payments().HandleWebhookAsync("fake", Webhook(payment.Reference, "Succeeded", order.Total), "ok", default);
+
+        var receipt = await OrderReceipts.LoadAsync(Fresh(), order.Reference, new ReceiptViewer(client, false, false, true), default);
+
+        var saved = await Fresh().Orders.Include(o => o.Lines).SingleAsync(o => o.Id == order.Id);
+        Assert.Equal(saved.Reference, receipt.Reference);
+        Assert.Equal(saved.Subtotal, receipt.Subtotal);
+        Assert.Equal(saved.DeliveryFee, receipt.DeliveryFee);
+        Assert.Equal(saved.Total, receipt.Total);
+        Assert.Equal(receipt.Subtotal + receipt.DeliveryFee, receipt.Total);
+        Assert.Equal(saved.Lines.Sum(l => l.LineTotal), receipt.Lines.Sum(l => l.LineTotal));
+        Assert.Equal("Cave test", receipt.StoreName);
+        Assert.Equal(PaymentMethod.MtnMobileMoney, receipt.PaymentMethod);
+        Assert.Equal(saved.PaidAt, receipt.PaidAt);
+        Assert.Equal(payment.Reference, receipt.TransactionReference);
+    }
+
+    [Fact]
+    public async Task Receipt_is_visible_to_the_client_the_store_of_the_order_and_admins_only()
+    {
+        var (order, client) = await OrderAsync(PaymentMethod.MtnMobileMoney);
+        var payment = await Payments().InitiateAsync(order.Reference, client, Pay(), default);
+        await Payments().HandleWebhookAsync("fake", Webhook(payment.Reference, "Succeeded", order.Total), "ok", default);
+        var storeOwner = await Fresh().Stores.Where(s => s.Id == order.StoreId).Select(s => s.OwnerId).SingleAsync();
+        var (other, otherClient) = await OrderAsync(PaymentMethod.MtnMobileMoney);
+        var otherStoreOwner = await Fresh().Stores.Where(s => s.Id == other.StoreId).Select(s => s.OwnerId).SingleAsync();
+
+        Assert.NotNull(await OrderReceipts.LoadAsync(Fresh(), order.Reference, new ReceiptViewer(storeOwner, false, true, false), default));
+        Assert.NotNull(await OrderReceipts.LoadAsync(Fresh(), order.Reference, new ReceiptViewer(Guid.NewGuid(), true, false, false), default));
+
+        foreach (var stranger in new[]
+        {
+            new ReceiptViewer(otherClient, false, false, true), // un autre client
+            new ReceiptViewer(otherStoreOwner, false, true, false), // un autre magasin
+            new ReceiptViewer(storeOwner, false, false, true), // le gérant, mais sans le rôle magasin
+        })
+        {
+            var error = await Assert.ThrowsAsync<ApiException>(() => OrderReceipts.LoadAsync(Fresh(), order.Reference, stranger, default));
+            Assert.Equal(404, error.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Receipt_is_not_available_before_payment()
+    {
+        var (order, client) = await OrderAsync(PaymentMethod.MtnMobileMoney);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() =>
+            OrderReceipts.LoadAsync(Fresh(), order.Reference, new ReceiptViewer(client, false, false, true), default));
+
+        Assert.Equal("receipt_not_available", error.Code);
+    }
+
+    [Fact]
+    public async Task Cash_order_receipt_is_available_once_delivered_without_transaction_reference()
+    {
+        var (order, client) = await OrderAsync(PaymentMethod.CashOnDelivery); // livreur accepté : en préparation
+        foreach (var step in new[] { OrderStatus.InDelivery, OrderStatus.Delivered })
+        {
+            await Orders().TransitionAsync(order.Reference, step, null, _ => true, default);
+        }
+
+        var receipt = await OrderReceipts.LoadAsync(Fresh(), order.Reference, new ReceiptViewer(client, false, false, true), default);
+
+        Assert.Equal(PaymentMethod.CashOnDelivery, receipt.PaymentMethod);
+        Assert.Null(receipt.TransactionReference);
+        Assert.Equal(order.Total, receipt.Total);
+    }
+
     // ---------- Notch Pay ----------
 
     [Fact]
