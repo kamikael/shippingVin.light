@@ -582,6 +582,173 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("api.shippingVin.light.Drivers.CashRemittance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<double>("Amount")
+                        .HasPrecision(10)
+                        .HasColumnType("REAL")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DriverId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("driver_id");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("received_at");
+
+                    b.Property<Guid>("ReceivedById")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("received_by_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cash_remittances");
+
+                    b.HasIndex("ReceivedById")
+                        .HasDatabaseName("ix_cash_remittances_received_by_id");
+
+                    b.HasIndex("DriverId", "ReceivedAt")
+                        .HasDatabaseName("ix_cash_remittances_driver_id_received_at");
+
+                    b.ToTable("cash_remittances", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cash_remittances_amount_positive", "amount > 0");
+                        });
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Drivers.Driver", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<double>("CashToRemit")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(10)
+                        .HasColumnType("REAL")
+                        .HasDefaultValue(0.0)
+                        .HasColumnName("cash_to_remit");
+
+                    b.Property<Guid>("CityId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("city_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DeliveriesCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("deliveries_count");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_available");
+
+                    b.Property<bool>("IsOnMission")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_on_mission");
+
+                    b.Property<string>("PhotoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("photo_url");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime?>("ValidatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("validated_at");
+
+                    b.Property<int>("Vehicle")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("vehicle");
+
+                    b.HasKey("Id")
+                        .HasName("pk_drivers");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_drivers_user_id");
+
+                    b.HasIndex("CityId", "Status", "IsAvailable")
+                        .HasDatabaseName("ix_drivers_city_id_status_is_available");
+
+                    b.ToTable("drivers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_drivers_cash_to_remit", "cash_to_remit >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Drivers.DriverDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DriverId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("driver_id");
+
+                    b.Property<string>("FileUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("file_url");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_driver_documents");
+
+                    b.HasIndex("DriverId", "Type")
+                        .IsUnique()
+                        .HasDatabaseName("ix_driver_documents_driver_id_type");
+
+                    b.ToTable("driver_documents", (string)null);
+                });
+
             modelBuilder.Entity("api.shippingVin.light.Offers.StoreOffer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1417,6 +1584,60 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                     b.Navigation("City");
                 });
 
+            modelBuilder.Entity("api.shippingVin.light.Drivers.CashRemittance", b =>
+                {
+                    b.HasOne("api.shippingVin.light.Drivers.Driver", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_remittances_drivers_driver_id");
+
+                    b.HasOne("api.shippingVin.light.Data.Identity.AppUser", "ReceivedBy")
+                        .WithMany()
+                        .HasForeignKey("ReceivedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_remittances_users_received_by_id");
+
+                    b.Navigation("Driver");
+
+                    b.Navigation("ReceivedBy");
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Drivers.Driver", b =>
+                {
+                    b.HasOne("api.shippingVin.light.Cities.City", "City")
+                        .WithMany()
+                        .HasForeignKey("CityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_drivers_cities_city_id");
+
+                    b.HasOne("api.shippingVin.light.Data.Identity.AppUser", "User")
+                        .WithOne()
+                        .HasForeignKey("api.shippingVin.light.Drivers.Driver", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_drivers_users_user_id");
+
+                    b.Navigation("City");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Drivers.DriverDocument", b =>
+                {
+                    b.HasOne("api.shippingVin.light.Drivers.Driver", "Driver")
+                        .WithMany("Documents")
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_driver_documents_drivers_driver_id");
+
+                    b.Navigation("Driver");
+                });
+
             modelBuilder.Entity("api.shippingVin.light.Offers.StoreOffer", b =>
                 {
                     b.HasOne("api.shippingVin.light.Data.Identity.AppUser", "ReviewedBy")
@@ -1446,11 +1667,11 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .IsRequired()
                         .HasConstraintName("fk_orders_users_client_id");
 
-                    b.HasOne("api.shippingVin.light.Data.Identity.AppUser", "Driver")
+                    b.HasOne("api.shippingVin.light.Drivers.Driver", "Driver")
                         .WithMany()
                         .HasForeignKey("DriverId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_orders_users_driver_id");
+                        .HasConstraintName("fk_orders_drivers_driver_id");
 
                     b.HasOne("api.shippingVin.light.Stores.Store", "Store")
                         .WithMany()
@@ -1588,6 +1809,11 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_store_opening_hours_stores_store_id");
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Drivers.Driver", b =>
+                {
+                    b.Navigation("Documents");
                 });
 
             modelBuilder.Entity("api.shippingVin.light.Orders.Order", b =>

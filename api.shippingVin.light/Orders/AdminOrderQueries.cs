@@ -62,7 +62,7 @@ public static class AdminOrderQueries
             .Take(pageSize)
             .Include(o => o.Client)
             .Include(o => o.Store).ThenInclude(s => s.City)
-            .Include(o => o.Driver)
+            .Include(o => o.Driver).ThenInclude(d => d!.User)
             .Include(o => o.Payments)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
@@ -75,7 +75,7 @@ public static class AdminOrderQueries
         var order = await db.Orders.AsNoTracking()
             .Include(o => o.Client)
             .Include(o => o.Store).ThenInclude(s => s.City)
-            .Include(o => o.Driver)
+            .Include(o => o.Driver).ThenInclude(d => d!.User)
             .Include(o => o.Lines)
             .Include(o => o.Payments).ThenInclude(p => p.RefundedBy)
             .AsSplitQuery()
@@ -134,7 +134,7 @@ public static class AdminOrderQueries
         StoreOrderQueries.ShortName(o.Client.FullName),
         o.Store.Name,
         o.Store.City.Name,
-        o.Driver is null ? null : StoreOrderQueries.ShortName(o.Driver.FullName),
+        o.Driver is null ? null : StoreOrderQueries.ShortName(o.Driver.User.FullName),
         o.Total,
         o.PaymentMethod,
         PaymentStatusOf(o),

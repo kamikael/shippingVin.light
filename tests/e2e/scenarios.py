@@ -51,6 +51,22 @@ def register(name):
     return r['accessToken'], r['user']['id']
 
 
+def register_driver(name):
+    """« Devenir livreur » par l'API, puis validé et disponible dans la base de test (validation admin : page A3)."""
+    s, cities = call('GET', 'cities')
+    douala = next(c['id'] for c in cities if c['name'] == 'Douala')
+    n = random.randint(1000000, 9999999)
+    s, r = call('POST', 'driver/register', body={'fullName': name, 'phoneNumber': f'+23769{n}', 'email': f'livreur{n}@test.local',
+                                                 'dateOfBirth': '1990-01-01', 'password': PW, 'cityId': douala, 'vehicle': 'Motorbike',
+                                                 'acceptTerms': True})
+    ok(s == 201, f'inscription livreur : {s} {r}')
+    s, me = call('GET', 'driver/me', r['accessToken'])
+    ok(s == 200 and me['status'] == 'Pending', f'profil livreur : {s} {me}')
+    with db() as c:
+        c.execute('update drivers set status = 2, is_available = 1 where id = ? or upper(id) = upper(?)', (me['id'], me['id']))
+        return c.execute('select id from drivers where upper(id) = upper(?)', (me['id'],)).fetchone()['id']
+
+
 def db():
     c = sqlite3.connect(DB, timeout=30)
     c.row_factory = sqlite3.Row
@@ -85,7 +101,7 @@ def driver_accepts(ref, driver_id, momo):
         if not momo:
             new = 4 if isinstance(st, int) else 'Preparing'
         c.execute('update orders set status=?, driver_accepted_at=?, driver_id=?, version=version+1, updated_at=? where reference=?',
-                  (new, now, driver_id.upper(), now, ref))
+                  (new, now, driver_id, now, ref))
 
 
 def webhook(ref, status, amount, signature=None):
@@ -126,7 +142,7 @@ def scenario(name):
 store_token, _ = login('plateau@demo.boitexpress.cm')
 client_token, client_id = login('client@demo.boitexpress.cm')
 client2_token, _ = register('Client Deux')
-_, driver_id = register('Livreur Test')
+driver_id = register_driver('Livreur Test')
 s, me = call('GET', 'store/me', store_token)
 store_id = me['id']
 call('PUT', 'store/me/opening-hours', store_token,

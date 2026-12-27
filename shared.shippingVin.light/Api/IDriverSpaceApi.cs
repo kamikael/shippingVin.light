@@ -1,0 +1,38 @@
+using Refit;
+using shared.shippingVin.light.Constants;
+using shared.shippingVin.light.Contracts.Auth;
+using shared.shippingVin.light.Contracts.Drivers;
+
+namespace shared.shippingVin.light.Api;
+
+/// <summary>Client Refit de l'espace livreur (app mobile, rôle Livreur).</summary>
+public interface IDriverSpaceApi
+{
+    /// <summary>« Devenir livreur » : crée le compte (connecté directement), en attente de validation.</summary>
+    [Post("/" + ApiRoutes.DriverSpace.Register)]
+    Task<AuthResponse> RegisterAsync([Body] RegisterDriverRequest request, CancellationToken cancellationToken = default);
+
+    [Get("/" + ApiRoutes.DriverSpace.Me)]
+    [Headers("Authorization: Bearer")]
+    Task<DriverProfileResponse> GetMeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Dépose (ou remplace) un document : envoyer d'abord le fichier via IFilesApi (catégorie DriverDocument).</summary>
+    [Post("/" + ApiRoutes.DriverSpace.Documents)]
+    [Headers("Authorization: Bearer")]
+    Task<DriverProfileResponse> SubmitDocumentAsync([Body] SubmitDriverDocumentRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Photo du livreur : envoyer d'abord l'image via IFilesApi (catégorie Profile).</summary>
+    [Put("/" + ApiRoutes.DriverSpace.Photo)]
+    [Headers("Authorization: Bearer")]
+    Task<DriverProfileResponse> SetPhotoAsync([Body] SetDriverPhotoRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Interrupteur « disponible » : seulement un livreur validé (sinon 409 « driver_not_active »).</summary>
+    [Put("/" + ApiRoutes.DriverSpace.Availability)]
+    [Headers("Authorization: Bearer")]
+    Task<DriverSummaryResponse> SetAvailabilityAsync([Body] SetDriverAvailabilityRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Tuiles « Livrées aujourd'hui » et « Espèces à reverser ».</summary>
+    [Get("/" + ApiRoutes.DriverSpace.Summary)]
+    [Headers("Authorization: Bearer")]
+    Task<DriverSummaryResponse> GetSummaryAsync(CancellationToken cancellationToken = default);
+}

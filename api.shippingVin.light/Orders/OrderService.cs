@@ -173,7 +173,7 @@ public sealed class OrderService(
     }
 
     /// <summary>
-    /// « Confirmer la remise » par le livreur de la commande : livrée. Paiement à la livraison : le paiement en espèces
+    /// « Confirmer la remise » par le livreur de la commande (Driver.Id) : livrée. Paiement à la livraison : le paiement en espèces
     /// est enregistré (réussi) et s'ajoute aux espèces que ce livreur doit reverser. Autre livreur : 404.
     /// </summary>
     public Task<Order> ConfirmDeliveryAsync(string reference, Guid driverId, CancellationToken cancellationToken) =>
@@ -188,14 +188,26 @@ public sealed class OrderService(
             expectedFrom: OrderStatus.Preparing, notifyReason: null, cancellationToken);
 
     /// <summary>
-    /// Un livreur de la ville du magasin accepte la mission : Mobile Money → en attente de paiement (« Payer maintenant ») ;
-    /// paiement à la livraison → en préparation directement. Commande d'une autre ville : 404.
+    /// Un livreur accepte la mission : seulement validé, disponible et de la ville du magasin (sinon 409, ou 404 pour une
+    /// autre ville). Mobile Money → en attente de paiement (« Payer maintenant ») ; paiement à la livraison → en préparation.
     /// </summary>
-    public async Task<Order> AcceptByDriverAsync(string reference, Guid driverId, Guid driverCityId, CancellationToken cancellationToken)
+    public async Task<Order> AcceptByDriverAsync(string reference, Guid driverId, CancellationToken cancellationToken)
     {
+        var driver = await db.Drivers.AsNoTracking().SingleOrDefaultAsync(d => d.Id == driverId, cancellationToken)
+            ?? throw ApiException.NotFound("Livreur introuvable.", "driver_not_found");
+        if (driver.Status != DriverStatus.Active)
+        {
+            throw ApiException.Conflict("Votre compte livreur n'est pas encore validé : vous ne pouvez pas prendre de mission.", "driver_not_active");
+        }
+
+        if (!driver.IsAvailable)
+        {
+            throw ApiException.Conflict("Passez « disponible » pour prendre une mission.", "driver_unavailable");
+        }
+
         var order = await TransitionCoreAsync(reference,
             o => OrderStateMachine.IsMobileMoney(o.PaymentMethod) ? OrderStatus.AwaitingPayment : OrderStatus.Preparing,
-            null, o => o.Store.CityId == driverCityId, expectedFrom: OrderStatus.AcceptedByStore,
+            null, o => o.Store.CityId == driver.CityId, expectedFrom: OrderStatus.AcceptedByStore,
             notifyReason: null, cancellationToken, driverId);
         logger.OrderAcceptedByDriver(reference, order.Status.ToString());
         return order;
@@ -358,7 +370,13 @@ public sealed class OrderService(
                 case OrderStatus.AwaitingPayment:
                 case OrderStatus.Preparing when from == OrderStatus.AcceptedByStore: // livreur trouvé (paiement à la livraison)
                     order.DriverAcceptedAt = now;
-                    order.DriverId = driverId ?? order.DriverId;
+                    if (driverId is { } acceptedBy)
+                    {
+                        order.DriverId = acceptedBy;
+                        await db.Drivers.Where(d => d.Id == acceptedBy).ExecuteUpdateAsync(u => u
+                            .SetProperty(d => d.IsOnMission, true).SetProperty(d => d.UpdatedAt, now), cancellationToken);
+                    }
+
                     break;
                 case OrderStatus.Paid:
                     order.PaidAt = now;
@@ -366,6 +384,13 @@ public sealed class OrderService(
                 case OrderStatus.Delivered:
                     order.DeliveredAt = now;
                     order.PaidAt ??= now; // paiement à la livraison : encaissé à la remise
+                    if (order.Driver is { } deliveredBy)
+                    {
+                        deliveredBy.DeliveriesCount++;
+                        deliveredBy.IsOnMission = false;
+                        deliveredBy.CashToRemit += OrderStateMachine.CashToCollect(order); // espèces à reverser
+                    }
+
                     if (OrderStateMachine.CashToCollect(order) is > 0 and var cash)
                     {
                         // Espèces encaissées par le livreur : le paiement est enregistré, et compte dans ses espèces à reverser.
@@ -386,6 +411,11 @@ public sealed class OrderService(
                     break;
             }
 
+            if (OrderStateMachine.ReleasesStock(to) && order.Driver is { } released)
+            {
+                released.IsOnMission = false; // commande arrêtée : le livreur est libéré
+            }
+
             if (OrderStateMachine.ReleasesStock(to))
             {
                 foreach (var line in order.Lines)
@@ -401,6 +431,7 @@ public sealed class OrderService(
             if (order.DriverId is not null && order.Driver is null)
             {
                 await db.Entry(order).Reference(o => o.Driver).LoadAsync(cancellationToken); // livreur qui vient d'accepter
+                await db.Entry(order.Driver!).Reference(d => d.User).LoadAsync(cancellationToken);
             }
 
             return (order, from);
@@ -415,7 +446,7 @@ public sealed class OrderService(
         db.Orders
             .Include(o => o.Lines)
             .Include(o => o.Store)
-            .Include(o => o.Driver)
+            .Include(o => o.Driver).ThenInclude(d => d!.User)
             .Include(o => o.Payments)
             .AsSplitQuery()
             .SingleOrDefaultAsync(o => o.Reference == reference, cancellationToken);
@@ -423,10 +454,22 @@ public sealed class OrderService(
     private Task NotifyAsync(Order order, OrderStatus? previous, string? reason, CancellationToken cancellationToken) =>
         NotifyAsync(order, order.Store, previous, reason, cancellationToken);
 
-    private Task NotifyAsync(Order order, Store store, OrderStatus? previous, string? reason, CancellationToken cancellationToken) =>
-        notifier.NotifyAsync(
-            new OrderChange(order, previous, reason, store.Id, store.Name, store.Address, store.CityId, time.GetUtcNow().UtcDateTime),
+    private async Task NotifyAsync(Order order, Store store, OrderStatus? previous, string? reason, CancellationToken cancellationToken)
+    {
+        // Mission proposée (ou retirée) : seulement aux livreurs validés et disponibles de la ville du magasin.
+        IReadOnlyList<Guid> missionDrivers = [];
+        if (previous is not null && (order.Status == OrderStatus.AcceptedByStore) != (previous == OrderStatus.AcceptedByStore))
+        {
+            missionDrivers = await db.Drivers.AsNoTracking()
+                .Where(d => d.CityId == store.CityId && d.Status == DriverStatus.Active && d.IsAvailable)
+                .Select(d => d.UserId)
+                .ToListAsync(cancellationToken);
+        }
+
+        await notifier.NotifyAsync(
+            new OrderChange(order, previous, reason, store.Id, store.Name, store.Address, store.CityId, time.GetUtcNow().UtcDateTime, missionDrivers),
             cancellationToken);
+    }
 
     /// <summary>
     /// « Me localiser » après la commande (écran 11b) : remplace la position et le repère de toutes les lignes tant que

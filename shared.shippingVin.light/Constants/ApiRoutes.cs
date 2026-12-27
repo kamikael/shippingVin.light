@@ -137,7 +137,18 @@ public static class ApiRoutes
     public static class DriverSpace
     {
         public const string Base = Root + "/driver";
-        public const string Availability = Base + "/availability";
+
+        /// <summary>« Devenir livreur » (anonyme) : compte livreur en attente de validation.</summary>
+        public const string Register = Base + "/register";
+        public const string Me = Base + "/me";
+        public const string Documents = Me + "/documents";
+        public const string Photo = Me + "/photo";
+
+        /// <summary>Tuiles « Livrées aujourd'hui » et « Espèces à reverser ».</summary>
+        public const string Summary = Me + "/summary";
+
+        /// <summary>Interrupteur de l'écran Missions.</summary>
+        public const string Availability = Me + "/availability";
         public const string Location = Base + "/location";
         public const string Missions = Base + "/missions";
         public const string MissionById = Missions + "/{id}";

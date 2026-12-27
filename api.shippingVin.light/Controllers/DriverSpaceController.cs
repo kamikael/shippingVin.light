@@ -1,0 +1,56 @@
+using api.shippingVin.light.Auth;
+using api.shippingVin.light.Drivers;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using shared.shippingVin.light.Constants;
+using shared.shippingVin.light.Contracts.Auth;
+using shared.shippingVin.light.Contracts.Drivers;
+
+namespace api.shippingVin.light.Controllers;
+
+/// <summary>Espace livreur : inscription, documents, photo, interrupteur « disponible », tuiles de l'écran Missions.</summary>
+[ApiController]
+[Authorize(Roles = AppRoles.Driver)]
+[Produces("application/json")]
+[Tags("Espace livreur")]
+public sealed class DriverSpaceController(DriverService drivers, TokenService tokens) : ControllerBase
+{
+    /// <summary>« Devenir livreur », étape 1 : crée le compte (rôle Livreur) en attente de validation ; connecté directement.</summary>
+    [HttpPost(ApiRoutes.DriverSpace.Register)]
+    [AllowAnonymous]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AuthResponse>> Register(RegisterDriverRequest request, CancellationToken cancellationToken)
+    {
+        var user = await drivers.RegisterAsync(request, cancellationToken);
+        return CreatedAtAction(nameof(GetMe), null, await tokens.IssueAsync(user, cancellationToken));
+    }
+
+    /// <summary>Profil : statut de validation, motif d'un refus, documents envoyés (sans les fichiers) et manquants.</summary>
+    [HttpGet(ApiRoutes.DriverSpace.Me)]
+    public Task<DriverProfileResponse> GetMe(CancellationToken cancellationToken) =>
+        drivers.ProfileAsync(User.GetUserId(), cancellationToken);
+
+    /// <summary>Étape 2 : CNI, permis, carte grise (fichier privé, catégorie DriverDocument). Remplace le précédent.</summary>
+    [HttpPost(ApiRoutes.DriverSpace.Documents)]
+    public Task<DriverProfileResponse> SubmitDocument(SubmitDriverDocumentRequest request, CancellationToken cancellationToken) =>
+        drivers.SubmitDocumentAsync(User.GetUserId(), request, cancellationToken);
+
+    /// <summary>Étape 2 : « Votre photo (visage bien visible) » (catégorie Profile).</summary>
+    [HttpPut(ApiRoutes.DriverSpace.Photo)]
+    public Task<DriverProfileResponse> SetPhoto(SetDriverPhotoRequest request, CancellationToken cancellationToken) =>
+        drivers.SetPhotoAsync(User.GetUserId(), request.PhotoUrl, cancellationToken);
+
+    /// <summary>Interrupteur de l'écran Missions : seuls les livreurs validés et disponibles reçoivent des missions.</summary>
+    [HttpPut(ApiRoutes.DriverSpace.Availability)]
+    [ProducesResponseType<DriverSummaryResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<DriverSummaryResponse> SetAvailability(SetDriverAvailabilityRequest request, CancellationToken cancellationToken) =>
+        drivers.SetAvailabilityAsync(User.GetUserId(), request.IsAvailable, cancellationToken);
+
+    /// <summary>Tuiles « Livrées aujourd'hui » et « Espèces à reverser ».</summary>
+    [HttpGet(ApiRoutes.DriverSpace.Summary)]
+    public Task<DriverSummaryResponse> GetSummary(CancellationToken cancellationToken) =>
+        drivers.SummaryAsync(User.GetUserId(), cancellationToken);
+}

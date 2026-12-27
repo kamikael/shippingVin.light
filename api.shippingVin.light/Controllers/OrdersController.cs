@@ -116,7 +116,7 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
         return await db.Orders.AsNoTracking()
             .Include(o => o.Lines)
             .Include(o => o.Store)
-            .Include(o => o.Driver)
+            .Include(o => o.Driver).ThenInclude(d => d!.User)
             .Include(o => o.Payments)
             .AsSplitQuery()
             .SingleOrDefaultAsync(o => o.Reference == reference && o.ClientId == clientId, cancellationToken)

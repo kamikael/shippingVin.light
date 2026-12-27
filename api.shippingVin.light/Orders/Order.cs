@@ -31,7 +31,7 @@ public class Order : BaseEntity
 
     /// <summary>Livreur qui a accepté la mission (null tant qu'aucun livreur n'a accepté).</summary>
     public Guid? DriverId { get; set; }
-    public AppUser? Driver { get; set; }
+    public Drivers.Driver? Driver { get; set; }
 
     public OrderStatus Status { get; set; } = OrderStatus.Placed;
 

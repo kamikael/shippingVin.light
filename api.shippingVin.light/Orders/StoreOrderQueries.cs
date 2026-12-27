@@ -46,7 +46,7 @@ public static class StoreOrderQueries
         var order = await db.Orders.AsNoTracking()
             .Include(o => o.Lines).ThenInclude(l => l.Product)
             .Include(o => o.Client)
-            .Include(o => o.Driver)
+            .Include(o => o.Driver).ThenInclude(d => d!.User)
             .Include(o => o.Store).ThenInclude(s => s.City)
             .AsSplitQuery()
             .SingleOrDefaultAsync(o => o.Reference == reference && o.StoreId == storeId, cancellationToken)
@@ -109,7 +109,7 @@ public static class StoreOrderQueries
     {
         var orders = await query
             .Include(o => o.Lines)
-            .Include(o => o.Driver)
+            .Include(o => o.Driver).ThenInclude(d => d!.User)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
         return orders.Select(o => Summary(o, withStock: false)).ToList();
@@ -126,6 +126,6 @@ public static class StoreOrderQueries
         o.Lines.OrderBy(l => l.ProductName)
             .Select(l => new StoreOrderLineResponse(l.ProductId, l.ProductName, l.Quantity, l.UnitPrice, l.LineTotal, withStock ? l.Product.Stock : null))
             .ToList(),
-        o.Driver is null ? null : ShortName(o.Driver.FullName),
+        o.Driver is null ? null : ShortName(o.Driver.User.FullName),
         o.PaidAt);
 }

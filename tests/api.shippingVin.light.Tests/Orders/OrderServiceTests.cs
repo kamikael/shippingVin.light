@@ -539,7 +539,7 @@ public sealed class OrderServiceTests : IDisposable
         Assert.False(OrderStateMachine.CanPay(order.Status));
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
 
-        var found = await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default);
+        var found = await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), default);
 
         Assert.Equal(OrderStatus.AwaitingPayment, found.Status);
         Assert.NotNull(found.DriverAcceptedAt);
@@ -555,7 +555,7 @@ public sealed class OrderServiceTests : IDisposable
         var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.CashOnDelivery, (wine, 1)), default);
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
 
-        var found = await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default);
+        var found = await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), default);
 
         Assert.Equal(OrderStatus.Preparing, found.Status);
         Assert.False(found.ToClientResponse().CanPay);
@@ -575,7 +575,7 @@ public sealed class OrderServiceTests : IDisposable
 
         // Sans livreur, la commande ne peut pas passer en attente de paiement.
         var driverId = await DriverIdAsync();
-        var early = await Assert.ThrowsAsync<ApiException>(() => Service().AcceptByDriverAsync(order.Reference, driverId, CityConfiguration.DoualaId, default));
+        var early = await Assert.ThrowsAsync<ApiException>(() => Service().AcceptByDriverAsync(order.Reference, driverId, default));
         Assert.Equal("invalid_transition", early.Code);
         Assert.Equal(OrderStatus.Placed, (await Fresh().Orders.SingleAsync(o => o.Reference == order.Reference)).Status);
     }
@@ -588,9 +588,9 @@ public sealed class OrderServiceTests : IDisposable
         var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
 
-        var driverId = await DriverIdAsync();
+        var driverId = await DriverIdAsync(CityConfiguration.YaoundeId);
         var error = await Assert.ThrowsAsync<ApiException>(() =>
-            Service().AcceptByDriverAsync(order.Reference, driverId, CityConfiguration.YaoundeId, default));
+            Service().AcceptByDriverAsync(order.Reference, driverId, default));
 
         Assert.Equal(404, error.StatusCode);
     }
@@ -602,7 +602,7 @@ public sealed class OrderServiceTests : IDisposable
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
         var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
         await Service(OpenNow).AcceptByStoreAsync(order.Reference, store.Id, default);
-        var awaiting = (await Service(OpenNow.AddMinutes(3)).AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default)).ToClientResponse();
+        var awaiting = (await Service(OpenNow.AddMinutes(3)).AcceptByDriverAsync(order.Reference, await DriverIdAsync(), default)).ToClientResponse();
 
         Assert.Equal([OrderStatus.Placed, OrderStatus.AcceptedByStore, OrderStatus.AwaitingPayment], awaiting.History.Select(h => h.Status));
         Assert.Equal("En recherche de livreur", awaiting.History[1].Label);
@@ -626,7 +626,7 @@ public sealed class OrderServiceTests : IDisposable
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
         var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
-        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default);
+        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), default);
         await Service().TransitionAsync(order.Reference, OrderStatus.InDelivery, null, _ => true, default);
 
         await Service().TransitionAsync(order.Reference, OrderStatus.Delivered, null, _ => true, default);
@@ -648,7 +648,7 @@ public sealed class OrderServiceTests : IDisposable
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
         var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
-        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default); // attente du paiement
+        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), default); // attente du paiement
 
         var early = await Assert.ThrowsAsync<ApiException>(() => Service().MarkReadyAsync(order.Reference, store.Id, default));
         Assert.Equal("invalid_transition", early.Code);
@@ -676,7 +676,7 @@ public sealed class OrderServiceTests : IDisposable
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
         var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
-        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default); // à préparer
+        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), default); // à préparer
 
         Assert.Equal(404, (await Assert.ThrowsAsync<ApiException>(() => Service().MarkReadyAsync(order.Reference, other.Id, default))).StatusCode);
         Assert.Equal(404, (await Assert.ThrowsAsync<ApiException>(() => StoreOrderQueries.DetailAsync(Fresh(), other.Id, order.Reference, default))).StatusCode);
@@ -734,7 +734,7 @@ public sealed class OrderServiceTests : IDisposable
         var waiting = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
         var sold = await Service().CreateAsync(client.Id, Request(store, (wine, 2)), default);
         await Service().AcceptByStoreAsync(sold.Reference, store.Id, default);
-        await Service().AcceptByDriverAsync(sold.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default); // à la livraison : à préparer
+        await Service().AcceptByDriverAsync(sold.Reference, await DriverIdAsync(), default); // à la livraison : à préparer
         var refused = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
         await Service().RejectByStoreAsync(refused.Reference, store.Id, OrderRejectionReason.OutOfStock, null, default);
 
@@ -759,7 +759,7 @@ public sealed class OrderServiceTests : IDisposable
         var driverId = await DriverIdAsync();
         var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.CashOnDelivery, (wine, 2)), default);
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
-        var preparing = await Service().AcceptByDriverAsync(order.Reference, driverId, CityConfiguration.DoualaId, default);
+        var preparing = await Service().AcceptByDriverAsync(order.Reference, driverId, default);
         Assert.Equal(OrderStatus.Preparing, preparing.Status); // jamais d'attente de paiement (écran 10)
         Assert.Equal(0, (await api.shippingVin.light.Payments.CashPayments.ForDriverAsync(Fresh(), driverId, default)).ToRemit);
         await Service().TransitionAsync(order.Reference, OrderStatus.InDelivery, null, _ => true, default);
@@ -775,7 +775,7 @@ public sealed class OrderServiceTests : IDisposable
         Assert.NotNull(payment.ConfirmedAt);
         var cash = await api.shippingVin.light.Payments.CashPayments.ForDriverAsync(Fresh(), driverId, default);
         Assert.Equal(17_000, cash.ToRemit);
-        Assert.Equal(1, cash.Orders);
+        Assert.Equal(1, cash.Deliveries);
         Assert.Equal(17_000, Assert.Single(await api.shippingVin.light.Payments.CashPayments.AllDriversAsync(Fresh(), default)).ToRemit); // A3
     }
 
@@ -787,7 +787,7 @@ public sealed class OrderServiceTests : IDisposable
         var driverId = await DriverIdAsync();
         var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
-        await Service().AcceptByDriverAsync(order.Reference, driverId, CityConfiguration.DoualaId, default);
+        await Service().AcceptByDriverAsync(order.Reference, driverId, default);
         foreach (var step in new[] { OrderStatus.Paid, OrderStatus.Preparing, OrderStatus.InDelivery })
         {
             await Service().TransitionAsync(order.Reference, step, null, _ => true, default);
@@ -807,7 +807,7 @@ public sealed class OrderServiceTests : IDisposable
         var driverId = await DriverIdAsync();
         var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.CashOnDelivery, (wine, 1)), default);
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
-        await Service().AcceptByDriverAsync(order.Reference, driverId, CityConfiguration.DoualaId, default);
+        await Service().AcceptByDriverAsync(order.Reference, driverId, default);
 
         var early = await Assert.ThrowsAsync<ApiException>(() => Service().ConfirmDeliveryAsync(order.Reference, driverId, default));
         Assert.Equal("invalid_transition", early.Code); // pas encore partie du magasin
@@ -845,7 +845,7 @@ public sealed class OrderServiceTests : IDisposable
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
         var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
-        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default);
+        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), default);
 
         var changed = await Service().ChangePaymentMethodAsync(order.Reference, client.Id, PaymentMethod.CashOnDelivery, default);
 
@@ -865,7 +865,7 @@ public sealed class OrderServiceTests : IDisposable
         var changed = await Service().ChangePaymentMethodAsync(order.Reference, client.Id, PaymentMethod.OrangeMoney, default);
         Assert.Equal(OrderStatus.AcceptedByStore, changed.Status);
 
-        var found = await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default);
+        var found = await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), default);
         Assert.Equal(OrderStatus.AwaitingPayment, found.Status); // le livreur accepte : paiement demandé
     }
 
@@ -876,7 +876,7 @@ public sealed class OrderServiceTests : IDisposable
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
         var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.CashOnDelivery, (wine, 1)), default);
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
-        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default); // en préparation
+        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), default); // en préparation
 
         var error = await Assert.ThrowsAsync<ApiException>(() =>
             Service().ChangePaymentMethodAsync(order.Reference, client.Id, PaymentMethod.MtnMobileMoney, default));
@@ -944,7 +944,7 @@ public sealed class OrderServiceTests : IDisposable
         var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
         var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
         await Service(OpenNow).AcceptByStoreAsync(order.Reference, store.Id, default);
-        await Service(OpenNow.AddMinutes(2)).AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default);
+        await Service(OpenNow.AddMinutes(2)).AcceptByDriverAsync(order.Reference, await DriverIdAsync(), default);
 
         Assert.Equal(0, await Service(OpenNow.AddMinutes(16)).ExpireDueAsync(default));
         Assert.Equal(1, await Service(OpenNow.AddMinutes(17)).ExpireDueAsync(default));
@@ -1056,10 +1056,15 @@ public sealed class OrderServiceTests : IDisposable
     }
 
     /// <summary>Livreur de Douala (compte réel : DriverId est une clé étrangère).</summary>
-    private async Task<Guid> DriverIdAsync()
+    /// <summary>Livreur validé et disponible (Douala par défaut) : renvoie Driver.Id.</summary>
+    private async Task<Guid> DriverIdAsync(Guid? cityId = null, DriverStatus status = DriverStatus.Active, bool available = true)
     {
-        var driver = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Livreur", PhoneNumber = "+2376" + Random.Shared.Next(10000000, 99999999), CityId = CityConfiguration.DoualaId };
-        _db.Users.Add(driver);
+        var user = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Livreur", PhoneNumber = "+2376" + Random.Shared.Next(10000000, 99999999) };
+        var driver = new api.shippingVin.light.Drivers.Driver
+        {
+            User = user, CityId = cityId ?? CityConfiguration.DoualaId, Vehicle = VehicleType.Motorbike, Status = status, IsAvailable = available,
+        };
+        _db.Drivers.Add(driver);
         await _db.SaveChangesAsync();
         return driver.Id;
     }

@@ -8,6 +8,7 @@ using shared.shippingVin.light.Contracts.Cities;
 using shared.shippingVin.light.Contracts.Common;
 using shared.shippingVin.light.Contracts.Files;
 using shared.shippingVin.light.Contracts.Offers;
+using shared.shippingVin.light.Contracts.Drivers;
 using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Contracts.Payments;
 using shared.shippingVin.light.Contracts.Products;
@@ -91,6 +92,15 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(StoreOrderDetailResponse))]
 [JsonSerializable(typeof(StoreDashboardResponse))]
 [JsonSerializable(typeof(AdminOrdersResponse))]
+[JsonSerializable(typeof(RegisterDriverRequest))]
+[JsonSerializable(typeof(SubmitDriverDocumentRequest))]
+[JsonSerializable(typeof(SetDriverPhotoRequest))]
+[JsonSerializable(typeof(SetDriverAvailabilityRequest))]
+[JsonSerializable(typeof(DriverProfileResponse))]
+[JsonSerializable(typeof(DriverSummaryResponse))]
+[JsonSerializable(typeof(AdminDriversResponse))]
+[JsonSerializable(typeof(AdminDriverDetailResponse))]
+[JsonSerializable(typeof(RejectDriverRequest))]
 [JsonSerializable(typeof(AdminOrderDetailResponse))]
 [JsonSerializable(typeof(PagedResponse<OrderSummaryResponse>))]
 // Produits

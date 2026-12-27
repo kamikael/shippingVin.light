@@ -556,7 +556,11 @@ public sealed class PaymentServiceTests : IDisposable
     private async Task<(Order Order, Guid ClientId)> OrderAsync(PaymentMethod method, bool driverAccepted = true)
     {
         var client = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Client", CityId = CityConfiguration.DoualaId };
-        var driver = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Livreur", CityId = CityConfiguration.DoualaId };
+        var driver = new api.shippingVin.light.Drivers.Driver
+        {
+            User = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Livreur" },
+            CityId = CityConfiguration.DoualaId, Vehicle = VehicleType.Motorbike, Status = DriverStatus.Active, IsAvailable = true,
+        };
         var store = new Store
         {
             Owner = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Gérant" },
@@ -583,7 +587,7 @@ public sealed class PaymentServiceTests : IDisposable
         await Orders().AcceptByStoreAsync(order.Reference, store.Id, default);
         if (driverAccepted)
         {
-            order = await Orders().AcceptByDriverAsync(order.Reference, driver.Id, CityConfiguration.DoualaId, default);
+            order = await Orders().AcceptByDriverAsync(order.Reference, driver.Id, default);
         }
 
         _notifier.Clear();

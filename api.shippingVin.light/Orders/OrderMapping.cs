@@ -35,7 +35,7 @@ public static class OrderMapping
             PaymentStatusOf(order),
             DeliveryStatusOf(order),
             HistoryOf(order),
-            order.Driver is { } driver ? new OrderDriverResponse(driver.FullName, driver.PhoneNumber ?? string.Empty) : null);
+            order.Driver is { } driver ? new OrderDriverResponse(driver.User.FullName, driver.User.PhoneNumber ?? string.Empty) : null);
     }
 
     /// <summary>

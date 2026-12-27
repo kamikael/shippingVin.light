@@ -12,7 +12,7 @@ namespace api.shippingVin.light.Realtime;
 /// à la connexion, chaque compte rejoint ses groupes :
 /// - tout compte : son groupe utilisateur (le client suit ses commandes, écran 08b) ;
 /// - magasin : le groupe de son magasin (nouvelles commandes, changements) ;
-/// - livreur : le groupe des livreurs de sa ville (missions proposées) ;
+/// - livreur : son groupe utilisateur suffit (missions proposées aux seuls livreurs validés et disponibles de la ville) ;
 /// - admin : le groupe des administrateurs (alertes de paiement).
 /// Un écran de suivi rejoint aussi le groupe de sa commande (<see cref="JoinOrder"/>), seulement si le compte y a droit :
 /// son client, son magasin, son livreur ou un administrateur.
@@ -41,15 +41,6 @@ public sealed class OrdersHub(AppDbContext db) : Hub
             await Groups.AddToGroupAsync(Context.ConnectionId, HubEvents.Groups.Admins); // alertes de paiement
         }
 
-        if (user.IsInRole(AppRoles.Driver))
-        {
-            var cityId = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.CityId).SingleOrDefaultAsync();
-            if (cityId is { } id)
-            {
-                await Groups.AddToGroupAsync(Context.ConnectionId, HubEvents.Groups.CityDrivers(id));
-            }
-        }
-
         await base.OnConnectedAsync();
     }
 
@@ -63,14 +54,14 @@ public sealed class OrdersHub(AppDbContext db) : Hub
         var userId = user.GetUserId();
         var order = await db.Orders.AsNoTracking()
             .Where(o => o.Reference == reference)
-            .Select(o => new { o.ClientId, o.DriverId, StoreOwnerId = o.Store.OwnerId })
+            .Select(o => new { o.ClientId, DriverUserId = (Guid?)o.Driver!.UserId, StoreOwnerId = o.Store.OwnerId })
             .SingleOrDefaultAsync();
 
         var allowed = order is not null
             && (user.IsInRole(AppRoles.Admin)
                 || (user.IsInRole(AppRoles.Client) && order.ClientId == userId)
                 || (user.IsInRole(AppRoles.Store) && order.StoreOwnerId == userId)
-                || (user.IsInRole(AppRoles.Driver) && order.DriverId == userId));
+                || (user.IsInRole(AppRoles.Driver) && order.DriverUserId == userId));
         if (!allowed)
         {
             throw new HubException("Commande introuvable.");

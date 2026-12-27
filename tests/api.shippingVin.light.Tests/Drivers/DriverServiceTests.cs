@@ -1,0 +1,289 @@
+using System.Text.Json;
+using api.shippingVin.light.Auth;
+using api.shippingVin.light.Cities;
+using api.shippingVin.light.Data;
+using api.shippingVin.light.Data.Identity;
+using api.shippingVin.light.Drivers;
+using api.shippingVin.light.Errors;
+using api.shippingVin.light.Orders;
+using api.shippingVin.light.Products;
+using api.shippingVin.light.Realtime;
+using api.shippingVin.light.Settings;
+using api.shippingVin.light.Stores;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using shared.shippingVin.light.Api;
+using shared.shippingVin.light.Contracts.Drivers;
+using shared.shippingVin.light.Contracts.Orders;
+using shared.shippingVin.light.Contracts.Payments;
+using shared.shippingVin.light.Enums;
+
+namespace api.shippingVin.light.Tests.Drivers;
+
+/// <summary>Livreurs : missions réservées aux livreurs validés et disponibles, documents réservés à l'admin, validation, tuiles.</summary>
+public sealed class DriverServiceTests : IDisposable
+{
+    private static readonly DateTimeOffset OpenNow = new(2026, 12, 16, 11, 0, 0, TimeSpan.Zero);
+
+    private readonly string _path = Path.Combine(Path.GetTempPath(), $"drivers-{Guid.NewGuid():N}.db");
+    private readonly List<IDisposable> _disposables = [];
+    private readonly SqliteAppDbContext _db;
+    private readonly Notifier _notifier = new();
+
+    public DriverServiceTests()
+    {
+        _db = NewContext();
+        _db.Database.Migrate();
+    }
+
+    public void Dispose()
+    {
+        foreach (var item in Enumerable.Reverse(_disposables))
+        {
+            item.Dispose();
+        }
+
+        SqliteConnection.ClearAllPools();
+        File.Delete(_path);
+    }
+
+    // ---------- Missions ----------
+
+    [Fact]
+    public async Task Missions_go_only_to_validated_and_available_drivers_of_the_store_city()
+    {
+        var ready = await DriverAsync("Prêt");
+        var unavailable = await DriverAsync("Indisponible", available: false);
+        var pending = await DriverAsync("En attente", status: DriverStatus.Pending);
+        var suspended = await DriverAsync("Suspendu", status: DriverStatus.Suspended);
+        var otherCity = await DriverAsync("Yaoundé", city: CityConfiguration.YaoundeId);
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+
+        var offered = _notifier.Changes.Last();
+        Assert.Equal(OrderStatus.AcceptedByStore, offered.Order.Status);
+        Assert.Equal([ready.UserId], offered.MissionDriverUserIds);
+        Assert.DoesNotContain(unavailable.UserId, offered.MissionDriverUserIds!);
+        Assert.DoesNotContain(pending.UserId, offered.MissionDriverUserIds!);
+        Assert.DoesNotContain(suspended.UserId, offered.MissionDriverUserIds!);
+        Assert.DoesNotContain(otherCity.UserId, offered.MissionDriverUserIds!);
+    }
+
+    [Fact]
+    public async Task A_driver_not_validated_or_unavailable_cannot_take_a_mission()
+    {
+        var pending = await DriverAsync("En attente", status: DriverStatus.Pending);
+        var unavailable = await DriverAsync("Indisponible", available: false);
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+
+        Assert.Equal("driver_not_active", (await Assert.ThrowsAsync<ApiException>(() => Orders().AcceptByDriverAsync(order.Reference, pending.Id, default))).Code);
+        Assert.Equal("driver_unavailable", (await Assert.ThrowsAsync<ApiException>(() => Orders().AcceptByDriverAsync(order.Reference, unavailable.Id, default))).Code);
+        Assert.Equal(OrderStatus.AcceptedByStore, (await Fresh().Orders.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Taking_and_delivering_a_cash_mission_updates_the_driver_tiles()
+    {
+        var driver = await DriverAsync("Paul Mbarga");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+
+        var taken = await Orders().AcceptByDriverAsync(order.Reference, driver.Id, default);
+        Assert.True((await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id)).IsOnMission);
+        Assert.Equal("Paul Mbarga", taken.ToClientResponse().Driver!.FullName);
+        await Orders().TransitionAsync(order.Reference, OrderStatus.InDelivery, null, _ => true, default);
+        await Orders().ConfirmDeliveryAsync(order.Reference, driver.Id, default);
+
+        var saved = await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id);
+        Assert.False(saved.IsOnMission);
+        Assert.Equal(1, saved.DeliveriesCount);
+        Assert.Equal(order.Total, saved.CashToRemit); // espèces à reverser
+        var summary = await Drivers().SummaryAsync(driver.UserId, default); // même journée que la livraison (horloge du test)
+        Assert.Equal(1, summary.DeliveredToday);
+        Assert.Equal(order.Total, summary.CashToRemit);
+    }
+
+    // ---------- Inscription, documents, validation ----------
+
+    [Fact]
+    public async Task Availability_needs_a_validated_account_and_validation_needs_photo_and_documents()
+    {
+        var driver = await DriverAsync("Nouveau", status: DriverStatus.Pending, available: false, vehicle: VehicleType.Motorbike);
+        var service = Drivers();
+
+        Assert.Equal("driver_not_active", (await Assert.ThrowsAsync<ApiException>(() => service.SetAvailabilityAsync(driver.UserId, true, default))).Code);
+        var missing = await Assert.ThrowsAsync<ApiException>(() => service.ApproveAsync(driver.Id, default));
+        Assert.Equal("documents_missing", missing.Code);
+        Assert.Contains("photo", missing.Message);
+        Assert.Contains("Permis de conduire", missing.Message);
+
+        await service.SetPhotoAsync(driver.UserId, "https://cdn.test/uploads/profiles/p.jpg", default);
+        foreach (var type in DriverDocuments.RequiredFor(VehicleType.Motorbike))
+        {
+            await service.SubmitDocumentAsync(driver.UserId, new SubmitDriverDocumentRequest(type, $"/files/private/{type}.pdf"), default);
+        }
+
+        var approved = await service.ApproveAsync(driver.Id, default);
+        Assert.Equal(DriverStatus.Active, approved.Driver.Status);
+        Assert.NotNull(approved.Driver.ValidatedAt);
+        Assert.True((await Drivers().SetAvailabilityAsync(driver.UserId, true, default)).IsAvailable);
+    }
+
+    [Fact]
+    public async Task A_bicycle_driver_only_needs_the_id_card()
+    {
+        Assert.Equal([DriverDocumentType.IdCard], DriverDocuments.RequiredFor(VehicleType.Bicycle));
+        var driver = await DriverAsync("Cycliste", status: DriverStatus.Pending, available: false, vehicle: VehicleType.Bicycle);
+        await Drivers().SetPhotoAsync(driver.UserId, "https://cdn.test/uploads/profiles/p.jpg", default);
+        await Drivers().SubmitDocumentAsync(driver.UserId, new SubmitDriverDocumentRequest(DriverDocumentType.IdCard, "/files/private/cni.pdf"), default);
+
+        Assert.Equal(DriverStatus.Active, (await Drivers().ApproveAsync(driver.Id, default)).Driver.Status);
+    }
+
+    [Fact]
+    public async Task Documents_are_visible_only_to_the_admin()
+    {
+        var driver = await DriverAsync("Nouveau", status: DriverStatus.Pending, available: false);
+        await Drivers().SubmitDocumentAsync(driver.UserId, new SubmitDriverDocumentRequest(DriverDocumentType.IdCard, "/files/private/cni-secret.pdf"), default);
+
+        var profile = await Drivers().ProfileAsync(driver.UserId, default);
+        var json = JsonSerializer.Serialize(profile, ApiJsonContext.Default.DriverProfileResponse);
+        Assert.DoesNotContain("cni-secret", json); // le livreur voit le type et la date, pas le fichier
+        Assert.Equal(DriverDocumentType.IdCard, Assert.Single(profile.Documents).Type);
+        Assert.Contains(DriverDocumentType.DrivingLicense, profile.MissingDocuments);
+
+        var admin = await Drivers().DetailAsync(driver.Id, default);
+        Assert.Equal("/files/private/cni-secret.pdf", Assert.Single(admin.Documents).FileUrl);
+    }
+
+    [Fact]
+    public async Task A_rejected_driver_who_sends_a_document_again_is_reviewed_again()
+    {
+        var driver = await DriverAsync("Refusé", status: DriverStatus.Pending, available: false);
+        var rejected = await Drivers().RejectAsync(driver.Id, "Permis illisible", default);
+        Assert.Equal(DriverStatus.Rejected, rejected.Driver.Status);
+        Assert.Equal("Permis illisible", (await Drivers().ProfileAsync(driver.UserId, default)).RejectionReason);
+
+        var resent = await Drivers().SubmitDocumentAsync(driver.UserId, new SubmitDriverDocumentRequest(DriverDocumentType.DrivingLicense, "/files/private/permis-2.pdf"), default);
+
+        Assert.Equal(DriverStatus.Pending, resent.Status);
+    }
+
+    [Fact]
+    public async Task Suspending_makes_the_driver_unavailable_and_reactivating_restores_the_account()
+    {
+        var driver = await DriverAsync("Actif");
+
+        var suspended = await Drivers().SuspendAsync(driver.Id, default);
+        Assert.Equal(DriverStatus.Suspended, suspended.Driver.Status);
+        Assert.False(suspended.Driver.IsAvailable);
+        Assert.Equal("driver_not_active", (await Assert.ThrowsAsync<ApiException>(() => Drivers().SetAvailabilityAsync(driver.UserId, true, default))).Code);
+
+        Assert.Equal(DriverStatus.Active, (await Drivers().ReactivateAsync(driver.Id, default)).Driver.Status);
+        Assert.Equal("invalid_driver_status", (await Assert.ThrowsAsync<ApiException>(() => Drivers().ReactivateAsync(driver.Id, default))).Code);
+    }
+
+    [Fact]
+    public async Task Admin_list_filters_and_counts_drivers()
+    {
+        await DriverAsync("Paul Disponible");
+        await DriverAsync("Awa Attente", status: DriverStatus.Pending, available: false);
+        await DriverAsync("Jean Suspendu", status: DriverStatus.Suspended, available: false);
+        var onMission = await DriverAsync("Samuel Mission");
+        await Fresh().Drivers.Where(d => d.Id == onMission.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.IsOnMission, true));
+
+        var all = await Drivers().ListAsync(AdminDriverFilter.All, null, null, 1, 20, default);
+        Assert.Equal(new AdminDriverCounts(4, 1, 1, 1, 1), all.Counts);
+        Assert.Equal("Awa Attente", all.Page.Items[0].FullName); // à valider d'abord
+
+        Assert.Equal("Paul Disponible", Assert.Single((await Drivers().ListAsync(AdminDriverFilter.Available, null, null, 1, 20, default)).Page.Items).FullName);
+        Assert.Equal("Samuel Mission", Assert.Single((await Drivers().ListAsync(AdminDriverFilter.OnMission, null, null, 1, 20, default)).Page.Items).FullName);
+        Assert.Equal("Jean Suspendu", Assert.Single((await Drivers().ListAsync(AdminDriverFilter.All, null, "jean", 1, 20, default)).Page.Items).FullName);
+    }
+
+    // ---------- Outils ----------
+
+    private async Task<Driver> DriverAsync(string name, DriverStatus status = DriverStatus.Active, bool available = true,
+        Guid? city = null, VehicleType vehicle = VehicleType.Motorbike)
+    {
+        var driver = new Driver
+        {
+            User = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = name, PhoneNumber = "+2376" + Random.Shared.Next(10000000, 99999999) },
+            CityId = city ?? CityConfiguration.DoualaId, Vehicle = vehicle, Status = status, IsAvailable = available,
+        };
+        _db.Drivers.Add(driver);
+        await _db.SaveChangesAsync();
+        return driver;
+    }
+
+    private async Task<(Order Order, Guid StoreId)> PlacedOrderAsync(PaymentMethod method)
+    {
+        var client = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Client" };
+        var store = new Store
+        {
+            Owner = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Gérant" },
+            Name = "Cave test", PhoneNumber = "+2376" + Random.Shared.Next(10000000, 99999999), Address = "Akwa, Douala",
+            CityId = CityConfiguration.DoualaId, Status = StoreStatus.Active, IsAcceptingOrders = true, OpeningHours = StoreMapping.DefaultOpeningHours(),
+        };
+        _db.AddRange(client, store);
+        await _db.SaveChangesAsync();
+        var product = new Product
+        {
+            StoreId = store.Id, CategoryId = await _db.Categories.Select(c => c.Id).FirstAsync(), Name = "Rosé", Price = 8_000, Stock = 10, IsActive = true,
+        };
+        _db.Products.Add(product);
+        await _db.SaveChangesAsync();
+        var order = await Orders().CreateAsync(client.Id, new CreateOrderRequest(store.Id, [new OrderLineRequest(product.Id, 1)], method,
+            new DeliveryAddressRequest(null, null, null, "690000099")), default);
+        return (order, store.Id);
+    }
+
+    private SqliteAppDbContext NewContext()
+    {
+        var connection = new SqliteConnection($"Data Source={_path};Default Timeout=30");
+        connection.Open();
+        SqliteFunctionsInterceptor.Register(connection);
+        var context = new SqliteAppDbContext(new DbContextOptionsBuilder<SqliteAppDbContext>().UseSqlite(connection).UseSnakeCaseNamingConvention().Options);
+        _disposables.Add(connection);
+        _disposables.Add(context);
+        return context;
+    }
+
+    private SqliteAppDbContext Fresh() => NewContext();
+
+    private OrderService Orders()
+    {
+        var db = NewContext();
+        return new OrderService(db, new SettingsService(db, new MemoryCache(new MemoryCacheOptions())), new FixedTime(OpenNow),
+            Options.Create(new PhoneOptions()), _notifier, NullLogger<OrderService>.Instance);
+    }
+
+    /// <summary>L'inscription (AccountService, Identity) est jouée par les scénarios de bout en bout (tests/e2e).</summary>
+    private DriverService Drivers(DateTimeOffset? now = null) =>
+        new(NewContext(), null!, new FixedTime(now ?? OpenNow), NullLogger<DriverService>.Instance);
+
+    private sealed class Notifier : IOrderNotifier
+    {
+        public List<OrderChange> Changes { get; } = [];
+
+        public Task NotifyAsync(OrderChange change, CancellationToken cancellationToken)
+        {
+            Changes.Add(change);
+            return Task.CompletedTask;
+        }
+
+        public Task NotifyPaymentAsync(Guid clientId, PaymentStatusChangedEvent payment, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task AlertAdminsAsync(PaymentAlertEvent alert, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}

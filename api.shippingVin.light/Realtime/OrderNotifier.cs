@@ -18,7 +18,8 @@ public sealed record OrderChange(
     string StoreName,
     string StoreAddress,
     Guid CityId,
-    DateTime ChangedAt);
+    DateTime ChangedAt,
+    IReadOnlyList<Guid>? MissionDriverUserIds = null);
 
 /// <summary>
 /// Diffuse les changements de commande (écran 08b, magasin, livreurs). Une erreur de diffusion ne doit jamais
@@ -82,12 +83,13 @@ public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<Sig
             await hub.Clients.Group(HubEvents.Groups.User(order.ClientId)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
             await store.SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
             await admins.SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
-            if (order.DriverId is { } driverId)
+            if (order.Driver?.UserId is { } driverUserId)
             {
-                await hub.Clients.Group(HubEvents.Groups.User(driverId)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
+                await hub.Clients.Group(HubEvents.Groups.User(driverUserId)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
             }
 
-            var drivers = hub.Clients.Group(HubEvents.Groups.CityDrivers(change.CityId));
+            // Livreurs validés et disponibles de la ville (calculés par OrderService) : chacun par son groupe utilisateur.
+            var drivers = hub.Clients.Groups((change.MissionDriverUserIds ?? []).Select(HubEvents.Groups.User).ToList());
             if (order.Status == OrderStatus.AcceptedByStore && change.Previous != OrderStatus.AcceptedByStore)
             {
                 await drivers.SendAsync(HubEvents.MissionOffered,
