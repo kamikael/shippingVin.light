@@ -749,6 +749,93 @@ public sealed class OrderServiceTests : IDisposable
         Assert.True(dashboard.IsAcceptingOrders);
     }
 
+    // ---------- Paiement à la livraison ----------
+
+    [Fact]
+    public async Task Cash_delivery_records_the_payment_and_adds_it_to_the_drivers_cash_to_remit()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 10);
+        var driverId = await DriverIdAsync();
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.CashOnDelivery, (wine, 2)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+        var preparing = await Service().AcceptByDriverAsync(order.Reference, driverId, CityConfiguration.DoualaId, default);
+        Assert.Equal(OrderStatus.Preparing, preparing.Status); // jamais d'attente de paiement (écran 10)
+        Assert.Equal(0, (await api.shippingVin.light.Payments.CashPayments.ForDriverAsync(Fresh(), driverId, default)).ToRemit);
+        await Service().TransitionAsync(order.Reference, OrderStatus.InDelivery, null, _ => true, default);
+
+        var delivered = await Service().ConfirmDeliveryAsync(order.Reference, driverId, default);
+
+        Assert.Equal(OrderStatus.Delivered, delivered.Status);
+        var payment = Assert.Single(await Fresh().Payments.Where(p => p.OrderId == delivered.Id).ToListAsync());
+        Assert.Equal(PaymentMethod.CashOnDelivery, payment.Method);
+        Assert.Equal(PaymentStatus.Paid, payment.Status);
+        Assert.Equal(17_000, payment.Amount); // total : articles + livraison
+        Assert.Equal("Livraison", payment.Provider);
+        Assert.NotNull(payment.ConfirmedAt);
+        var cash = await api.shippingVin.light.Payments.CashPayments.ForDriverAsync(Fresh(), driverId, default);
+        Assert.Equal(17_000, cash.ToRemit);
+        Assert.Equal(1, cash.Orders);
+        Assert.Equal(17_000, Assert.Single(await api.shippingVin.light.Payments.CashPayments.AllDriversAsync(Fresh(), default)).ToRemit); // A3
+    }
+
+    [Fact]
+    public async Task Mobile_money_delivery_adds_nothing_to_cash_to_remit()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 10);
+        var driverId = await DriverIdAsync();
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+        await Service().AcceptByDriverAsync(order.Reference, driverId, CityConfiguration.DoualaId, default);
+        foreach (var step in new[] { OrderStatus.Paid, OrderStatus.Preparing, OrderStatus.InDelivery })
+        {
+            await Service().TransitionAsync(order.Reference, step, null, _ => true, default);
+        }
+
+        await Service().ConfirmDeliveryAsync(order.Reference, driverId, default);
+
+        Assert.Empty(await Fresh().Payments.ToListAsync());
+        Assert.Equal(0, (await api.shippingVin.light.Payments.CashPayments.ForDriverAsync(Fresh(), driverId, default)).ToRemit);
+    }
+
+    [Fact]
+    public async Task Only_the_orders_driver_can_confirm_the_delivery_once_on_the_way()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 10);
+        var driverId = await DriverIdAsync();
+        var order = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.CashOnDelivery, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+        await Service().AcceptByDriverAsync(order.Reference, driverId, CityConfiguration.DoualaId, default);
+
+        var early = await Assert.ThrowsAsync<ApiException>(() => Service().ConfirmDeliveryAsync(order.Reference, driverId, default));
+        Assert.Equal("invalid_transition", early.Code); // pas encore partie du magasin
+        await Service().TransitionAsync(order.Reference, OrderStatus.InDelivery, null, _ => true, default);
+        var otherDriver = await DriverIdAsync();
+        var stranger = await Assert.ThrowsAsync<ApiException>(() => Service().ConfirmDeliveryAsync(order.Reference, otherDriver, default));
+        Assert.Equal(404, stranger.StatusCode);
+        Assert.Empty(await Fresh().Payments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task The_mission_tells_the_driver_how_much_cash_to_collect()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 10);
+        var cash = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.CashOnDelivery, (wine, 3)), default);
+        var momo = await Service().CreateAsync(client.Id, Request(store, PaymentMethod.MtnMobileMoney, (wine, 1)), default);
+
+        await Service().AcceptByStoreAsync(cash.Reference, store.Id, default);
+        var cashMission = _notifier.Changes.Last();
+        await Service().AcceptByStoreAsync(momo.Reference, store.Id, default);
+        var momoMission = _notifier.Changes.Last();
+
+        // « À encaisser 25 000 F » pour la mission à la livraison ; rien pour Mobile Money (payé avant le départ).
+        Assert.Equal(25_000, OrderStateMachine.CashToCollect(cashMission.Order));
+        Assert.Equal(0, OrderStateMachine.CashToCollect(momoMission.Order));
+    }
+
     // ---------- Changement du moyen de paiement ----------
 
     [Fact]
@@ -971,7 +1058,7 @@ public sealed class OrderServiceTests : IDisposable
     /// <summary>Livreur de Douala (compte réel : DriverId est une clé étrangère).</summary>
     private async Task<Guid> DriverIdAsync()
     {
-        var driver = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Livreur", PhoneNumber = "+237690001122", CityId = CityConfiguration.DoualaId };
+        var driver = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Livreur", PhoneNumber = "+2376" + Random.Shared.Next(10000000, 99999999), CityId = CityConfiguration.DoualaId };
         _db.Users.Add(driver);
         await _db.SaveChangesAsync();
         return driver.Id;

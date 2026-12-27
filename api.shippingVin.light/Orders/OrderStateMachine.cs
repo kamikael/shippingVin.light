@@ -32,6 +32,9 @@ public static class OrderStateMachine
 
     public static bool CanCancelByClient(OrderStatus status) => BeforePayment.Contains(status);
 
+    /// <summary>Montant que le livreur encaisse en espèces à la remise : le total à la livraison, rien pour Mobile Money.</summary>
+    public static decimal CashToCollect(Order order) => IsMobileMoney(order.PaymentMethod) ? 0 : order.Total;
+
     /// <summary>« Payer maintenant » : seulement quand le magasin ET un livreur ont accepté (jamais avant).</summary>
     public static bool CanPay(OrderStatus status) => status == OrderStatus.AwaitingPayment;
 

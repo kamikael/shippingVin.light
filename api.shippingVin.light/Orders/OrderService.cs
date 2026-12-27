@@ -173,6 +173,14 @@ public sealed class OrderService(
     }
 
     /// <summary>
+    /// « Confirmer la remise » par le livreur de la commande : livrée. Paiement à la livraison : le paiement en espèces
+    /// est enregistré (réussi) et s'ajoute aux espèces que ce livreur doit reverser. Autre livreur : 404.
+    /// </summary>
+    public Task<Order> ConfirmDeliveryAsync(string reference, Guid driverId, CancellationToken cancellationToken) =>
+        TransitionCoreAsync(reference, _ => OrderStatus.Delivered, null, o => o.DriverId == driverId,
+            expectedFrom: OrderStatus.InDelivery, notifyReason: null, cancellationToken);
+
+    /// <summary>
     /// « Marquer comme prête » : seulement « À préparer » (Mobile Money : donc après le paiement). Le livreur est prévenu.
     /// </summary>
     public Task<Order> MarkReadyAsync(string reference, Guid storeId, CancellationToken cancellationToken) =>
@@ -358,6 +366,20 @@ public sealed class OrderService(
                 case OrderStatus.Delivered:
                     order.DeliveredAt = now;
                     order.PaidAt ??= now; // paiement à la livraison : encaissé à la remise
+                    if (OrderStateMachine.CashToCollect(order) is > 0 and var cash)
+                    {
+                        // Espèces encaissées par le livreur : le paiement est enregistré, et compte dans ses espèces à reverser.
+                        db.Payments.Add(new Payments.Payment
+                        {
+                            OrderId = order.Id,
+                            Method = PaymentMethod.CashOnDelivery,
+                            Amount = cash,
+                            Status = PaymentStatus.Paid,
+                            Provider = Payments.CashPayments.Provider,
+                            ConfirmedAt = now,
+                        });
+                    }
+
                     break;
                 case OrderStatus.RejectedByStore:
                     order.RejectionReason = reason;

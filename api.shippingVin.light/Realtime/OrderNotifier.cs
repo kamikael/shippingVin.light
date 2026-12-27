@@ -88,7 +88,8 @@ public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<Sig
             if (order.Status == OrderStatus.AcceptedByStore && change.Previous != OrderStatus.AcceptedByStore)
             {
                 await drivers.SendAsync(HubEvents.MissionOffered,
-                    new MissionOfferedEvent(order.Reference, change.StoreId, change.StoreName, change.StoreAddress, order.DeliveryFee),
+                    new MissionOfferedEvent(order.Reference, change.StoreId, change.StoreName, change.StoreAddress, order.DeliveryFee,
+                        OrderStateMachine.CashToCollect(order)),
                     cancellationToken);
             }
             else if (change.Previous == OrderStatus.AcceptedByStore && order.Status != OrderStatus.AcceptedByStore)

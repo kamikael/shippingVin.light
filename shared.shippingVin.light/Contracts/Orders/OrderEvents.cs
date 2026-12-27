@@ -22,7 +22,9 @@ public sealed record NewOrderEvent(string Reference, decimal Total, int ItemCoun
 /// <summary>
 /// Temps réel (<c>HubEvents.MissionOffered</c>) : commande acceptée par un magasin, proposée aux livreurs de sa ville.
 /// </summary>
-public sealed record MissionOfferedEvent(string Reference, Guid StoreId, string StoreName, string StoreAddress, decimal DeliveryFee);
+/// <param name="CashToCollect">« À encaisser 25 500 F » : total à encaisser en espèces auprès du client (paiement à la
+/// livraison) ; 0 pour Mobile Money (payé avant le départ du livreur).</param>
+public sealed record MissionOfferedEvent(string Reference, Guid StoreId, string StoreName, string StoreAddress, decimal DeliveryFee, decimal CashToCollect = 0);
 
 /// <summary>Temps réel (<c>HubEvents.MissionWithdrawn</c>) : mission prise, expirée ou annulée, à retirer de la liste.</summary>
 public sealed record MissionWithdrawnEvent(string Reference);
