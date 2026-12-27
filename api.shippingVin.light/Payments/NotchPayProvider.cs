@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -135,7 +134,9 @@ public sealed class NotchPayProvider(HttpClient http, IOptions<NotchPayOptions> 
         request.Headers.Accept.ParseAdd("application/json");
         if (body is not null)
         {
-            request.Content = JsonContent.Create(body);
+            // Corps avec sa longueur (Content-Length) : JsonContent l'enverrait « par morceaux », que certains
+            // serveurs refusent.
+            request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
         }
 
         string raw;
