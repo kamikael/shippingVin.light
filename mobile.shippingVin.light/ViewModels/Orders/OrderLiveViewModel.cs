@@ -44,7 +44,8 @@ public abstract partial class OrderLiveViewModel(IOrdersApi orders, OrderUpdates
         updates.StatusChanged += OnStatusChanged;
         updates.PaymentChanged += OnPaymentEvent;
         AppLifecycle.Resumed += OnResumed;
-        _ = updates.EnsureConnectedAsync();
+        updates.Reconnected += OnReconnected;
+        _ = updates.JoinOrderAsync(Reference);
         await ReloadAsync(quiet: IsLoaded);
 
         var polling = _polling = new CancellationTokenSource();
@@ -57,6 +58,12 @@ public abstract partial class OrderLiveViewModel(IOrdersApi orders, OrderUpdates
         updates.StatusChanged -= OnStatusChanged;
         updates.PaymentChanged -= OnPaymentEvent;
         AppLifecycle.Resumed -= OnResumed;
+        updates.Reconnected -= OnReconnected;
+        if (Reference.Length > 0)
+        {
+            _ = updates.LeaveOrderAsync(Reference);
+        }
+
         _polling?.Cancel();
         _polling = null;
     }
@@ -111,6 +118,9 @@ public abstract partial class OrderLiveViewModel(IOrdersApi orders, OrderUpdates
         _ = updates.EnsureConnectedAsync();
         await MainThread.InvokeOnMainThreadAsync(() => ReloadAsync(quiet: true));
     }
+
+    /// <summary>Reconnecté après une coupure réseau : des changements ont pu être manqués, on relit l'état actuel.</summary>
+    private async void OnReconnected(object? sender, EventArgs e) => await ReloadAsync(quiet: true);
 
     private async void OnStatusChanged(object? sender, OrderStatusChangedEvent e)
     {

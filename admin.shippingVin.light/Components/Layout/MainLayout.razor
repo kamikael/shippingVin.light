@@ -3,6 +3,8 @@
 @inject PendingCountsState PendingCounts
 @inject AdminAuthService Auth
 @inject NavigationManager Navigation
+@inject admin.shippingVin.light.Realtime.AdminRealtime Realtime
+@inject ISnackbar Snackbar
 
 <MudLayout>
     <MudHidden Breakpoint="Breakpoint.MdAndUp">
@@ -85,6 +87,21 @@
         _ = RefreshPeriodicallyAsync();
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        // Temps réel : alertes de paiement (montant différent, paiement sur une commande close) en direct.
+        Realtime.Client.PaymentAlert += OnPaymentAlert;
+        await Realtime.Client.EnsureConnectedAsync(_cts.Token);
+    }
+
+    private void OnPaymentAlert(object? sender, shared.shippingVin.light.Contracts.Payments.PaymentAlertEvent alert) =>
+        _ = InvokeAsync(() => Snackbar.Add($"Alerte paiement {alert.Reference} : {alert.Problem}.", Severity.Warning));
+
     private async Task RefreshPeriodicallyAsync()
     {
         using var timer = new PeriodicTimer(CountsRefreshInterval);
@@ -138,6 +155,7 @@
         _disposed = true;
         PendingCounts.Changed -= OnCountsChanged;
         Navigation.LocationChanged -= OnLocationChanged;
+        Realtime.Client.PaymentAlert -= OnPaymentAlert;
         _cts.Cancel();
     }
 }

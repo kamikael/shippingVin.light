@@ -99,6 +99,7 @@ public sealed partial class MyOrdersViewModel(
     {
         updates.StatusChanged += OnStatusChanged;
         AppLifecycle.Resumed += OnResumed;
+        updates.Reconnected += OnResumed;
         _ = updates.EnsureConnectedAsync();
         await LoadAsync();
     }
@@ -107,6 +108,7 @@ public sealed partial class MyOrdersViewModel(
     {
         updates.StatusChanged -= OnStatusChanged;
         AppLifecycle.Resumed -= OnResumed;
+        updates.Reconnected -= OnResumed;
     }
 
     [RelayCommand]

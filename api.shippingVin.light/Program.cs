@@ -87,19 +87,7 @@ try
             };
 
             // SignalR (WebSocket) : le jeton arrive dans l'URL du hub, pas dans l'en-tête.
-            options.Events = new JwtBearerEvents
-            {
-                OnMessageReceived = context =>
-                {
-                    var token = context.Request.Query["access_token"];
-                    if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments(HubEvents.HubPath))
-                    {
-                        context.Token = token;
-                    }
-
-                    return Task.CompletedTask;
-                }
-            };
+            options.Events = new JwtBearerEvents { OnMessageReceived = OrdersHub.ReadTokenFromQuery };
         });
 
     builder.Services.AddAuthorization();

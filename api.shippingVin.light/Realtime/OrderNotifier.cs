@@ -38,8 +38,11 @@ public interface IOrderNotifier
 
 public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<SignalROrderNotifier> logger) : IOrderNotifier
 {
-    public Task NotifyPaymentAsync(Guid clientId, PaymentStatusChangedEvent payment, CancellationToken cancellationToken) =>
-        SafeSendAsync(HubEvents.Groups.User(clientId), HubEvents.PaymentStatusChanged, payment, payment.Reference, cancellationToken);
+    public async Task NotifyPaymentAsync(Guid clientId, PaymentStatusChangedEvent payment, CancellationToken cancellationToken)
+    {
+        await SafeSendAsync(HubEvents.Groups.Order(payment.Reference), HubEvents.PaymentStatusChanged, payment, payment.Reference, cancellationToken);
+        await SafeSendAsync(HubEvents.Groups.User(clientId), HubEvents.PaymentStatusChanged, payment, payment.Reference, cancellationToken);
+    }
 
     public Task AlertAdminsAsync(PaymentAlertEvent alert, CancellationToken cancellationToken) =>
         SafeSendAsync(HubEvents.Groups.Admins, HubEvents.PaymentAlert, alert, alert.Reference, cancellationToken);
@@ -72,6 +75,8 @@ public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<Sig
             }
 
             var statusChanged = OrderEvents.StatusChanged(change);
+            // Écran de suivi (groupe de la commande) et « Mes commandes » du client (son groupe utilisateur).
+            await hub.Clients.Group(HubEvents.Groups.Order(order.Reference)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
             await hub.Clients.Group(HubEvents.Groups.User(order.ClientId)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
             await store.SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
             if (order.DriverId is { } driverId)
