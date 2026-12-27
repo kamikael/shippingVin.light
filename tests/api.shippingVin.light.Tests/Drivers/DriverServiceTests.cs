@@ -32,6 +32,7 @@ public sealed class DriverServiceTests : IDisposable
     private readonly List<IDisposable> _disposables = [];
     private readonly SqliteAppDbContext _db;
     private readonly Notifier _notifier = new();
+    private readonly AdminFeed _feed = new();
 
     public DriverServiceTests()
     {
@@ -106,6 +107,29 @@ public sealed class DriverServiceTests : IDisposable
         var summary = await Drivers().SummaryAsync(driver.UserId, default); // même journée que la livraison (horloge du test)
         Assert.Equal(1, summary.DeliveredToday);
         Assert.Equal(order.Total, summary.CashToRemit);
+    }
+
+    [Fact]
+    public async Task A_driver_just_validated_receives_missions_as_soon_as_available()
+    {
+        var driver = await DriverAsync("Ernest Tchoumi", status: DriverStatus.Pending, available: false);
+        await Drivers().SetPhotoAsync(driver.UserId, "https://cdn.test/uploads/profiles/p.jpg", default);
+        foreach (var type in DriverDocuments.RequiredFor(VehicleType.Motorbike))
+        {
+            await Drivers().SubmitDocumentAsync(driver.UserId, new SubmitDriverDocumentRequest(type, $"/files/private/{type}.pdf"), default);
+        }
+
+        await Drivers().ApproveAsync(driver.Id, default);
+        await Drivers().SetAvailabilityAsync(driver.UserId, true, default);
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+
+        Assert.Equal([driver.UserId], _notifier.Changes.Last().MissionDriverUserIds); // aucune reconnexion nécessaire
+        Assert.Equal(OrderStatus.Preparing, (await Orders().AcceptByDriverAsync(order.Reference, driver.Id, default)).Status);
+
+        // Page A3 en direct : validation puis passage « disponible ».
+        Assert.Equal(DriverStatus.Active, _feed.Changes[^2].Status);
+        Assert.True(_feed.Changes[^1].IsAvailable);
     }
 
     // ---------- Inscription, documents, validation ----------
@@ -265,7 +289,18 @@ public sealed class DriverServiceTests : IDisposable
 
     /// <summary>L'inscription (AccountService, Identity) est jouée par les scénarios de bout en bout (tests/e2e).</summary>
     private DriverService Drivers(DateTimeOffset? now = null) =>
-        new(NewContext(), null!, new FixedTime(now ?? OpenNow), NullLogger<DriverService>.Instance);
+        new(NewContext(), null!, _feed, new FixedTime(now ?? OpenNow), NullLogger<DriverService>.Instance);
+
+    private sealed class AdminFeed : IAdminFeed
+    {
+        public List<DriverChangedEvent> Changes { get; } = [];
+
+        public Task DriverChangedAsync(DriverChangedEvent change, CancellationToken cancellationToken)
+        {
+            Changes.Add(change);
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class Notifier : IOrderNotifier
     {

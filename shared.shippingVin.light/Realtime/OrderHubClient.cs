@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using shared.shippingVin.light.Api;
 using shared.shippingVin.light.Constants;
+using shared.shippingVin.light.Contracts.Drivers;
 using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Contracts.Payments;
 
@@ -63,6 +64,9 @@ public sealed class OrderHubClient : IAsyncDisposable
 
     /// <summary>Mission prise, expirée ou annulée.</summary>
     public event EventHandler<MissionWithdrawnEvent>? MissionWithdrawn;
+
+    /// <summary>Livreur inscrit, disponible, validé, suspendu… (admin, page A3).</summary>
+    public event EventHandler<DriverChangedEvent>? DriverChanged;
 
     /// <summary>Anomalie de paiement (admin).</summary>
     public event EventHandler<PaymentAlertEvent>? PaymentAlert;
@@ -184,6 +188,7 @@ public sealed class OrderHubClient : IAsyncDisposable
         hub.On<MissionOfferedEvent>(HubEvents.MissionOffered, e => MissionOffered?.Invoke(this, e));
         hub.On<MissionWithdrawnEvent>(HubEvents.MissionWithdrawn, e => MissionWithdrawn?.Invoke(this, e));
         hub.On<PaymentAlertEvent>(HubEvents.PaymentAlert, e => PaymentAlert?.Invoke(this, e));
+        hub.On<DriverChangedEvent>(HubEvents.DriverChanged, e => DriverChanged?.Invoke(this, e));
 
         hub.Reconnected += async _ =>
         {

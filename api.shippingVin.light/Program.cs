@@ -106,6 +106,7 @@ try
     // ---------- Temps réel (SignalR) ----------
     builder.Services.AddSignalR();
     builder.Services.AddSingleton<IOrderNotifier, SignalROrderNotifier>();
+    builder.Services.AddSingleton<IAdminFeed, SignalRAdminFeed>();
     builder.Services.AddScoped<api.shippingVin.light.Offers.StoreOfferService>();
 
     // ---------- Paramètres de la plateforme (cache mémoire vidé à chaque modification) ----------

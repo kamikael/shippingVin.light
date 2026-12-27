@@ -1,7 +1,223 @@
 @page "/livreurs"
+@implements IDisposable
+@using admin.shippingVin.light.Api
+@using admin.shippingVin.light.Components.Drivers
+@using shared.shippingVin.light.Contracts.Cities
+@using shared.shippingVin.light.Contracts.Drivers
+@inject IAdminDriversApi DriversApi
+@inject IAdminReferenceDataApi ReferenceData
+@inject DriverDecisions Decisions
+@inject PendingCountsState PendingCounts
+@inject ApiErrorHandler Errors
+@inject admin.shippingVin.light.Realtime.AdminRealtime Realtime
 
 <PageTitle>Livreurs · BOIT EXPRESS</PageTitle>
 
-<PageHeader Title="Livreurs" Subtitle="Examen et validation des livreurs." />
+<PageHeader Title="Livreurs" Subtitle="@Subtitle">
+    <Actions>
+        <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged" Placeholder="Rechercher un livreur"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined"
+                      Margin="Margin.Dense" Immediate="true" DebounceInterval="300" Clearable="true"
+                      aria-label="Rechercher un livreur" Class="be-filter" />
+        <MudSelect T="Guid?" Value="_cityId" ValueChanged="OnCityChanged" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   aria-label="Ville" Class="be-filter" Placeholder="Toutes les villes">
+            <MudSelectItem T="Guid?" Value="null">Toutes les villes</MudSelectItem>
+            @foreach (var city in _cities)
+            {
+                <MudSelectItem T="Guid?" Value="city.Id">@city.Name</MudSelectItem>
+            }
+        </MudSelect>
+    </Actions>
+</PageHeader>
 
-<ComingSoon />
+<div class="be-chips" role="group" aria-label="Filtrer les livreurs">
+    @foreach (var chip in Chips)
+    {
+        <button type="button" class="be-chip @(chip.Filter == _filter ? "be-chip--on" : null)"
+                aria-pressed="@(chip.Filter == _filter ? "true" : "false")" @onclick="() => OnFilterChanged(chip.Filter)">
+            @chip.Label (@(_counts is null ? "…" : chip.Count(_counts)))
+        </button>
+    }
+</div>
+
+<div class="be-split @(_selectedId is null ? null : "be-split--open")">
+    <PagedTable @ref="_table" TItem="AdminDriverListItem" Load="LoadAsync" OnRowClick="OnRowClick"
+                EmptyText="Aucun livreur ne correspond à ces filtres.">
+        <Header>
+            <MudTh>Livreur</MudTh>
+            <MudTh>Ville</MudTh>
+            <MudTh>Véhicule</MudTh>
+            <MudTh>Statut</MudTh>
+            <MudTh Style="text-align:right">Livraisons</MudTh>
+            <MudTh Style="text-align:right">Espèces à reverser</MudTh>
+            <MudTh>Action</MudTh>
+        </Header>
+        <Row>
+            @{ var (status, tone) = DriverLabels.Status(context); var pending = context.Status == DriverStatus.Pending; }
+            <MudTd DataLabel="Livreur" Class="@(context.Id == _selectedId ? "be-row--selected" : null)">
+                <div class="be-store-cell">
+                    @if (Urls.Absolute(context.PhotoUrl) is { } photo)
+                    {
+                        <img class="be-avatar" src="@photo" alt="" />
+                    }
+                    else
+                    {
+                        <span class="be-avatar" aria-hidden="true">@AdminFormats.Initials(context.FullName)</span>
+                    }
+                    <span class="be-store-cell__text">
+                        <span class="be-store-cell__name">@DriverLabels.ShortName(context.FullName)</span>
+                        <span class="be-store-cell__meta">@DriverLabels.Phone(context.PhoneNumber)</span>
+                    </span>
+                </div>
+            </MudTd>
+            <MudTd DataLabel="Ville">@context.CityName</MudTd>
+            <MudTd DataLabel="Véhicule">@DriverLabels.Vehicle(context.Vehicle)</MudTd>
+            <MudTd DataLabel="Statut"><StatusBadge Label="@status" Tone="tone" /></MudTd>
+            <MudTd DataLabel="Livraisons" Style="text-align:right">@(pending ? "—" : context.DeliveriesCount.ToString())</MudTd>
+            <MudTd DataLabel="Espèces à reverser" Style="text-align:right">@(pending ? "—" : OrderLabels.Money(context.CashToRemit))</MudTd>
+            <MudTd DataLabel="Action">
+                @switch (context.Status)
+                {
+                    case DriverStatus.Pending:
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="() => Select(context.Id)">Examiner</MudButton>
+                        break;
+                    case DriverStatus.Suspended:
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => ReactivateAsync(context)">Réactiver</MudButton>
+                        break;
+                    default:
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => Select(context.Id)">Voir</MudButton>
+                        break;
+                }
+            </MudTd>
+        </Row>
+    </PagedTable>
+
+    @if (_selectedId is { } selected)
+    {
+        <DriverReviewPanel @ref="_panel" DriverId="selected" OnChanged="OnDriverChanged" OnClose="() => _selectedId = null" />
+    }
+</div>
+
+@code {
+    [Inject] private ApiUrls Urls { get; set; } = default!;
+
+    private sealed record Chip(string Label, AdminDriverFilter Filter, Func<AdminDriverCounts, int> Count);
+
+    private static readonly Chip[] Chips =
+    [
+        new("Tous", AdminDriverFilter.All, c => c.All),
+        new("À valider", AdminDriverFilter.Pending, c => c.Pending),
+        new("Disponibles", AdminDriverFilter.Available, c => c.Available),
+        new("En livraison", AdminDriverFilter.OnMission, c => c.OnMission),
+        new("Suspendus", AdminDriverFilter.Suspended, c => c.Suspended),
+    ];
+
+    private PagedTable<AdminDriverListItem>? _table;
+    private DriverReviewPanel? _panel;
+    private IReadOnlyList<AdminCityResponse> _cities = [];
+    private AdminDriverCounts? _counts;
+    private AdminDriverFilter _filter = AdminDriverFilter.All;
+    private Guid? _cityId;
+    private string? _search;
+    private Guid? _selectedId;
+    private int _reloadPending;
+
+    /// <summary>« 31 livreurs · 12 disponibles en ce moment ».</summary>
+    private string Subtitle => _counts is null
+        ? "Examen et validation des livreurs."
+        : $"{_counts.All} livreur{(_counts.All > 1 ? "s" : "")} · {_counts.Available} disponible{(_counts.Available > 1 ? "s" : "")} en ce moment";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cities = await Errors.RunAsync(() => ReferenceData.GetCitiesAsync()) ?? [];
+
+        // En direct : inscription, disponibilité, décision, mission prise ou remise, reconnexion.
+        Realtime.Client.DriverChanged += OnLiveChange;
+        Realtime.Client.StatusChanged += OnLiveChange;
+        Realtime.Client.Reconnected += OnLiveChange;
+    }
+
+    private async Task<PagedResponse<AdminDriverListItem>> LoadAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var response = await DriversApi.GetDriversAsync(_filter, _cityId, _search, page, pageSize, cancellationToken);
+        _counts = response.Counts;
+        StateHasChanged(); // compteurs et sous-titre
+        return response.Page;
+    }
+
+    private void OnLiveChange(object? sender, object e) => _ = InvokeAsync(ReloadLiveAsync);
+
+    private async Task ReloadLiveAsync()
+    {
+        if (Interlocked.Exchange(ref _reloadPending, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(300);
+            Interlocked.Exchange(ref _reloadPending, 0);
+            await (_table?.ReloadAsync() ?? Task.CompletedTask);
+            if (_panel is not null)
+            {
+                await _panel.ReloadAsync();
+            }
+
+            await PendingCounts.RefreshAsync(); // pastille « Livreurs (1) »
+        }
+        catch (Exception)
+        {
+            Interlocked.Exchange(ref _reloadPending, 0); // page fermée pendant le rechargement
+        }
+    }
+
+    private Task OnFilterChanged(AdminDriverFilter filter)
+    {
+        _filter = filter;
+        return _table!.FirstPageAsync();
+    }
+
+    private Task OnCityChanged(Guid? cityId)
+    {
+        _cityId = cityId;
+        return _table!.FirstPageAsync();
+    }
+
+    private Task OnSearchChanged(string? search)
+    {
+        _search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        return _table!.FirstPageAsync();
+    }
+
+    private void OnRowClick(TableRowClickEventArgs<AdminDriverListItem> args)
+    {
+        if (args.Item is not null)
+        {
+            Select(args.Item.Id);
+        }
+    }
+
+    private void Select(Guid id) => _selectedId = id;
+
+    private Task OnDriverChanged(AdminDriverDetailResponse _) => _table!.ReloadAsync();
+
+    private async Task ReactivateAsync(AdminDriverListItem driver)
+    {
+        if (await Decisions.ReactivateAsync(driver.Id, driver.FullName) is not null)
+        {
+            await _table!.ReloadAsync();
+            if (_selectedId == driver.Id && _panel is not null)
+            {
+                await _panel.ReloadAsync();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Realtime.Client.DriverChanged -= OnLiveChange;
+        Realtime.Client.StatusChanged -= OnLiveChange;
+        Realtime.Client.Reconnected -= OnLiveChange;
+    }
+}

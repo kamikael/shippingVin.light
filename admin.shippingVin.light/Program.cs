@@ -36,6 +36,7 @@ builder.Services.AddScoped<ApiErrorHandler>();
 builder.Services.AddScoped<PendingCountsState>();
 builder.Services.AddScoped<admin.shippingVin.light.Realtime.AdminRealtime>(); // hub des commandes (alertes de paiement)
 builder.Services.AddScoped<StoreDecisions>();
+builder.Services.AddScoped<DriverDecisions>();
 builder.Services.AddSingleton<admin.shippingVin.light.Api.ApiUrls>();
 
 var app = builder.Build();

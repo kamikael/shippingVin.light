@@ -67,6 +67,12 @@ public sealed record DriverProfileResponse(
 /// <param name="CashToRemit">Espèces encaissées à reverser (FCFA).</param>
 public sealed record DriverSummaryResponse(int DeliveredToday, decimal CashToRemit, bool IsAvailable);
 
+/// <summary>
+/// Temps réel (<c>HubEvents.DriverChanged</c>, admins) : un livreur s'est inscrit, a changé de disponibilité ou de statut
+/// (page A3 mise à jour sans recharger).
+/// </summary>
+public sealed record DriverChangedEvent(Guid DriverId, DriverStatus Status, bool IsAvailable, bool IsOnMission);
+
 // ---------- Back office (A3) ----------
 
 /// <summary>Ligne du tableau A3.</summary>

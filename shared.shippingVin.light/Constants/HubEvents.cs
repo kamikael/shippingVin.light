@@ -35,6 +35,9 @@ public static class HubEvents
     /// <summary>Position du livreur pendant la livraison (client, admin).</summary>
     public const string DriverLocationUpdated = nameof(DriverLocationUpdated);
 
+    /// <summary>Livreur inscrit, disponible / indisponible, validé, suspendu… (admin, page A3).</summary>
+    public const string DriverChanged = nameof(DriverChanged);
+
     /// <summary>Compte magasin ou livreur en attente de validation (admin).</summary>
     public const string AccountPendingReview = nameof(AccountPendingReview);
 

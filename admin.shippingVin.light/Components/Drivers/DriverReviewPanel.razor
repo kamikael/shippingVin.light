@@ -1,0 +1,208 @@
+@* Panneau d'examen d'un livreur (page A3, colonne de droite) : photo, identité, documents, décision. *@
+@using admin.shippingVin.light.Api
+@using admin.shippingVin.light.Components.Stores
+@using shared.shippingVin.light.Contracts.Drivers
+@inject IAdminDriversApi Drivers
+@inject DriverDecisions Decisions
+@inject ApiErrorHandler Errors
+@inject IDialogService Dialogs
+@inject ApiUrls Urls
+
+<section class="be-card be-review" aria-live="polite">
+    @if (_detail is null)
+    {
+        <div class="be-page-loading"><MudProgressCircular Indeterminate="true" Color="Color.Primary" /></div>
+    }
+    else
+    {
+        var driver = _detail.Driver;
+        var (statusLabel, statusTone) = DriverLabels.Status(driver);
+        <header class="be-review__header">
+            <MudText Typo="Typo.h2">@(driver.Status == DriverStatus.Pending ? $"Demande : {DriverLabels.ShortName(driver.FullName)}" : DriverLabels.ShortName(driver.FullName))</MudText>
+            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="OnClose" aria-label="Fermer le panneau" />
+        </header>
+
+        <div class="be-driver-id">
+            @if (Urls.Absolute(driver.PhotoUrl) is { } photo)
+            {
+                <img class="be-driver-id__photo" src="@photo" alt="Photo de @driver.FullName" />
+            }
+            else
+            {
+                <span class="be-driver-id__photo be-driver-id__photo--empty">Photo</span>
+            }
+            <div>
+                <div class="be-driver-id__name">@driver.FullName</div>
+                <div class="be-driver-id__meta">@driver.CityName · @DriverLabels.Vehicle(driver.Vehicle).ToLowerInvariant()</div>
+                <div class="be-driver-id__meta">Inscrit le @AdminFormats.ShortDate(driver.CreatedAt)</div>
+            </div>
+        </div>
+        <div><StatusBadge Label="@statusLabel" Tone="statusTone" /></div>
+
+        <dl class="be-review__facts">
+            <dt>Téléphone</dt><dd><a href="tel:@driver.PhoneNumber">@DriverLabels.Phone(driver.PhoneNumber)</a></dd>
+            @if (_detail.Email is { } email)
+            {
+                <dt>E-mail</dt><dd><a href="mailto:@email">@email</a></dd>
+            }
+            @if (_detail.DateOfBirth is { } birth)
+            {
+                <dt>Né(e) le</dt><dd>@birth.ToString("dd/MM/yyyy")</dd>
+            }
+            @if (driver.Status != DriverStatus.Pending)
+            {
+                <dt>Livraisons</dt><dd>@driver.DeliveriesCount</dd>
+                <dt>Espèces à reverser</dt><dd>@OrderLabels.Money(driver.CashToRemit)</dd>
+            }
+            @if (driver.ValidatedAt is { } validated)
+            {
+                <dt>Validé le</dt><dd>@AdminFormats.DateAndTime(validated)</dd>
+            }
+        </dl>
+
+        <div class="be-review__docs">
+            @foreach (var type in DriverDocuments.RequiredFor(driver.Vehicle))
+            {
+                var document = _detail.Documents.FirstOrDefault(d => d.Type == type);
+                <div class="be-review__doc">
+                    <span>@DriverLabels.Document(type, driver.Vehicle)</span>
+                    @if (document is null)
+                    {
+                        <StatusBadge Label="Manquant" Tone="BadgeTone.Danger" />
+                    }
+                    else
+                    {
+                        <MudLink Typo="Typo.body2" OnClick="() => OpenDocumentAsync(type, document.FileUrl)">Ouvrir</MudLink>
+                    }
+                </div>
+            }
+        </div>
+
+        @switch (driver.Status)
+        {
+            case DriverStatus.Pending:
+                <div class="be-review__decision">
+                    <MudSelect T="string" @bind-Value="_reasonChoice" Label="Motif en cas de refus" Variant="Variant.Outlined" Clearable="true" Dense="true">
+                        @foreach (var reason in DriverDecisions.RejectionReasons)
+                        {
+                            <MudSelectItem Value="@reason">@reason</MudSelectItem>
+                        }
+                        <MudSelectItem Value="@StoreDecisions.OtherReason">Autre (préciser)</MudSelectItem>
+                    </MudSelect>
+                    @if (_reasonChoice is not null)
+                    {
+                        <MudTextField T="string" @bind-Value="_reasonDetails" Immediate="true" Variant="Variant.Outlined"
+                                      Label="@(_reasonChoice == StoreDecisions.OtherReason ? "Motif (obligatoire)" : "Précisions (facultatif)")"
+                                      Lines="2" MaxLength="200" Counter="200" HelperText="Le livreur verra ce motif et pourra renvoyer ses documents." />
+                    }
+                    <div class="be-review__actions">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="@(_busy || Reason is null)" OnClick="RejectAsync"
+                                   title="@(Reason is null ? "Choisissez un motif de refus" : null)">Refuser</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="ApproveAsync">Valider le livreur</MudButton>
+                    </div>
+                    @if (Reason is null)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Pour refuser, choisissez d'abord un motif.</MudText>
+                    }
+                </div>
+                break;
+            case DriverStatus.Rejected:
+                <MudAlert Severity="Severity.Warning" Dense="true">
+                    Refusé · motif : @(_detail.RejectionReason ?? "—"). En attente de nouveaux documents du livreur.
+                </MudAlert>
+                break;
+            case DriverStatus.Active:
+                <div class="be-review__actions">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="_busy" OnClick="SuspendAsync">Suspendre</MudButton>
+                </div>
+                break;
+            case DriverStatus.Suspended:
+                <div class="be-review__actions">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="ReactivateAsync">Réactiver</MudButton>
+                </div>
+                break;
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid DriverId { get; set; }
+
+    /// <summary>Le livreur a changé de statut : le tableau se recharge.</summary>
+    [Parameter] public EventCallback<AdminDriverDetailResponse> OnChanged { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private AdminDriverDetailResponse? _detail;
+    private Guid _loadedId;
+    private string? _reasonChoice;
+    private string? _reasonDetails;
+    private bool _busy;
+
+    private string? Reason => StoreDecisions.ComposeReason(_reasonChoice, _reasonDetails);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (DriverId == _loadedId)
+        {
+            return;
+        }
+
+        _loadedId = DriverId;
+        _detail = null;
+        _reasonChoice = null;
+        _reasonDetails = null;
+        _detail = await Errors.RunAsync(() => Drivers.GetDriverAsync(DriverId));
+    }
+
+    /// <summary>Relit le livreur (changement reçu en direct).</summary>
+    public async Task ReloadAsync()
+    {
+        _detail = await Errors.RunAsync(() => Drivers.GetDriverAsync(DriverId)) ?? _detail;
+        StateHasChanged();
+    }
+
+    private Task ApproveAsync() => DecideAsync(() => Decisions.ApproveAsync(DriverId, _detail!.Driver.FullName, _detail.Driver.CityName));
+
+    private Task RejectAsync() => Reason is { } reason
+        ? DecideAsync(() => Decisions.RejectAsync(DriverId, _detail!.Driver.FullName, reason))
+        : Task.CompletedTask;
+
+    private Task SuspendAsync() => DecideAsync(() => Decisions.SuspendAsync(DriverId, _detail!.Driver.FullName));
+
+    private Task ReactivateAsync() => DecideAsync(() => Decisions.ReactivateAsync(DriverId, _detail!.Driver.FullName));
+
+    private async Task DecideAsync(Func<Task<AdminDriverDetailResponse?>> decide)
+    {
+        _busy = true;
+        try
+        {
+            var updated = await decide();
+            if (updated is null)
+            {
+                await ReloadAsync(); // annulé, ou déjà traité par un autre admin : on relit l'état réel
+                return;
+            }
+
+            _detail = updated;
+            _reasonChoice = null;
+            _reasonDetails = null;
+            await OnChanged.InvokeAsync(updated);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task OpenDocumentAsync(DriverDocumentType type, string fileUrl)
+    {
+        var parameters = new DialogParameters<DocumentViewerDialog>
+        {
+            { d => d.Title, $"{DriverLabels.Document(type, _detail!.Driver.Vehicle)} · {_detail.Driver.FullName}" },
+            { d => d.FileUrl, fileUrl },
+        };
+        return Dialogs.ShowAsync<DocumentViewerDialog>(DriverLabels.Document(type, _detail!.Driver.Vehicle), parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true });
+    }
+}

@@ -16,12 +16,13 @@ namespace api.shippingVin.light.Controllers;
 [Tags("Admin")]
 public sealed class AdminController(AppDbContext db, api.shippingVin.light.Offers.StoreOfferService offers) : ControllerBase
 {
-    /// <summary>Comptes et offres à valider. Les livreurs seront comptés avec l'Epic Livreurs.</summary>
+    /// <summary>Magasins, livreurs et offres à valider (pastilles de la barre latérale).</summary>
     [HttpGet(ApiRoutes.Admin.PendingCounts)]
     public async Task<PendingCountsResponse> GetPendingCounts(CancellationToken cancellationToken)
     {
         var stores = await db.Stores.CountAsync(s => s.Status == StoreStatus.Pending, cancellationToken);
         var pendingOffers = await offers.CountPendingAsync(cancellationToken);
-        return new PendingCountsResponse(stores, Drivers: 0, Offers: pendingOffers);
+        var drivers = await db.Drivers.CountAsync(d => d.Status == DriverStatus.Pending, cancellationToken);
+        return new PendingCountsResponse(stores, drivers, Offers: pendingOffers);
     }
 }

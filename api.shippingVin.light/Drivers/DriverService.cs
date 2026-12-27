@@ -13,12 +13,20 @@ namespace api.shippingVin.light.Drivers;
 /// Livreurs : inscription (« Devenir livreur »), documents et photo, interrupteur « disponible », tuiles de l'écran
 /// Missions ; côté admin (A3) : liste, validation, refus, suspension, réactivation.
 /// </summary>
-public sealed class DriverService(AppDbContext db, AccountService accounts, TimeProvider time, ILogger<DriverService> logger)
+public sealed class DriverService(AppDbContext db, AccountService accounts, Realtime.IAdminFeed adminFeed, TimeProvider time, ILogger<DriverService> logger)
 {
     // ---------- Livreur ----------
 
     /// <summary>« Devenir livreur », étape 1 : compte (rôle Livreur) et profil en attente de validation, indisponible.</summary>
-    public Task<Data.Identity.AppUser> RegisterAsync(RegisterDriverRequest request, CancellationToken cancellationToken) =>
+    public async Task<Data.Identity.AppUser> RegisterAsync(RegisterDriverRequest request, CancellationToken cancellationToken)
+    {
+        var user = await RegisterAccountAsync(request, cancellationToken);
+        var driver = await db.Drivers.AsNoTracking().SingleAsync(d => d.UserId == user.Id, cancellationToken);
+        await NotifyAsync(driver, cancellationToken); // « À valider (n) » de la page A3
+        return user;
+    }
+
+    private Task<Data.Identity.AppUser> RegisterAccountAsync(RegisterDriverRequest request, CancellationToken cancellationToken) =>
         accounts.CreateAsync(
             new NewAccount(request.FullName, request.Email, request.PhoneNumber, request.Password, request.DateOfBirth),
             AppRoles.Driver,
@@ -81,6 +89,7 @@ public sealed class DriverService(AppDbContext db, AccountService accounts, Time
 
         driver.IsAvailable = isAvailable;
         await db.SaveChangesAsync(cancellationToken);
+        await NotifyAsync(driver, cancellationToken); // « Disponibles (12) » en direct
         return await SummaryAsync(driver, cancellationToken);
     }
 
@@ -166,6 +175,7 @@ public sealed class DriverService(AppDbContext db, AccountService accounts, Time
         driver.ValidatedAt = time.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Livreur {LivreurId} validé", driver.Id);
+        await NotifyAsync(driver, cancellationToken);
         return ToDetail(driver);
     }
 
@@ -177,6 +187,7 @@ public sealed class DriverService(AppDbContext db, AccountService accounts, Time
         driver.RejectionReason = reason.Trim();
         driver.IsAvailable = false;
         await db.SaveChangesAsync(cancellationToken);
+        await NotifyAsync(driver, cancellationToken);
         return ToDetail(driver);
     }
 
@@ -188,6 +199,7 @@ public sealed class DriverService(AppDbContext db, AccountService accounts, Time
         driver.Status = DriverStatus.Suspended;
         driver.IsAvailable = false;
         await db.SaveChangesAsync(cancellationToken);
+        await NotifyAsync(driver, cancellationToken);
         return ToDetail(driver);
     }
 
@@ -197,10 +209,14 @@ public sealed class DriverService(AppDbContext db, AccountService accounts, Time
         EnsureStatus(driver, "réactiver", DriverStatus.Suspended);
         driver.Status = DriverStatus.Active;
         await db.SaveChangesAsync(cancellationToken);
+        await NotifyAsync(driver, cancellationToken);
         return ToDetail(driver);
     }
 
     // ---------- Outils ----------
+
+    private Task NotifyAsync(Driver driver, CancellationToken cancellationToken) =>
+        adminFeed.DriverChangedAsync(new DriverChangedEvent(driver.Id, driver.Status, driver.IsAvailable, driver.IsOnMission), cancellationToken);
 
     private static IQueryable<Driver> Filter(IQueryable<Driver> drivers, AdminDriverFilter filter) => filter switch
     {
