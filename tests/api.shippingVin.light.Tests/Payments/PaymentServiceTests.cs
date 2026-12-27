@@ -340,6 +340,46 @@ public sealed class PaymentServiceTests : IDisposable
         Assert.Equal(order.Total, receipt.Total);
     }
 
+    // ---------- Mes commandes ----------
+
+    [Fact]
+    public async Task My_orders_show_the_store_reason_and_the_refund()
+    {
+        var (refunded, client) = await OrderAsync(PaymentMethod.MtnMobileMoney);
+        var payment = await Payments().InitiateAsync(refunded.Reference, client, Pay(), default);
+        await Fresh().Orders.Where(o => o.Id == refunded.Id).ExecuteUpdateAsync(s => s
+            .SetProperty(o => o.Status, OrderStatus.RejectedByStore)
+            .SetProperty(o => o.RejectionReason, "Un produit est en rupture de stock."));
+        await Payments().HandleWebhookAsync("fake", Webhook(payment.Reference, "Succeeded", refunded.Total), "ok", default); // payée après coup
+
+        var (items, total) = await OrderQueries.MineAsync(Fresh(), client, 1, 20, default);
+
+        Assert.Equal(1, total);
+        var item = Assert.Single(items);
+        Assert.Equal(OrderStatus.RejectedByStore, item.Status);
+        Assert.Equal("Un produit est en rupture de stock.", item.RejectionReason);
+        Assert.Equal(PaymentMethod.MtnMobileMoney, item.PaymentMethod);
+        Assert.Equal(PaymentStatus.RefundPending, item.Refund);
+        Assert.Equal("Cave test", item.StoreName);
+        Assert.Equal(2, item.ItemCount);
+        Assert.Equal(refunded.Total, item.Total);
+    }
+
+    [Fact]
+    public async Task My_orders_list_only_the_clients_orders_newest_first_without_refund_by_default()
+    {
+        var (first, client) = await OrderAsync(PaymentMethod.CashOnDelivery);
+        var (_, otherClient) = await OrderAsync(PaymentMethod.CashOnDelivery);
+
+        var (items, total) = await OrderQueries.MineAsync(Fresh(), client, 1, 20, default);
+
+        Assert.Equal(1, total);
+        Assert.Equal(first.Reference, Assert.Single(items).Reference);
+        Assert.Null(items[0].Refund);
+        Assert.Null(items[0].RejectionReason);
+        Assert.NotEqual(client, otherClient);
+    }
+
     // ---------- Notch Pay ----------
 
     [Fact]

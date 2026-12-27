@@ -100,5 +100,9 @@ public sealed partial class OrderWaitingViewModel(IOrdersApi orders, OrderUpdate
 
     /// <summary>« Commander ailleurs » après un refus ou une expiration.</summary>
     [RelayCommand]
-    private Task OrderElsewhereAsync() => CloseAsync();
+    private async Task OrderElsewhereAsync()
+    {
+        Stop();
+        await Shell.Current.GoToAsync("//client-home"); // les magasins de la ville
+    }
 }

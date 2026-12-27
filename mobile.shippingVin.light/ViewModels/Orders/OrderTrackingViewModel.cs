@@ -20,6 +20,7 @@ public sealed partial class OrderTrackingViewModel(
     IOrdersApi orders,
     OrderUpdates updates,
     DeliveryLocationViewModel delivery,
+    ReorderService reorder,
     IApiErrorPresenter errors) : OrderLiveViewModel(orders, updates, errors)
 {
     private string _storePhone = "";
@@ -41,6 +42,9 @@ public sealed partial class OrderTrackingViewModel(
     [ObservableProperty] public partial string? StoppedText { get; set; }
     [ObservableProperty] public partial bool CanCallStore { get; set; }
 
+    /// <summary>« Livraison estimée 18 h 40 – 18 h 50 » : affichée dès que l'API la donne.</summary>
+    [ObservableProperty] public partial string? EstimatedDelivery { get; set; }
+
     protected override Task OnOrderLoadedAsync(OrderResponse order)
     {
         var mobileMoney = OrderTexts.IsMobileMoney(order.PaymentMethod);
@@ -57,7 +61,12 @@ public sealed partial class OrderTrackingViewModel(
         StoppedTitle = OrderTexts.StoppedTitle(order.Status);
         StoppedText = order.RejectionReason;
         _storePhone = order.StorePhone;
-        CanCallStore = !IsStopped && order.Status != OrderStatus.Delivered && !string.IsNullOrWhiteSpace(order.StorePhone);
+        // 11 : « Appeler le magasin » ; 11b : « Commander à nouveau » (maquettes).
+        CanCallStore = mobileMoney && !IsStopped && order.Status != OrderStatus.Delivered && !string.IsNullOrWhiteSpace(order.StorePhone);
+        EstimatedDelivery = order.EstimatedDeliveryFrom is { } from && order.EstimatedDeliveryTo is { } to
+            && order.Status is not (OrderStatus.Delivered or OrderStatus.DeliveryFailed) && !IsStopped
+            ? $"{OrderTexts.Time(from)} – {OrderTexts.Time(to)}"
+            : null;
 
         // 11b : le client n'a pas encore dit où le livrer.
         NeedsAddress = order.CanChangeLocation && order.Delivery.Latitude is null && string.IsNullOrWhiteSpace(order.Delivery.Landmark);
@@ -106,6 +115,35 @@ public sealed partial class OrderTrackingViewModel(
         else
         {
             await Shell.Current.DisplayAlertAsync("Appeler le magasin", _storePhone, "OK");
+        }
+    }
+
+    /// <summary>« Commander à nouveau » : mêmes articles dans le panier (s'ils sont encore disponibles).</summary>
+    [RelayCommand]
+    private async Task ReorderAsync()
+    {
+        if (Order is not { } order)
+        {
+            return;
+        }
+
+        if (reorder.WouldReplaceCart(order) && !await Shell.Current.DisplayAlertAsync("Remplacer votre panier ?",
+                "Votre panier contient déjà des articles. Ils seront remplacés par ceux de cette commande.", "Remplacer", "Annuler"))
+        {
+            return;
+        }
+
+        var result = await RunAsync(() => reorder.ReorderAsync(order));
+        if (result is null)
+        {
+            return;
+        }
+
+        await CommunityToolkit.Maui.Alerts.Toast.Make(result.Message).Show();
+        if (result.Added > 0)
+        {
+            Stop();
+            await Shell.Current.GoToAsync("//client-cart");
         }
     }
 

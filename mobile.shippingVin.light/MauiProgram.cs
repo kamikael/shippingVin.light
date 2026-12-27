@@ -122,6 +122,9 @@ public static class MauiProgram
         services.AddTransient<mobile.shippingVin.light.ViewModels.Orders.CheckoutViewModel>();
         services.AddTransient<mobile.shippingVin.light.Pages.Orders.PaymentPage>();
         services.AddTransient<mobile.shippingVin.light.ViewModels.Orders.PaymentViewModel>();
+        services.AddSingleton<mobile.shippingVin.light.Services.Orders.ReorderService>();
+        services.AddTransient<mobile.shippingVin.light.Pages.Orders.MyOrdersPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Orders.MyOrdersViewModel>();
         services.AddTransient<mobile.shippingVin.light.Pages.Orders.OrderTrackingPage>();
         services.AddTransient<mobile.shippingVin.light.ViewModels.Orders.OrderTrackingViewModel>();
 

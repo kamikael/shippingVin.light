@@ -42,7 +42,7 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
         return CreatedAtAction(nameof(Get), new { reference = order.Reference }, created.ToClientResponse());
     }
 
-    /// <summary>Mes commandes, les plus récentes d'abord.</summary>
+    /// <summary>Mes commandes, les plus récentes d'abord (motif de refus et remboursement compris).</summary>
     [HttpGet(ApiRoutes.Orders.Mine)]
     [ProducesResponseType<PagedResponse<OrderSummaryResponse>>(StatusCodes.Status200OK)]
     public async Task<PagedResponse<OrderSummaryResponse>> GetMine(
@@ -54,16 +54,7 @@ public sealed class OrdersController(AppDbContext db, OrderService orders, IDiag
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
         var clientId = User.GetUserId();
 
-        var query = db.Orders.AsNoTracking().Where(o => o.ClientId == clientId);
-        var total = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(o => o.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(o => new OrderSummaryResponse(
-                o.Reference, o.Status, o.Store.Name, o.Total, o.Lines.Sum(l => l.Quantity), o.CreatedAt))
-            .ToListAsync(cancellationToken);
-
+        var (items, total) = await OrderQueries.MineAsync(db, clientId, page, pageSize, cancellationToken);
         return new PagedResponse<OrderSummaryResponse>(items, page, pageSize, total);
     }
 

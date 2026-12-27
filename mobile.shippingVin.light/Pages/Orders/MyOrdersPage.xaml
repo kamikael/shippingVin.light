@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- « Mes commandes » : « En cours » (« Suivre ma commande ») et « Terminées » (« Commander à nouveau » ;
+     commande refusée : motif du magasin et remboursement). -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Orders.MyOrdersPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Orders"
+    x:DataType="vm:MyOrdersViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="Mes commandes">
+
+    <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}" RefreshColor="{StaticResource Wine700}">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,16,16,24" Spacing="12">
+                <Label Text="Mes commandes" Style="{StaticResource H1}" />
+
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding HasError}">
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" />
+                    <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" Command="{Binding LoadCommand}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+
+                <!-- Aucune commande -->
+                <VerticalStackLayout Spacing="12" Padding="0,40,0,0" IsVisible="{Binding IsEmpty}">
+                    <Label Text="Pas encore de commande" Style="{StaticResource H3}" HorizontalTextAlignment="Center" />
+                    <Label Text="Vos commandes et leur suivi apparaîtront ici." Style="{StaticResource Muted}" HorizontalTextAlignment="Center" />
+                    <Button Text="Découvrir les magasins" Command="{Binding BrowseStoresCommand}" HorizontalOptions="Center" Padding="24,0" />
+                </VerticalStackLayout>
+
+                <!-- En cours -->
+                <Label Text="En cours" Style="{StaticResource Overline}" TextColor="{StaticResource GoldText}" IsVisible="{Binding HasInProgress}" />
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding InProgress}" Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MyOrderItem">
+                            <Border Padding="16,12" StrokeShape="RoundRectangle 14" Stroke="{StaticResource Gold500}" StrokeThickness="2"
+                                    BackgroundColor="{StaticResource Cream100}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding FollowCommand, Source={RelativeSource AncestorType={x:Type vm:MyOrdersViewModel}}, x:DataType=vm:MyOrdersViewModel}"
+                                                          CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label Text="{Binding Title}" Style="{StaticResource BodyStrong}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                        <Border Grid.Column="1" Style="{StaticResource BadgeWarning}">
+                                            <Label Text="{Binding Status}" Style="{StaticResource BadgeText}" />
+                                        </Border>
+                                    </Grid>
+                                    <Label Text="{Binding Meta}" Style="{StaticResource Caption}" />
+                                    <Label Text="Suivre ma commande  ›" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Wine700}" Margin="0,4,0,0" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <!-- Terminées -->
+                <Label Text="Terminées" Style="{StaticResource Overline}" TextColor="{StaticResource GoldText}" IsVisible="{Binding HasFinished}" Margin="0,8,0,0" />
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Finished}" Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MyOrderItem">
+                            <Border Style="{StaticResource Card}" Padding="16,12">
+                                <VerticalStackLayout Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label Text="{Binding Title}" Style="{StaticResource BodyStrong}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                        <Border Grid.Column="1" Style="{StaticResource BadgeSuccess}" IsVisible="{Binding IsDelivered}">
+                                            <Label Text="{Binding Status}" Style="{StaticResource BadgeTextOnDark}" />
+                                        </Border>
+                                        <Border Grid.Column="1" Style="{StaticResource BadgeDanger}" IsVisible="{Binding IsRefused}">
+                                            <Label Text="{Binding Status}" Style="{StaticResource BadgeTextOnDark}" />
+                                        </Border>
+                                        <Border Grid.Column="1" Style="{StaticResource BadgeNeutral}" IsVisible="{Binding IsOtherFinished}">
+                                            <Label Text="{Binding Status}" Style="{StaticResource BadgeText}" />
+                                        </Border>
+                                    </Grid>
+                                    <Label Text="{Binding Meta}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding Note}" FontSize="13" TextColor="{StaticResource TextPrimary}" IsVisible="{Binding HasNote}" Margin="0,2,0,0" />
+                                    <Label Text="Commander à nouveau" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Wine700}"
+                                           IsVisible="{Binding IsDelivered}" Margin="0,4,0,0">
+                                        <Label.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding ReorderCommand, Source={RelativeSource AncestorType={x:Type vm:MyOrdersViewModel}}, x:DataType=vm:MyOrdersViewModel}"
+                                                                  CommandParameter="{Binding .}" />
+                                        </Label.GestureRecognizers>
+                                    </Label>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

@@ -49,6 +49,14 @@
                         </Border>
                     </HorizontalStackLayout>
 
+                    <!-- 11 : livraison estimée (SHIP-60) -->
+                    <Border Style="{StaticResource CardDark}" Padding="18,14" IsVisible="{Binding EstimatedDelivery, Converter={StaticResource IsNotNull}}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Livraison estimée" FontSize="12" TextColor="{StaticResource Silver200}" />
+                            <Label Text="{Binding EstimatedDelivery}" FontFamily="MontserratExtraBold" FontSize="22" TextColor="{StaticResource Gold300}" />
+                        </VerticalStackLayout>
+                    </Border>
+
                     <!-- Commande arrêtée -->
                     <Border Style="{StaticResource CardDark}" Padding="16,12" IsVisible="{Binding IsStopped}">
                         <VerticalStackLayout Spacing="2">
@@ -78,6 +86,11 @@
                             </Grid>
                         </Border>
                         <Label Style="{StaticResource Caption}" Text="Préparez votre pièce d'identité : le livreur doit vérifier votre âge avant de vous remettre la commande." />
+                        <Label Text="Commander à nouveau" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Wine700}">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ReorderCommand}" />
+                            </Label.GestureRecognizers>
+                        </Label>
                     </VerticalStackLayout>
 
                     <!-- 11 : pièce d'identité -->

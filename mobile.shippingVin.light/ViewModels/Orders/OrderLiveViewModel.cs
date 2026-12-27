@@ -43,6 +43,7 @@ public abstract partial class OrderLiveViewModel(IOrdersApi orders, OrderUpdates
         Stop();
         updates.StatusChanged += OnStatusChanged;
         updates.PaymentChanged += OnPaymentEvent;
+        AppLifecycle.Resumed += OnResumed;
         _ = updates.EnsureConnectedAsync();
         await ReloadAsync(quiet: IsLoaded);
 
@@ -55,6 +56,7 @@ public abstract partial class OrderLiveViewModel(IOrdersApi orders, OrderUpdates
     {
         updates.StatusChanged -= OnStatusChanged;
         updates.PaymentChanged -= OnPaymentEvent;
+        AppLifecycle.Resumed -= OnResumed;
         _polling?.Cancel();
         _polling = null;
     }
@@ -103,6 +105,13 @@ public abstract partial class OrderLiveViewModel(IOrdersApi orders, OrderUpdates
     /// <summary>Résultat d'un paiement reçu en direct.</summary>
     protected virtual Task OnPaymentChangedAsync(PaymentStatusChangedEvent payment) => ReloadAsync(quiet: true);
 
+    /// <summary>Retour dans l'app : la connexion temps réel a pu tomber pendant la veille.</summary>
+    private async void OnResumed(object? sender, EventArgs e)
+    {
+        _ = updates.EnsureConnectedAsync();
+        await MainThread.InvokeOnMainThreadAsync(() => ReloadAsync(quiet: true));
+    }
+
     private async void OnStatusChanged(object? sender, OrderStatusChangedEvent e)
     {
         if (e.Reference == Reference)
@@ -134,8 +143,17 @@ public abstract partial class OrderLiveViewModel(IOrdersApi orders, OrderUpdates
         }
     }
 
+    /// <summary>Suivi (écran 11), en remplaçant les écrans de commande empilés dans l'onglet courant (Panier ou Commandes).</summary>
     protected static Task GoToTrackingAsync(string reference) =>
-        Shell.Current.GoToAsync($"//client-cart/{Routes.OrderTracking}?{ReferenceParameter}={Uri.EscapeDataString(reference)}");
+        Shell.Current.GoToAsync($"//{CurrentTab()}/{Routes.OrderTracking}?{ReferenceParameter}={Uri.EscapeDataString(reference)}");
 
-    protected static Task GoHomeAsync() => Shell.Current.GoToAsync("//client-home");
+    private static string CurrentTab()
+    {
+        var segments = Shell.Current.CurrentState.Location.OriginalString.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return segments.FirstOrDefault(s => s is "client-cart" or "client-orders") ?? "client-cart";
+    }
+
+    /// <summary>Fermer : retour à « Mes commandes » si on en vient, sinon à l'accueil.</summary>
+    protected static Task GoHomeAsync() =>
+        Shell.Current.GoToAsync(CurrentTab() == "client-orders" ? "//client-orders" : "//client-home");
 }

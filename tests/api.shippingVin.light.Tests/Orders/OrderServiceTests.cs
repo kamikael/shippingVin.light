@@ -619,6 +619,26 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Null(rejected.DeliveryStatus);
     }
 
+    [Fact]
+    public async Task Delivery_is_pushed_to_the_client_in_real_time()
+    {
+        var (client, store) = await SeedAsync();
+        var wine = await AddProductAsync(store, "Rosé d'Anjou", price: 8_000, stock: 5);
+        var order = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
+        await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
+        await Service().AcceptByDriverAsync(order.Reference, await DriverIdAsync(), CityConfiguration.DoualaId, default);
+        await Service().TransitionAsync(order.Reference, OrderStatus.InDelivery, null, _ => true, default);
+
+        await Service().TransitionAsync(order.Reference, OrderStatus.Delivered, null, _ => true, default);
+
+        // Le suivi (écran 11) écoute cet événement : « Livrée » s'affiche sans attendre la relecture.
+        var change = _notifier.Changes.Last();
+        Assert.Equal(OrderStatus.Delivered, change.Order.Status);
+        Assert.Equal(OrderStatus.InDelivery, change.Previous);
+        Assert.Equal(client.Id, change.Order.ClientId);
+        Assert.Equal(OrderStatus.Delivered, OrderEvents.StatusChanged(change).Status);
+    }
+
     // ---------- Changement du moyen de paiement ----------
 
     [Fact]

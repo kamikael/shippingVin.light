@@ -14,9 +14,7 @@
             <pages:PlaceholderPage Title="Explorer" Message="Parcourez bientôt tous les vins et bières de votre ville. En attendant, utilisez la recherche de l'accueil." />
         </ShellContent>
         <ShellContent x:Name="CartTab" Title="Panier" Icon="tab_cart.png" Route="client-cart" ContentTemplate="{DataTemplate orders:CartPage}" />
-        <ShellContent Title="Commandes" Icon="tab_orders.png" Route="client-orders">
-            <pages:PlaceholderPage Title="Commandes" Message="Vos commandes et leur suivi apparaîtront ici." />
-        </ShellContent>
+        <ShellContent Title="Commandes" Icon="tab_orders.png" Route="client-orders" ContentTemplate="{DataTemplate orders:MyOrdersPage}" />
         <ShellContent Title="Profil" Icon="tab_profile.png" Route="client-profile" ContentTemplate="{DataTemplate pages:ProfilePage}" />
     </TabBar>
 </Shell>

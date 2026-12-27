@@ -99,6 +99,8 @@ public sealed record DeliveryAddressResponse(double? Latitude, double? Longitude
 /// <param name="DeliveryStatus">Étape de la livraison, dès que le magasin a accepté ; null avant.</param>
 /// <param name="History">Étapes passées, de la plus ancienne à la plus récente.</param>
 /// <param name="Driver">Livreur de la commande ; null tant qu'aucun livreur n'est connu.</param>
+/// <param name="EstimatedDeliveryFrom">« Livraison estimée 18 h 40 – 18 h 50 » (début) : calculée par SHIP-60 ; null tant qu'inconnue.</param>
+/// <param name="EstimatedDeliveryTo">Fin du créneau estimé ; null tant qu'inconnue.</param>
 public sealed record OrderResponse(
     string Reference,
     OrderStatus Status,
@@ -125,7 +127,9 @@ public sealed record OrderResponse(
     PaymentStatus PaymentStatus,
     DeliveryStatus? DeliveryStatus,
     IReadOnlyList<OrderHistoryStepResponse> History,
-    OrderDriverResponse? Driver);
+    OrderDriverResponse? Driver,
+    DateTime? EstimatedDeliveryFrom = null,
+    DateTime? EstimatedDeliveryTo = null);
 
 /// <summary>
 /// Reçu d'une commande payée ou livrée (écran 11c). Montants identiques à ceux de la commande.
@@ -152,11 +156,16 @@ public sealed record OrderHistoryStepResponse(OrderStatus Status, string Label, 
 /// <summary>Livreur de la commande, à appeler pendant la livraison.</summary>
 public sealed record OrderDriverResponse(string FullName, string PhoneNumber);
 
-/// <summary>Ligne de la liste « Commandes » du client.</summary>
+/// <summary>Ligne de « Mes commandes » (sections En cours / Terminées).</summary>
+/// <param name="RejectionReason">Motif du magasin quand il a refusé.</param>
+/// <param name="Refund">Remboursement d'un paiement Mobile Money : à faire (RefundPending) ou fait (Refunded) ; null sinon.</param>
 public sealed record OrderSummaryResponse(
     string Reference,
     OrderStatus Status,
     string StoreName,
     decimal Total,
     int ItemCount,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    PaymentMethod PaymentMethod = PaymentMethod.CashOnDelivery,
+    string? RejectionReason = null,
+    PaymentStatus? Refund = null);
