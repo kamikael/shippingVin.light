@@ -111,6 +111,20 @@ public static class MauiProgram
         services.AddTransient<StoreOfferPage>();
         services.AddTransient<StoreOfferViewModel>();
 
+        // Commande : panier (08), validation (08b), livraison et paiement (09), Mobile Money (10), suivi (11 / 11b)
+        services.AddSingleton<mobile.shippingVin.light.Services.Orders.OrderUpdates>();
+        services.AddSingleton<ISignOutCleanup>(sp => sp.GetRequiredService<mobile.shippingVin.light.Services.Orders.OrderUpdates>());
+        services.AddTransient<mobile.shippingVin.light.Pages.Orders.CartPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Orders.CartViewModel>();
+        services.AddTransient<mobile.shippingVin.light.Pages.Orders.OrderWaitingPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Orders.OrderWaitingViewModel>();
+        services.AddTransient<mobile.shippingVin.light.Pages.Orders.CheckoutPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Orders.CheckoutViewModel>();
+        services.AddTransient<mobile.shippingVin.light.Pages.Orders.PaymentPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Orders.PaymentViewModel>();
+        services.AddTransient<mobile.shippingVin.light.Pages.Orders.OrderTrackingPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Orders.OrderTrackingViewModel>();
+
 #if DEBUG
         builder.Logging.AddDebug();
 #endif

@@ -19,8 +19,8 @@ public sealed record CreateOrderRequest(
 public sealed record OrderLineRequest(Guid ProductId, int Quantity);
 
 /// <summary>
-/// Adresse de livraison, copiée sur la commande. Position GPS facultative (sans GPS ou permission refusée),
-/// mais alors le repère est obligatoire.
+/// Livraison, copiée sur la commande. À la création (écran 08), seul le téléphone est obligatoire : position et repère
+/// sont indiqués ensuite (écran 09 ou suivi 11b, <see cref="UpdateDeliveryLocationRequest"/>).
 /// </summary>
 /// <param name="Landmark">Repère / indications : « face pharmacie du Rond-point, portail bleu ».</param>
 /// <param name="Phone">Téléphone à appeler par le livreur.</param>
@@ -104,6 +104,7 @@ public sealed record OrderResponse(
     OrderStatus Status,
     Guid StoreId,
     string StoreName,
+    string StorePhone,
     PaymentMethod PaymentMethod,
     decimal Subtotal,
     decimal DeliveryFee,

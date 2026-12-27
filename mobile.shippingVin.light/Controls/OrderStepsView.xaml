@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Frise de la commande (écrans 08b et 11) : étapes faites (vert), en cours (or), à venir (cercle vide). -->
+<ContentView
+    x:Class="mobile.shippingVin.light.Controls.OrderStepsView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Orders"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    x:Name="Self">
+    <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding Steps, Source={x:Reference Self}, x:DataType=controls:OrderStepsView}">
+        <BindableLayout.ItemTemplate>
+            <DataTemplate x:DataType="vm:OrderStep">
+                <Grid ColumnDefinitions="28,*" ColumnSpacing="14">
+                    <!-- Faite -->
+                    <Border WidthRequest="26" HeightRequest="26" StrokeThickness="0" StrokeShape="RoundRectangle 13"
+                            BackgroundColor="{StaticResource Success}" IsVisible="{Binding IsDone}" VerticalOptions="Start">
+                        <Image Source="ic_check.png" WidthRequest="13" HeightRequest="13" />
+                    </Border>
+                    <!-- En cours -->
+                    <Border WidthRequest="28" HeightRequest="28" StrokeThickness="4" Stroke="#FBE3B4" StrokeShape="RoundRectangle 14"
+                            BackgroundColor="{StaticResource Gold500}" IsVisible="{Binding IsCurrent}" VerticalOptions="Start">
+                        <Ellipse WidthRequest="6" HeightRequest="6" Fill="{StaticResource Ink900}" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
+                    <!-- À venir -->
+                    <Border WidthRequest="24" HeightRequest="24" StrokeThickness="2" Stroke="{StaticResource ControlBorder}" StrokeShape="RoundRectangle 12"
+                            BackgroundColor="{StaticResource White}" IsVisible="{Binding IsTodo}" VerticalOptions="Start" />
+
+                    <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Start">
+                        <Label Text="{Binding Title}" FontSize="15" FontFamily="MontserratMedium" TextColor="{StaticResource TextPrimary}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter Property="FontFamily" Value="MontserratBold" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsTodo}" Value="True">
+                                    <Setter Property="TextColor" Value="{StaticResource TextMuted}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="12" IsVisible="{Binding HasDetail}" />
+                    </VerticalStackLayout>
+                </Grid>
+            </DataTemplate>
+        </BindableLayout.ItemTemplate>
+    </VerticalStackLayout>
+</ContentView>

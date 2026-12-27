@@ -13,6 +13,7 @@ public static class OrderMapping
             order.Status,
             order.StoreId,
             order.Store.Name,
+            order.Store.PhoneNumber,
             order.PaymentMethod,
             order.Subtotal,
             order.DeliveryFee,

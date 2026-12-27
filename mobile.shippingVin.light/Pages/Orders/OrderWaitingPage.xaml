@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Écran 08b « Validation par le magasin et le livreur » : bandeau d'état, frise en direct, « Total à payer »,
+     « Payer maintenant » (après l'accord du livreur) et « Annuler la commande ». -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Orders.OrderWaitingPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Orders"
+    x:DataType="vm:OrderWaitingViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="{Binding Title}">
+
+    <ContentPage.Resources>
+        <toolkit:InvertedBoolConverter x:Key="Not" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,12,16,16" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <ImageButton Source="ic_close.png" Command="{Binding CloseCommand}" WidthRequest="44" HeightRequest="44" Padding="12"
+                         CornerRadius="22" BackgroundColor="{StaticResource Cream100}" SemanticProperties.Description="Fermer" />
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                <Label Text="{Binding Title}" Style="{StaticResource H3}" FontSize="19" />
+                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="12" />
+            </VerticalStackLayout>
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="18">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding HasError}">
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" />
+                    <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" Command="{Binding RetryCommand}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+
+                <!-- Bandeau d'état -->
+                <Border Style="{StaticResource CardDark}" Padding="18,14" IsVisible="{Binding IsLoaded}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                        <Label Text="✓" FontSize="20" TextColor="{StaticResource Gold500}" VerticalOptions="Center" IsVisible="{Binding IsAccepted}" />
+                        <ActivityIndicator Color="{StaticResource Gold500}" IsRunning="True" WidthRequest="22" HeightRequest="22" VerticalOptions="Center">
+                            <ActivityIndicator.Triggers>
+                                <DataTrigger TargetType="ActivityIndicator" Binding="{Binding IsAccepted}" Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="ActivityIndicator" Binding="{Binding IsStopped}" Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                            </ActivityIndicator.Triggers>
+                        </ActivityIndicator>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2">
+                            <Label Text="{Binding BannerTitle}" FontFamily="MontserratExtraBold" FontSize="16" TextColor="{StaticResource Gold300}" />
+                            <Label Text="{Binding BannerText}" FontSize="13" TextColor="{StaticResource White}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <controls:OrderStepsView Steps="{Binding Steps}" IsVisible="{Binding IsLoaded}" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Actions -->
+        <VerticalStackLayout Grid.Row="2" Spacing="12" IsVisible="{Binding IsLoaded}">
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding IsStopped, Converter={StaticResource Not}}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="Total à payer" Style="{StaticResource BodyStrong}" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="{Binding TotalText}" FontFamily="MontserratExtraBold" FontSize="20" TextColor="{StaticResource Wine700}" />
+                </Grid>
+                <Button Text="Payer maintenant" Command="{Binding PayCommand}" />
+                <Button Style="{StaticResource TextButton}" Text="Annuler la commande" TextColor="{StaticResource Wine700}"
+                        Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}" />
+            </VerticalStackLayout>
+            <Button Text="Commander ailleurs" Command="{Binding OrderElsewhereCommand}" IsVisible="{Binding IsStopped}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

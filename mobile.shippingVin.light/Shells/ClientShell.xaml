@@ -6,15 +6,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:pages="clr-namespace:mobile.shippingVin.light.Pages"
     xmlns:home="clr-namespace:mobile.shippingVin.light.Pages.Home"
+    xmlns:orders="clr-namespace:mobile.shippingVin.light.Pages.Orders"
     FlyoutBehavior="Disabled">
     <TabBar>
         <ShellContent Title="Accueil" Icon="tab_home.png" Route="client-home" ContentTemplate="{DataTemplate home:HomePage}" />
         <ShellContent Title="Explorer" Icon="tab_explore.png" Route="client-explore">
             <pages:PlaceholderPage Title="Explorer" Message="Parcourez bientôt tous les vins et bières de votre ville. En attendant, utilisez la recherche de l'accueil." />
         </ShellContent>
-        <ShellContent x:Name="CartTab" Title="Panier" Icon="tab_cart.png" Route="client-cart">
-            <pages:PlaceholderPage Title="Panier" Message="Votre panier arrive ici très bientôt." />
-        </ShellContent>
+        <ShellContent x:Name="CartTab" Title="Panier" Icon="tab_cart.png" Route="client-cart" ContentTemplate="{DataTemplate orders:CartPage}" />
         <ShellContent Title="Commandes" Icon="tab_orders.png" Route="client-orders">
             <pages:PlaceholderPage Title="Commandes" Message="Vos commandes et leur suivi apparaîtront ici." />
         </ShellContent>

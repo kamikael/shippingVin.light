@@ -35,6 +35,20 @@ public sealed class SharedOrderContractsTests
     }
 
     [Fact]
+    public void Order_can_be_created_before_giving_the_address()
+    {
+        // Écran 08 : l'adresse vient après l'accord du magasin et du livreur (écran 09 ou suivi 11b).
+        var withoutAddress = Order(1) with { Delivery = new DeliveryAddressRequest(null, null, null, "690000099") };
+        Assert.True(new CreateOrderRequestValidator().Validate(withoutAddress).IsValid);
+
+        var withoutPhone = Order(1) with { Delivery = new DeliveryAddressRequest(null, null, null, "") };
+        Assert.False(new CreateOrderRequestValidator().Validate(withoutPhone).IsValid);
+
+        // Quand le client donne l'adresse plus tard, il faut au moins la position ou des précisions.
+        Assert.False(new UpdateDeliveryLocationRequestValidator().Validate(new UpdateDeliveryLocationRequest(null, null, null)).IsValid);
+    }
+
+    [Fact]
     public void Other_rejection_reason_needs_details()
     {
         var validator = new RejectOrderRequestValidator();

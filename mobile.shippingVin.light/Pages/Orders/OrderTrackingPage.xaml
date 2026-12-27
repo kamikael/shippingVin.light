@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Écrans 11 « Suivi de commande » et 11b « Suivi, paiement à la livraison » : statut du paiement et de la commande,
+     « Indiquez où vous livrer » (11b), frise en direct, « À payer au livreur » (11b), pièce d'identité, « Appeler le magasin ». -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Orders.OrderTrackingPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Orders"
+    x:DataType="vm:OrderTrackingViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="{Binding Title}">
+
+    <ContentPage.Resources>
+        <toolkit:InvertedBoolConverter x:Key="Not" />
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,12,16,16" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <ImageButton Source="ic_close.png" Command="{Binding CloseCommand}" WidthRequest="44" HeightRequest="44" Padding="12"
+                         CornerRadius="22" BackgroundColor="{StaticResource Cream100}" SemanticProperties.Description="Fermer" />
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                <Label Text="{Binding Title}" Style="{StaticResource H3}" FontSize="19" />
+                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="12" />
+            </VerticalStackLayout>
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="16">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding HasError}">
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" />
+                    <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" Command="{Binding RetryCommand}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="16" IsVisible="{Binding IsLoaded}">
+                    <!-- Statuts -->
+                    <HorizontalStackLayout Spacing="8">
+                        <Border Style="{StaticResource BadgeSuccess}" IsVisible="{Binding IsPaidChip}">
+                            <Label Text="{Binding PaymentChip}" Style="{StaticResource BadgeTextOnDark}" />
+                        </Border>
+                        <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource Wine700}" IsVisible="{Binding IsCash}">
+                            <Label Text="{Binding PaymentChip}" Style="{StaticResource BadgeTextOnDark}" />
+                        </Border>
+                        <Border Style="{StaticResource BadgeWarning}">
+                            <Label Text="{Binding StatusChip}" Style="{StaticResource BadgeText}" />
+                        </Border>
+                    </HorizontalStackLayout>
+
+                    <!-- Commande arrêtée -->
+                    <Border Style="{StaticResource CardDark}" Padding="16,12" IsVisible="{Binding IsStopped}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding StoppedTitle}" FontFamily="MontserratExtraBold" FontSize="16" TextColor="{StaticResource Gold300}" />
+                            <Label Text="{Binding StoppedText}" FontSize="13" TextColor="{StaticResource White}" IsVisible="{Binding StoppedText, Converter={StaticResource IsNotNull}}" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- 11b : où livrer -->
+                    <Border Padding="14" StrokeShape="RoundRectangle 14" Stroke="{StaticResource Gold500}" StrokeThickness="2"
+                            BackgroundColor="{StaticResource Cream100}" IsVisible="{Binding NeedsAddress}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="Indiquez où vous livrer pour que le livreur vous trouve." Style="{StaticResource BodyStrong}" />
+                            <controls:DeliveryLocationView BindingContext="{Binding Delivery}" />
+                            <Button Text="Enregistrer l'adresse" Command="{Binding SaveAddressCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <controls:OrderStepsView Steps="{Binding Steps}" />
+
+                    <!-- 11b : à payer au livreur -->
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding IsCash}">
+                        <Border Style="{StaticResource CardDark}" Padding="16,14">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="À payer au livreur, en espèces" FontFamily="MontserratSemiBold" FontSize="14" TextColor="{StaticResource White}" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding CashText}" FontFamily="MontserratExtraBold" FontSize="18" TextColor="{StaticResource Gold300}" />
+                            </Grid>
+                        </Border>
+                        <Label Style="{StaticResource Caption}" Text="Préparez votre pièce d'identité : le livreur doit vérifier votre âge avant de vous remettre la commande." />
+                    </VerticalStackLayout>
+
+                    <!-- 11 : pièce d'identité -->
+                    <Border Style="{StaticResource CardCream}" Padding="14,12" IsVisible="{Binding IsCash, Converter={StaticResource Not}}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Image Source="ic_id_card.png" WidthRequest="22" HeightRequest="22" VerticalOptions="Start" />
+                            <Label Grid.Column="1" FontSize="13" Text="Préparez votre pièce d'identité : le livreur doit vérifier votre âge avant de vous remettre la commande." />
+                        </Grid>
+                    </Border>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button Grid.Row="2" Style="{StaticResource SecondaryButton}" Text="Appeler le magasin" ImageSource="ic_phone.png" ContentLayout="Left,10"
+                Command="{Binding CallStoreCommand}" IsVisible="{Binding CanCallStore}" />
+    </Grid>
+</ContentPage>

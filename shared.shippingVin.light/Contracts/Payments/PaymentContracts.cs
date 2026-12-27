@@ -11,7 +11,8 @@ public sealed record InitiatePaymentRequest(string PhoneNumber);
 /// <summary>Demande de paiement envoyée à l'opérateur : le client valide sur son téléphone.</summary>
 /// <param name="Reference">Référence du paiement (à communiquer au support).</param>
 /// <param name="Message">À afficher : <see cref="PaymentMessages.ValidateOnPhone"/>.</param>
-public sealed record InitiatePaymentResponse(string Reference, PaymentStatus Status, string Message);
+/// <param name="ExpiresAt">Fin du délai de validation sur le téléphone (compte à rebours de l'écran 10) ; null si déjà terminé.</param>
+public sealed record InitiatePaymentResponse(string Reference, PaymentStatus Status, string Message, DateTime? ExpiresAt = null);
 
 public static class PaymentMessages
 {

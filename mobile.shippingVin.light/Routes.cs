@@ -19,6 +19,19 @@ public static class Routes
     /// <summary>Écran 07 « Fiche produit » (paramètre : id du produit).</summary>
     public const string Product = "product";
 
+    // Commande (écrans 08b à 11), empilées sur l'onglet « Panier » ; paramètre : reference
+    /// <summary>Écran 08b « Validation par le magasin et le livreur ».</summary>
+    public const string OrderWaiting = "order-waiting";
+
+    /// <summary>Écran 09 « Livraison et paiement ».</summary>
+    public const string Checkout = "checkout";
+
+    /// <summary>Écran 10 « Paiement Mobile Money ».</summary>
+    public const string Payment = "payment";
+
+    /// <summary>Écrans 11 / 11b « Suivi de commande ».</summary>
+    public const string OrderTracking = "order-tracking";
+
     // Espace magasin
     public const string StoreProducts = "store-products";
     public const string StoreProductForm = "store-product-form";
@@ -50,5 +63,9 @@ public static class RouteRegistry
         Routing.RegisterRoute(Routes.Product, typeof(Pages.Catalog.ProductPage));
         Routing.RegisterRoute(Routes.StoreProductForm, typeof(Pages.Store.StoreProductFormPage));
         Routing.RegisterRoute(Routes.StoreOffer, typeof(Pages.Store.StoreOfferPage));
+        Routing.RegisterRoute(Routes.OrderWaiting, typeof(Pages.Orders.OrderWaitingPage));
+        Routing.RegisterRoute(Routes.Checkout, typeof(Pages.Orders.CheckoutPage));
+        Routing.RegisterRoute(Routes.Payment, typeof(Pages.Orders.PaymentPage));
+        Routing.RegisterRoute(Routes.OrderTracking, typeof(Pages.Orders.OrderTrackingPage));
     }
 }

@@ -39,10 +39,8 @@ public sealed class CreateOrderRequestValidator : AbstractValidator<CreateOrderR
             RuleFor(r => r.Delivery.Longitude).InclusiveBetween(-180, 180).When(r => r.Delivery.Longitude.HasValue)
                 .WithMessage("Position invalide.");
 
-            // Sans GPS (ou permission refusée) le client commande quand même, mais le livreur a besoin d'un repère.
-            RuleFor(r => r.Delivery.Landmark)
-                .NotEmpty().When(r => r.Delivery.Latitude is null)
-                .WithMessage("Indiquez un repère (ex. « face pharmacie du Rond-point ») pour que le livreur vous trouve.");
+            // Position et repère facultatifs ici : le client les donne après l'accord du magasin et du livreur
+            // (écran 09 « Où vous livrer ? », ou suivi 11b pour le paiement à la livraison).
             RuleFor(r => r.Delivery.Landmark)
                 .MaximumLength(DeliveryLandmark.MaxLength)
                 .WithMessage($"Repère trop long ({DeliveryLandmark.MaxLength} caractères maximum).");

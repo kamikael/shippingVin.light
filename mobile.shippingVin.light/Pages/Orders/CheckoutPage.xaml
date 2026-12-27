@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Écran 09 « Livraison et paiement » : « Où vous livrer ? », « Payer avec » MTN MoMo / Orange Money,
+     récapitulatif (articles, livraison, total), « Payer 33 500 FCFA ». -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Orders.CheckoutPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Orders"
+    x:DataType="vm:CheckoutViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="Livraison et paiement">
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,12,16,16" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <controls:BackButton BackgroundColor="{StaticResource Cream100}" CornerRadius="22" Margin="0" />
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                <Label Text="Livraison et paiement" Style="{StaticResource H3}" FontSize="19" />
+                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="12" />
+            </VerticalStackLayout>
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="14">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+
+                <VerticalStackLayout Spacing="14" IsVisible="{Binding IsLoaded}">
+                    <Label Text="Où vous livrer ?" Style="{StaticResource BodyStrong}" />
+                    <controls:DeliveryLocationView BindingContext="{Binding Delivery}" />
+
+                    <Label Text="Payer avec" Style="{StaticResource BodyStrong}" Margin="0,6,0,0" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Operators}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:OperatorChoice">
+                                <Border Padding="14,10" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource White}"
+                                        Stroke="{StaticResource Silver200}" StrokeThickness="1">
+                                    <Border.Triggers>
+                                        <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="Stroke" Value="{StaticResource Wine700}" />
+                                            <Setter Property="StrokeThickness" Value="2" />
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Cream100}" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding SelectOperatorCommand, Source={RelativeSource AncestorType={x:Type vm:CheckoutViewModel}}, x:DataType=vm:CheckoutViewModel}"
+                                                              CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12">
+                                        <RadioButton IsChecked="{Binding IsSelected}" InputTransparent="True" VerticalOptions="Center" />
+                                        <Border Grid.Column="1" WidthRequest="40" HeightRequest="40" StrokeThickness="0" StrokeShape="RoundRectangle 8"
+                                                BackgroundColor="{Binding BadgeColor}" VerticalOptions="Center">
+                                            <Label Text="{Binding Short}" FontFamily="MontserratExtraBold" FontSize="12" TextColor="{StaticResource Ink900}"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="2" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Label}" Style="{StaticResource BodyStrong}" />
+                                            <Label Text="{Binding Sub}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6" Margin="0,6,0,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="{Binding ArticlesLabel}" Style="{StaticResource Muted}" FontSize="14" />
+                            <Label Grid.Column="1" Text="{Binding SubtotalText}" FontSize="14" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Livraison" Style="{StaticResource Muted}" FontSize="14" />
+                            <Label Grid.Column="1" Text="{Binding DeliveryText}" FontSize="14" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Total" Style="{StaticResource H3}" />
+                            <Label Grid.Column="1" Text="{Binding TotalText}" FontFamily="MontserratExtraBold" FontSize="20" TextColor="{StaticResource Wine700}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button Grid.Row="2" Text="{Binding PayText}" Command="{Binding PayCommand}" IsVisible="{Binding IsLoaded}" IsEnabled="{Binding IsNotBusy}" />
+    </Grid>
+</ContentPage>

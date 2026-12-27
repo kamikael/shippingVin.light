@@ -103,7 +103,8 @@ public sealed class PaymentService(
             await ApplyAsync(payment.ProviderReference, result, cancellationToken); // validation immédiate (rare)
         }
 
-        return new InitiatePaymentResponse(payment.ProviderReference, payment.Status, MessageFor(payment));
+        return new InitiatePaymentResponse(payment.ProviderReference, payment.Status, MessageFor(payment),
+            payment.Status == PaymentStatus.AwaitingConfirmation ? payment.CreatedAt + PendingTimeout : null);
     }
 
     /// <summary>Webhook de l'agrégateur : signature vérifiée d'abord (sinon aucun effet), puis traitement idempotent.</summary>

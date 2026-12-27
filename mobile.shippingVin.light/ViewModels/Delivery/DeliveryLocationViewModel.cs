@@ -100,6 +100,17 @@ public sealed partial class DeliveryLocationViewModel(ILocationService location)
     public UpdateDeliveryLocationRequest ToUpdateRequest() =>
         new(Position?.Latitude, Position?.Longitude, Landmark);
 
+    /// <summary>Reprend l'adresse déjà donnée pour la commande (retour sur l'écran 09).</summary>
+    public void Prefill(double? latitude, double? longitude, string? landmark)
+    {
+        if (latitude is { } lat && longitude is { } lng)
+        {
+            Position = (lat, lng);
+        }
+
+        Details ??= landmark;
+    }
+
     /// <summary>Erreur renvoyée par l'API (hors zone, validation) à afficher sous le bloc.</summary>
     public void ShowServerError(string message) => DetailsError = message;
 }
