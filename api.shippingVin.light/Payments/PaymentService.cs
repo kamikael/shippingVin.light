@@ -253,6 +253,34 @@ public sealed class PaymentService(
         return WebhookResult.Processed;
     }
 
+    /// <summary>
+    /// « Marquer comme remboursée » (admin, après le remboursement fait chez l'agrégateur) : date et admin enregistrés,
+    /// client prévenu ; la commande sort de « À rembourser ». Seulement un paiement « à rembourser » (sinon 409).
+    /// </summary>
+    public async Task<string> MarkRefundedAsync(Guid paymentId, Guid adminId, CancellationToken cancellationToken)
+    {
+        var payment = await db.Payments.Include(p => p.Order)
+            .SingleOrDefaultAsync(p => p.Id == paymentId, cancellationToken)
+            ?? throw ApiException.NotFound("Paiement introuvable.", "payment_not_found");
+
+        if (payment.Status != PaymentStatus.RefundPending)
+        {
+            throw ApiException.Conflict("Ce paiement n'est pas à rembourser (déjà remboursé ou jamais encaissé).", "refund_not_pending");
+        }
+
+        var now = time.GetUtcNow().UtcDateTime;
+        payment.Status = PaymentStatus.Refunded;
+        payment.RefundedAt = now;
+        payment.RefundedById = adminId;
+        await db.SaveChangesAsync(cancellationToken); // Status : jeton de concurrence (deux admins en même temps → 409)
+
+        logger.PaymentRefunded(payment.ProviderReference ?? payment.Id.ToString(), payment.Order.Reference, payment.Amount, adminId);
+        await notifier.NotifyPaymentAsync(payment.Order.ClientId, new PaymentStatusChangedEvent(payment.Order.Reference, PaymentStatus.Refunded,
+            $"Votre paiement de {payment.Amount:N0} FCFA a été remboursé sur {(payment.Method == PaymentMethod.OrangeMoney ? "Orange Money" : "MTN MoMo")}.",
+            now), cancellationToken);
+        return payment.Order.Reference;
+    }
+
     public static string MessageFor(Payment payment) => payment.Status switch
     {
         PaymentStatus.AwaitingConfirmation => PaymentMessages.ValidateOnPhone,

@@ -1,0 +1,146 @@
+@* Panneau de droite de la page A4 : statut, client, magasin, motif, paiement, remboursement (« Marquer comme remboursée »). *@
+@using admin.shippingVin.light.Api
+@using shared.shippingVin.light.Contracts.Orders
+@inject IAdminOrdersApi Orders
+@inject ApiErrorHandler Errors
+@inject TimeProvider Time
+
+<section class="be-card be-review" aria-live="polite">
+    @if (_detail is null)
+    {
+        <div class="be-page-loading"><MudProgressCircular Indeterminate="true" Color="Color.Primary" /></div>
+    }
+    else
+    {
+        var order = _detail.Order;
+        var (statusLabel, statusTone) = OrderLabels.Status(order.Status);
+        <header class="be-review__header">
+            <MudText Typo="Typo.h2">@order.Reference</MudText>
+            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="OnClose" aria-label="Fermer le panneau" />
+        </header>
+        <div><StatusBadge Label="@OrderLabels.LongStatus(order.Status)" Tone="statusTone" /></div>
+
+        <dl class="be-review__facts">
+            <dt>Client</dt><dd>@order.ClientName, @order.CityName@(_detail.ClientPhone is { } phone ? $" · {phone}" : "")</dd>
+            <dt>Magasin</dt><dd>@order.StoreName · <a href="tel:@_detail.StorePhone">@_detail.StorePhone</a></dd>
+            <dt>Livreur</dt><dd>@(order.DriverName ?? "—")</dd>
+            <dt>Passée le</dt><dd>@AdminFormats.DateAndTime(order.CreatedAt)</dd>
+            @if (_detail.RejectionReason is { } reason)
+            {
+                <dt>Motif</dt><dd>@reason</dd>
+            }
+            <dt>Articles</dt>
+            <dd>
+                @foreach (var line in _detail.Lines)
+                {
+                    <div>@line.Quantity × @line.ProductName · @OrderLabels.Money(line.LineTotal)</div>
+                }
+                <div>Livraison · @OrderLabels.Money(_detail.DeliveryFee)</div>
+            </dd>
+            <dt>Total</dt><dd><strong>@OrderLabels.Money(order.Total)</strong></dd>
+        </dl>
+
+        @foreach (var payment in _detail.Payments)
+        {
+            <div class="be-order-payment">
+                <span>@PaymentLine(payment)</span>
+                <strong>@OrderLabels.Money(payment.Amount)</strong>
+            </div>
+            @if (payment.ErrorMessage is { } error)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@error</MudText>
+            }
+        }
+
+        @if (_detail.Payments.FirstOrDefault(p => p.Status is PaymentStatus.RefundPending or PaymentStatus.Refunded) is { } refund)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                Faites le remboursement dans le tableau de bord de l'agrégateur, puis notez-le ici : le client reçoit une notification.
+            </MudText>
+            <div class="be-order-refund">
+                <strong>Remboursement :</strong>
+                @if (refund.Status == PaymentStatus.Refunded)
+                {
+                    <StatusBadge Label="Fait" Tone="BadgeTone.Success" />
+                    <MudText Typo="Typo.caption">
+                        le @AdminFormats.DateAndTime(refund.RefundedAt!.Value)@(refund.RefundedByName is { } by ? $" par {by}" : "")
+                    </MudText>
+                }
+                else
+                {
+                    <StatusBadge Label="À faire" Tone="BadgeTone.Danger" />
+                }
+            </div>
+            @if (refund.Status == PaymentStatus.RefundPending)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="_busy"
+                           OnClick="() => MarkRefundedAsync(refund.Id)">
+                    Marquer comme remboursée
+                </MudButton>
+            }
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Reference { get; set; } = "";
+
+    /// <summary>Remboursement noté : le tableau se recharge (la commande sort de « À rembourser »).</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private AdminOrderDetailResponse? _detail;
+    private string _loaded = "";
+    private bool _busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Reference == _loaded)
+        {
+            return;
+        }
+
+        _loaded = Reference;
+        _detail = null;
+        _detail = await Errors.RunAsync(() => Orders.GetOrderAsync(Reference));
+    }
+
+    /// <summary>Relit la commande (changement reçu en direct).</summary>
+    public async Task ReloadAsync()
+    {
+        _detail = await Errors.RunAsync(() => Orders.GetOrderAsync(Reference)) ?? _detail;
+        StateHasChanged();
+    }
+
+    private async Task MarkRefundedAsync(Guid paymentId)
+    {
+        _busy = true;
+        try
+        {
+            var updated = await Errors.RunAsync(() => Orders.MarkRefundedAsync(paymentId), "Remboursement noté : le client est prévenu.");
+            if (updated is null)
+            {
+                await ReloadAsync(); // déjà noté par un autre admin : on relit
+                return;
+            }
+
+            _detail = updated;
+            await OnChanged.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string PaymentLine(AdminPaymentResponse payment) => payment.Status switch
+    {
+        PaymentStatus.Paid or PaymentStatus.RefundPending or PaymentStatus.Refunded when payment.Method == PaymentMethod.CashOnDelivery =>
+            "Payé en espèces au livreur",
+        PaymentStatus.Paid or PaymentStatus.RefundPending or PaymentStatus.Refunded =>
+            $"Payé par {OrderLabels.Operator(payment.Method)}",
+        PaymentStatus.AwaitingConfirmation => $"{OrderLabels.Operator(payment.Method)} · en attente de validation",
+        _ => $"{OrderLabels.Operator(payment.Method)} · {(payment.Status == PaymentStatus.Expired ? "expiré" : "refusé")}",
+    };
+}

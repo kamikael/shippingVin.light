@@ -1,7 +1,192 @@
 @page "/commandes"
+@implements IDisposable
+@using admin.shippingVin.light.Api
+@using admin.shippingVin.light.Components.Orders
+@using shared.shippingVin.light.Contracts.Cities
+@using shared.shippingVin.light.Contracts.Orders
+@inject IAdminOrdersApi OrdersApi
+@inject IAdminReferenceDataApi ReferenceData
+@inject ApiErrorHandler Errors
+@inject admin.shippingVin.light.Realtime.AdminRealtime Realtime
+@inject TimeProvider Time
 
 <PageTitle>Commandes et paiements · BOIT EXPRESS</PageTitle>
 
-<PageHeader Title="Commandes et paiements" Subtitle="Suivi des commandes et des paiements Mobile Money." />
+<PageHeader Title="Commandes et paiements" Subtitle="Toutes les commandes · mises à jour en direct">
+    <Actions>
+        <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged" Placeholder="N° de commande ou client"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined"
+                      Margin="Margin.Dense" Immediate="true" DebounceInterval="300" Clearable="true"
+                      aria-label="N° de commande ou client" Class="be-filter" />
+        <MudSelect T="Guid?" Value="_cityId" ValueChanged="OnCityChanged" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   aria-label="Ville" Class="be-filter" Placeholder="Toutes les villes">
+            <MudSelectItem T="Guid?" Value="null">Toutes les villes</MudSelectItem>
+            @foreach (var city in _cities)
+            {
+                <MudSelectItem T="Guid?" Value="city.Id">@city.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="PaymentMethod?" Value="_payment" ValueChanged="OnPaymentChanged" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   aria-label="Paiement" Class="be-filter" Placeholder="Tous les paiements">
+            <MudSelectItem T="PaymentMethod?" Value="null">Tous les paiements</MudSelectItem>
+            <MudSelectItem T="PaymentMethod?" Value="PaymentMethod.MtnMobileMoney">MTN MoMo</MudSelectItem>
+            <MudSelectItem T="PaymentMethod?" Value="PaymentMethod.OrangeMoney">Orange Money</MudSelectItem>
+            <MudSelectItem T="PaymentMethod?" Value="PaymentMethod.CashOnDelivery">À la livraison</MudSelectItem>
+        </MudSelect>
+    </Actions>
+</PageHeader>
 
-<ComingSoon />
+<div class="be-chips" role="group" aria-label="Filtrer les commandes">
+    @foreach (var chip in Chips)
+    {
+        <button type="button" class="be-chip @(chip.Filter == _filter ? "be-chip--on" : null)"
+                aria-pressed="@(chip.Filter == _filter ? "true" : "false")" @onclick="() => OnFilterChanged(chip.Filter)">
+            @chip.Label(_counts)
+        </button>
+    }
+</div>
+
+<div class="be-split @(_selected is null ? null : "be-split--open")">
+    <PagedTable @ref="_table" TItem="AdminOrderListItem" Load="LoadAsync" OnRowClick="OnRowClick" Dense="true"
+                EmptyText="Aucune commande ne correspond à ces filtres.">
+        <Header>
+            <MudTh>N°</MudTh>
+            <MudTh>Heure</MudTh>
+            <MudTh>Client</MudTh>
+            <MudTh>Magasin</MudTh>
+            <MudTh>Livreur</MudTh>
+            <MudTh Style="text-align:right">Montant</MudTh>
+            <MudTh>Paiement</MudTh>
+            <MudTh>Statut</MudTh>
+        </Header>
+        <Row>
+            @{
+                var (payment, paymentTone) = OrderLabels.Payment(context.PaymentMethod, context.PaymentStatus);
+                var (status, statusTone) = OrderLabels.Status(context.Status);
+            }
+            <MudTd DataLabel="N°" Class="@(context.Reference == _selected ? "be-row--selected" : null)"><strong>@context.Reference</strong></MudTd>
+            <MudTd DataLabel="Heure">@OrderLabels.When(context.CreatedAt, Time.GetUtcNow().UtcDateTime)</MudTd>
+            <MudTd DataLabel="Client">@context.ClientName</MudTd>
+            <MudTd DataLabel="Magasin">@context.StoreName</MudTd>
+            <MudTd DataLabel="Livreur">@(context.DriverName ?? (context.Status == OrderStatus.AcceptedByStore ? "Recherche…" : "—"))</MudTd>
+            <MudTd DataLabel="Montant" Style="text-align:right">@OrderLabels.Money(context.Total)</MudTd>
+            <MudTd DataLabel="Paiement"><StatusBadge Label="@payment" Tone="paymentTone" /></MudTd>
+            <MudTd DataLabel="Statut"><StatusBadge Label="@status" Tone="statusTone" /></MudTd>
+        </Row>
+    </PagedTable>
+
+    @if (_selected is { } reference)
+    {
+        <AdminOrderPanel @ref="_panel" Reference="@reference" OnChanged="ReloadTableAsync" OnClose="() => _selected = null" />
+    }
+</div>
+
+@code {
+    private sealed record Chip(AdminOrderFilter Filter, Func<AdminOrderCounts?, string> Label);
+
+    private static readonly Chip[] Chips =
+    [
+        new(AdminOrderFilter.InProgress, c => c is null ? "En cours" : $"En cours ({c.InProgress})"),
+        new(AdminOrderFilter.Delivered, _ => "Livrées"),
+        new(AdminOrderFilter.Stopped, _ => "Refusées et annulées"),
+        new(AdminOrderFilter.ToRefund, c => c is null ? "À rembourser" : $"À rembourser ({c.ToRefund})"),
+    ];
+
+    private PagedTable<AdminOrderListItem>? _table;
+    private AdminOrderPanel? _panel;
+    private IReadOnlyList<AdminCityResponse> _cities = [];
+    private AdminOrderCounts? _counts;
+    private AdminOrderFilter _filter = AdminOrderFilter.InProgress;
+    private Guid? _cityId;
+    private PaymentMethod? _payment;
+    private string? _search;
+    private string? _selected;
+    private int _reloadPending;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cities = await Errors.RunAsync(() => ReferenceData.GetCitiesAsync()) ?? [];
+
+        // En direct : nouvelle commande, changement d'état ou de paiement, reconnexion → le tableau se met à jour.
+        Realtime.Client.NewOrder += OnLiveChange;
+        Realtime.Client.StatusChanged += OnLiveChange;
+        Realtime.Client.PaymentChanged += OnLiveChange;
+        Realtime.Client.Reconnected += OnLiveChange;
+    }
+
+    private async Task<PagedResponse<AdminOrderListItem>> LoadAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var response = await OrdersApi.GetOrdersAsync(_filter, _cityId, _payment, _search, page, pageSize, cancellationToken);
+        _counts = response.Counts;
+        StateHasChanged(); // compteurs des puces
+        return response.Page;
+    }
+
+    private void OnLiveChange(object? sender, object e) => _ = InvokeAsync(ReloadLiveAsync);
+
+    /// <summary>Plusieurs événements d'affilée (ex. paiement puis statut) : un seul rechargement.</summary>
+    private async Task ReloadLiveAsync()
+    {
+        if (Interlocked.Exchange(ref _reloadPending, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(300);
+            Interlocked.Exchange(ref _reloadPending, 0);
+            await ReloadTableAsync();
+            if (_panel is not null)
+            {
+                await _panel.ReloadAsync();
+            }
+        }
+        catch (Exception)
+        {
+            Interlocked.Exchange(ref _reloadPending, 0); // page fermée pendant le rechargement
+        }
+    }
+
+    private Task ReloadTableAsync() => _table?.ReloadAsync() ?? Task.CompletedTask;
+
+    private Task OnFilterChanged(AdminOrderFilter filter)
+    {
+        _filter = filter;
+        return _table!.FirstPageAsync();
+    }
+
+    private Task OnCityChanged(Guid? cityId)
+    {
+        _cityId = cityId;
+        return _table!.FirstPageAsync();
+    }
+
+    private Task OnPaymentChanged(PaymentMethod? payment)
+    {
+        _payment = payment;
+        return _table!.FirstPageAsync();
+    }
+
+    private Task OnSearchChanged(string? search)
+    {
+        _search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        return _table!.FirstPageAsync();
+    }
+
+    private void OnRowClick(TableRowClickEventArgs<AdminOrderListItem> args)
+    {
+        if (args.Item is not null)
+        {
+            _selected = args.Item.Reference;
+        }
+    }
+
+    public void Dispose()
+    {
+        Realtime.Client.NewOrder -= OnLiveChange;
+        Realtime.Client.StatusChanged -= OnLiveChange;
+        Realtime.Client.PaymentChanged -= OnLiveChange;
+        Realtime.Client.Reconnected -= OnLiveChange;
+    }
+}

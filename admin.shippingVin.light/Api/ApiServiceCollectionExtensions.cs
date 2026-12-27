@@ -19,6 +19,7 @@ public static class ApiServiceCollectionExtensions
         services.AddAuthenticatedApi<IAdminApi>();
         services.AddAuthenticatedApi<IAdminStoresApi>();
         services.AddAuthenticatedApi<IAdminOffersApi>();
+        services.AddAuthenticatedApi<IAdminOrdersApi>();
         services.AddAuthenticatedApi<IAdminReferenceDataApi>();
         services.AddAuthenticatedApi<IReferenceDataApi>();
         services.AddAuthenticatedApi<IFilesApi>();

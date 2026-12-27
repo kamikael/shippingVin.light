@@ -380,6 +380,82 @@ public sealed class PaymentServiceTests : IDisposable
         Assert.NotEqual(client, otherClient);
     }
 
+    // ---------- Page A4 : commandes et paiements ----------
+
+    [Fact]
+    public async Task Admin_marks_a_payment_refunded_and_the_order_leaves_to_refund()
+    {
+        var (order, client) = await OrderAsync(PaymentMethod.MtnMobileMoney);
+        var payment = await Payments().InitiateAsync(order.Reference, client, Pay(), default);
+        await Fresh().Orders.Where(o => o.Id == order.Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OrderStatus.Cancelled));
+        await Payments().HandleWebhookAsync("fake", Webhook(payment.Reference, "Succeeded", order.Total), "ok", default); // payée trop tard
+        var admin = await AdminIdAsync();
+
+        var before = await AdminOrderQueries.ListAsync(Fresh(), AdminOrderFilter.ToRefund, null, null, null, 1, 20, default);
+        Assert.Equal(1, before.Counts.ToRefund);
+        var row = Assert.Single(before.Page.Items);
+        Assert.Equal(PaymentStatus.RefundPending, row.PaymentStatus);
+
+        var paymentId = (await Fresh().Payments.SingleAsync()).Id;
+        _notifier.Clear();
+        await Payments().MarkRefundedAsync(paymentId, admin, default);
+
+        var refunded = await Fresh().Payments.SingleAsync();
+        Assert.Equal(PaymentStatus.Refunded, refunded.Status);
+        Assert.NotNull(refunded.RefundedAt);
+        Assert.Equal(admin, refunded.RefundedById);
+        Assert.Equal(PaymentStatus.Refunded, Assert.Single(_notifier.Payments).Status); // client prévenu
+        var after = await AdminOrderQueries.ListAsync(Fresh(), AdminOrderFilter.ToRefund, null, null, null, 1, 20, default);
+        Assert.Equal(0, after.Counts.ToRefund);
+        Assert.Empty(after.Page.Items);
+
+        var detail = await AdminOrderQueries.DetailAsync(Fresh(), order.Reference, default);
+        Assert.Equal("Admin Test", Assert.Single(detail.Payments).RefundedByName);
+        Assert.Equal(PaymentStatus.Refunded, detail.Order.PaymentStatus);
+
+        var twice = await Assert.ThrowsAsync<ApiException>(() => Payments().MarkRefundedAsync(paymentId, admin, default));
+        Assert.Equal("refund_not_pending", twice.Code);
+    }
+
+    [Fact]
+    public async Task Admin_orders_are_filtered_by_chip_payment_method_and_search()
+    {
+        var (momo, _) = await OrderAsync(PaymentMethod.MtnMobileMoney); // en attente de paiement
+        var (cash, _) = await OrderAsync(PaymentMethod.CashOnDelivery); // en préparation
+        var (refused, _) = await OrderAsync(PaymentMethod.CashOnDelivery, driverAccepted: false);
+        await Fresh().Orders.Where(o => o.Id == refused.Id).ExecuteUpdateAsync(s => s
+            .SetProperty(o => o.Status, OrderStatus.RejectedByStore).SetProperty(o => o.RejectionReason, "Un produit est en rupture de stock."));
+
+        var inProgress = await AdminOrderQueries.ListAsync(Fresh(), AdminOrderFilter.InProgress, null, null, null, 1, 20, default);
+        Assert.Equal(new AdminOrderCounts(2, 0, 1, 0), inProgress.Counts);
+        Assert.Equal([cash.Reference, momo.Reference], inProgress.Page.Items.Select(i => i.Reference)); // plus récente d'abord
+        Assert.Equal("Livreur", inProgress.Page.Items[0].DriverName);
+        Assert.Equal("Douala", inProgress.Page.Items[0].CityName);
+
+        var stopped = await AdminOrderQueries.ListAsync(Fresh(), AdminOrderFilter.Stopped, null, null, null, 1, 20, default);
+        Assert.Equal(refused.Reference, Assert.Single(stopped.Page.Items).Reference);
+        Assert.Equal("Un produit est en rupture de stock.", (await AdminOrderQueries.DetailAsync(Fresh(), refused.Reference, default)).RejectionReason);
+
+        var cashOnly = await AdminOrderQueries.ListAsync(Fresh(), AdminOrderFilter.InProgress, null, PaymentMethod.CashOnDelivery, null, 1, 20, default);
+        Assert.Equal(cash.Reference, Assert.Single(cashOnly.Page.Items).Reference);
+
+        var byReference = await AdminOrderQueries.ListAsync(Fresh(), AdminOrderFilter.InProgress, null, null, momo.Reference, 1, 20, default);
+        Assert.Equal(momo.Reference, Assert.Single(byReference.Page.Items).Reference);
+        var byClient = await AdminOrderQueries.ListAsync(Fresh(), AdminOrderFilter.InProgress, null, null, "client", 1, 20, default);
+        Assert.Equal(2, byClient.Page.Items.Count);
+        var nobody = await AdminOrderQueries.ListAsync(Fresh(), AdminOrderFilter.InProgress, null, null, "personne", 1, 20, default);
+        Assert.Empty(nobody.Page.Items);
+    }
+
+    private async Task<Guid> AdminIdAsync()
+    {
+        await using var db = Fresh();
+        var admin = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Admin Test" };
+        db.Users.Add(admin);
+        await db.SaveChangesAsync();
+        return admin.Id;
+    }
+
     // ---------- Notch Pay ----------
 
     [Fact]

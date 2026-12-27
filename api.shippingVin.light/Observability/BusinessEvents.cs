@@ -64,6 +64,10 @@ public static partial class BusinessEvents
         Message = "Événement métier : paiement {PaiementReference} de la commande {CommandeId} → {Statut}. Motif : {Motif}")]
     public static partial void PaymentNotCompleted(this ILogger logger, string paiementReference, string commandeId, string statut, string motif);
 
+    [LoggerMessage(EventId = 3006, EventName = "PaiementRembourse", Level = LogLevel.Information,
+        Message = "Événement métier : paiement {PaiementReference} de la commande {CommandeId} remboursé ({MontantFcfa} FCFA), noté par l'admin {AdminId}")]
+    public static partial void PaymentRefunded(this ILogger logger, string paiementReference, string commandeId, decimal montantFcfa, Guid adminId);
+
     /// <summary>Montant différent ou paiement sur une commande close : un administrateur doit vérifier.</summary>
     [LoggerMessage(EventId = 3005, EventName = "AlertePaiement", Level = LogLevel.Warning,
         Message = "Événement métier : ALERTE paiement {PaiementReference} de la commande {CommandeId} : {Probleme} (attendu {Attendu} FCFA, reçu {Recu} FCFA)")]

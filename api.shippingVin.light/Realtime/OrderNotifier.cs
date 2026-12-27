@@ -42,6 +42,7 @@ public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<Sig
     {
         await SafeSendAsync(HubEvents.Groups.Order(payment.Reference), HubEvents.PaymentStatusChanged, payment, payment.Reference, cancellationToken);
         await SafeSendAsync(HubEvents.Groups.User(clientId), HubEvents.PaymentStatusChanged, payment, payment.Reference, cancellationToken);
+        await SafeSendAsync(HubEvents.Groups.Admins, HubEvents.PaymentStatusChanged, payment, payment.Reference, cancellationToken);
     }
 
     public Task AlertAdminsAsync(PaymentAlertEvent alert, CancellationToken cancellationToken) =>
@@ -66,11 +67,12 @@ public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<Sig
             var order = change.Order;
             var store = hub.Clients.Group(HubEvents.Groups.Store(change.StoreId));
 
+            var admins = hub.Clients.Group(HubEvents.Groups.Admins); // page A4, mise à jour en direct
             if (change.Previous is null)
             {
-                await store.SendAsync(HubEvents.NewOrder,
-                    new NewOrderEvent(order.Reference, order.Total, order.ItemCount, order.PaymentMethod, order.CreatedAt),
-                    cancellationToken);
+                var created = new NewOrderEvent(order.Reference, order.Total, order.ItemCount, order.PaymentMethod, order.CreatedAt);
+                await store.SendAsync(HubEvents.NewOrder, created, cancellationToken);
+                await admins.SendAsync(HubEvents.NewOrder, created, cancellationToken);
                 return;
             }
 
@@ -79,6 +81,7 @@ public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<Sig
             await hub.Clients.Group(HubEvents.Groups.Order(order.Reference)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
             await hub.Clients.Group(HubEvents.Groups.User(order.ClientId)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
             await store.SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
+            await admins.SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);
             if (order.DriverId is { } driverId)
             {
                 await hub.Clients.Group(HubEvents.Groups.User(driverId)).SendAsync(HubEvents.OrderStatusChanged, statusChanged, cancellationToken);

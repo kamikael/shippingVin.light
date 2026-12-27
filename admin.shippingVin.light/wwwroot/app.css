@@ -118,6 +118,11 @@ a:hover { color: #5a0309; }
                   border: 1px solid #e2e0e7; border-radius: 12px; font-size: 14px; }
 .be-review__decision { display: flex; flex-direction: column; gap: 10px; }
 .be-review__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* Page A4 : ligne « Payé par MTN MoMo · 22 000 F » et remboursement */
+.be-order-payment { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px;
+                    border-radius: 12px; background: #fbf7ee; font-size: 14px; }
+.be-order-payment strong { color: #79040c; }
+.be-order-refund { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
 .be-doc-viewer { width: 100%; height: 75vh; border: 0; border-radius: 8px; background: #f3eee4; }
 .be-doc-viewer--image { height: auto; max-height: 75vh; object-fit: contain; }
 

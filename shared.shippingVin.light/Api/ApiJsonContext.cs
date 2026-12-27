@@ -90,6 +90,8 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(StoreOrderListResponse))]
 [JsonSerializable(typeof(StoreOrderDetailResponse))]
 [JsonSerializable(typeof(StoreDashboardResponse))]
+[JsonSerializable(typeof(AdminOrdersResponse))]
+[JsonSerializable(typeof(AdminOrderDetailResponse))]
 [JsonSerializable(typeof(PagedResponse<OrderSummaryResponse>))]
 // Produits
 [JsonSerializable(typeof(CreateProductRequest))]

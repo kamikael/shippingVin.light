@@ -179,7 +179,10 @@ public static class ApiRoutes
         public const string Orders = Base + "/orders";
         /// <summary>Une commande est identifiée par sa référence (« BX-1048 »).</summary>
         public const string OrderById = Orders + "/{reference}";
-        public const string MarkRefunded = OrderById + "/refund";
+
+        /// <summary>Paiements : « Marquer comme remboursée » (après le remboursement chez l'agrégateur).</summary>
+        public const string Payments = Base + "/payments";
+        public const string RefundPayment = Payments + "/{id}/refund";
 
         public const string Customers = Base + "/customers";
         public const string CustomerById = Customers + "/{id}";
@@ -211,7 +214,7 @@ public static class ApiRoutes
         public static string ReactivateDriverFor(Guid id) => $"{Drivers}/{id}/reactivate";
 
         public static string OrderFor(Guid id) => $"{Orders}/{id}";
-        public static string MarkRefundedFor(Guid id) => $"{Orders}/{id}/refund";
+        public static string RefundPaymentFor(Guid id) => $"{Payments}/{id}/refund";
 
         public static string CustomerFor(Guid id) => $"{Customers}/{id}";
         public static string SuspendCustomerFor(Guid id) => $"{Customers}/{id}/suspend";

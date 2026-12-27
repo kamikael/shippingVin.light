@@ -119,6 +119,20 @@ public sealed class OrdersHubTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_admin_receives_every_order_change_without_joining_it()
+    {
+        var (admin, receivedByAdmin) = await ConnectAsync(Guid.NewGuid(), AppRoles.Admin); // page A4 ouverte
+
+        await NotifyAsync(_orderA, OrderStatus.AcceptedByStore);
+        await NotifyAsync(_orderB, OrderStatus.RejectedByStore);
+
+        var first = await NextAsync(receivedByAdmin);
+        var second = await NextAsync(receivedByAdmin);
+        Assert.Equal(new[] { _orderA.Reference, _orderB.Reference }.Order(), new[] { first.Reference, second.Reference }.Order());
+        Assert.True(admin.IsConnected);
+    }
+
+    [Fact]
     public async Task The_store_and_an_admin_may_follow_the_order()
     {
         await using var db = NewContext();
