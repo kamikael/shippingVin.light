@@ -173,7 +173,7 @@ public sealed class PaymentService(
         var payment = await db.Payments
             .Include(p => p.Order).ThenInclude(o => o.Store)
             .Include(p => p.Order).ThenInclude(o => o.Lines)
-            .Include(p => p.Order).ThenInclude(o => o.Driver).ThenInclude(d => d!.User)
+            .Include(p => p.Order).ThenInclude(o => o.Deliveries).ThenInclude(d => d.Driver).ThenInclude(d => d.User)
             .AsSplitQuery()
             .SingleOrDefaultAsync(p => p.ProviderReference == providerReference, cancellationToken);
         if (payment is null)

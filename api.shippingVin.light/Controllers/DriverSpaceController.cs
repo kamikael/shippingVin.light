@@ -13,7 +13,7 @@ namespace api.shippingVin.light.Controllers;
 [Authorize(Roles = AppRoles.Driver)]
 [Produces("application/json")]
 [Tags("Espace livreur")]
-public sealed class DriverSpaceController(DriverService drivers, TokenService tokens) : ControllerBase
+public sealed class DriverSpaceController(DriverService drivers, MissionService missions, TokenService tokens) : ControllerBase
 {
     /// <summary>« Devenir livreur », étape 1 : crée le compte (rôle Livreur) en attente de validation ; connecté directement.</summary>
     [HttpPost(ApiRoutes.DriverSpace.Register)]
@@ -53,4 +53,31 @@ public sealed class DriverSpaceController(DriverService drivers, TokenService to
     [HttpGet(ApiRoutes.DriverSpace.Summary)]
     public Task<DriverSummaryResponse> GetSummary(CancellationToken cancellationToken) =>
         drivers.SummaryAsync(User.GetUserId(), cancellationToken);
+
+    /// <summary>Missions proposées (validé et disponible, sa ville seulement), en cours, terminées aujourd'hui.</summary>
+    [HttpGet(ApiRoutes.DriverSpace.Missions)]
+    public Task<DriverMissionsResponse> GetMissions(CancellationToken cancellationToken) =>
+        missions.ListAsync(User.GetUserId(), cancellationToken);
+
+    /// <summary>Détail : magasin, client (téléphone et position après acceptation), lignes, à encaisser ou payée.</summary>
+    [HttpGet(ApiRoutes.DriverSpace.MissionById)]
+    [ProducesResponseType<MissionDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<MissionDetailResponse> GetMission(string reference, CancellationToken cancellationToken) =>
+        missions.DetailAsync(User.GetUserId(), reference, cancellationToken);
+
+    /// <summary>Accepter la mission : premier arrivé gagne (409 « mission_taken » pour les autres).</summary>
+    [HttpPost(ApiRoutes.DriverSpace.AcceptMission)]
+    [ProducesResponseType<MissionDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<MissionDetailResponse> AcceptMission(string reference, CancellationToken cancellationToken) =>
+        missions.AcceptAsync(User.GetUserId(), reference, cancellationToken);
+
+    /// <summary>« J'ai récupéré la commande » : en cours de livraison ; client et magasin prévenus.</summary>
+    [HttpPost(ApiRoutes.DriverSpace.PickUp)]
+    [ProducesResponseType<MissionDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<MissionDetailResponse> PickUp(string reference, CancellationToken cancellationToken) =>
+        missions.PickUpAsync(User.GetUserId(), reference, cancellationToken);
 }

@@ -122,7 +122,7 @@ public sealed class PaymentServiceTests : IDisposable
         var change = _notifier.Changes.Last(); // client, magasin et livreur
         Assert.Equal(OrderStatus.AwaitingPayment, change.Previous);
         Assert.Equal(OrderStatus.Preparing, change.Order.Status);
-        Assert.NotNull(change.Order.DriverId);
+        Assert.NotNull(change.Order.Driver);
     }
 
     [Fact]

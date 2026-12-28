@@ -119,7 +119,7 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Equal(OrderStatus.Placed, saved.Status);
         Assert.Equal(client.Id, saved.ClientId);
         Assert.Equal(store.Id, saved.StoreId);
-        Assert.Null(saved.DriverId);
+        Assert.Empty(await Fresh().Deliveries.ToListAsync()); // pas encore de livreur
         Assert.Equal(wine.Id, Assert.Single(saved.Lines).ProductId);
     }
 
@@ -608,7 +608,7 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Equal("En recherche de livreur", awaiting.History[1].Label);
         Assert.Equal(OpenNow.AddMinutes(3).UtcDateTime, awaiting.History[2].At);
         Assert.Equal(PaymentStatus.Pending, awaiting.PaymentStatus);
-        Assert.Equal(DeliveryStatus.DriverAssigned, awaiting.DeliveryStatus);
+        Assert.Equal(DeliveryStatus.Accepted, awaiting.DeliveryStatus);
         Assert.Equal("Livreur", awaiting.Driver?.FullName); // livreur enregistré sur la commande
 
         var other = await Service().CreateAsync(client.Id, Request(store, (wine, 1)), default);
@@ -665,7 +665,7 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Equal(OrderStatus.ReadyForPickup, ready.Status);
         var change = _notifier.Changes.Last(); // envoyé aussi au livreur (DriverId)
         Assert.Equal(OrderStatus.ReadyForPickup, change.Order.Status);
-        Assert.NotNull(change.Order.DriverId);
+        Assert.NotNull(change.Order.Driver); // envoyé aussi au livreur
     }
 
     [Fact]

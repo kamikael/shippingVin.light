@@ -51,17 +51,8 @@ public static class OrderMapping
         _ => PaymentStatus.Pending,
     };
 
-    /// <summary>Étape de la livraison, à partir de l'accord du magasin (null avant, ou si le magasin a refusé).</summary>
-    public static DeliveryStatus? DeliveryStatusOf(Order order) => order.Status switch
-    {
-        OrderStatus.AcceptedByStore => DeliveryStatus.SearchingDriver,
-        OrderStatus.AwaitingPayment or OrderStatus.Paid or OrderStatus.Preparing or OrderStatus.ReadyForPickup => DeliveryStatus.DriverAssigned,
-        OrderStatus.InDelivery => DeliveryStatus.InTransit,
-        OrderStatus.Delivered => DeliveryStatus.Delivered,
-        OrderStatus.DeliveryFailed => DeliveryStatus.Failed,
-        OrderStatus.Cancelled or OrderStatus.Expired when order.StoreAcceptedAt is not null => DeliveryStatus.Cancelled,
-        _ => null,
-    };
+    /// <summary>Étape de la livraison en cours (ou de la dernière) ; null tant qu'aucun livreur n'a accepté.</summary>
+    public static DeliveryStatus? DeliveryStatusOf(Order order) => order.CurrentDelivery?.Status;
 
     /// <summary>
     /// Historique reconstitué à partir des dates de la commande (création, accord du magasin, accord du livreur,

@@ -62,9 +62,9 @@ def register_driver(name):
     ok(s == 201, f'inscription livreur : {s} {r}')
     s, me = call('GET', 'driver/me', r['accessToken'])
     ok(s == 200 and me['status'] == 'Pending', f'profil livreur : {s} {me}')
-    with db() as c:
-        c.execute('update drivers set status = 2, is_available = 1 where id = ? or upper(id) = upper(?)', (me['id'], me['id']))
-        return c.execute('select id from drivers where upper(id) = upper(?)', (me['id'],)).fetchone()['id']
+    with db() as c:  # validation par l'admin (page A3) et passage « disponible »
+        c.execute('update drivers set status = 2, is_available = 1 where upper(id) = upper(?)', (me['id'],))
+    return me['id'], r['accessToken']
 
 
 def db():
@@ -92,16 +92,11 @@ def get(token, ref):
 
 
 def driver_accepts(ref, driver_id, momo):
-    """Le livreur accepte : aucune route livreur (SHIP-58), simulé dans la base de test avec les mêmes effets."""
-    now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S.%f')
-    with db() as c:
-        st = c.execute('select status from orders where reference=?', (ref,)).fetchone()['status']
-        ok(st in (2, 'AcceptedByStore'), f'livreur : commande pas en recherche de livreur ({st})')
-        new = 3 if isinstance(st, int) else 'AwaitingPayment'
-        if not momo:
-            new = 4 if isinstance(st, int) else 'Preparing'
-        c.execute('update orders set status=?, driver_accepted_at=?, driver_id=?, version=version+1, updated_at=? where reference=?',
-                  (new, now, driver_id, now, ref))
+    """Le livreur de test accepte la mission par l'API (premier arrivé gagne)."""
+    s, m = call('POST', f'driver/me/missions/{ref}/accept', DRIVER_TOKEN)
+    ok(s == 200, f'acceptation de la mission : {s} {m}')
+    expected = 'AwaitingPayment' if momo else 'Preparing'
+    ok(m['mission']['orderStatus'] == expected, f'après acceptation : {m["mission"]["orderStatus"]}')
 
 
 def webhook(ref, status, amount, signature=None):
@@ -142,7 +137,7 @@ def scenario(name):
 store_token, _ = login('plateau@demo.boitexpress.cm')
 client_token, client_id = login('client@demo.boitexpress.cm')
 client2_token, _ = register('Client Deux')
-driver_id = register_driver('Livreur Test')
+driver_id, DRIVER_TOKEN = register_driver('Livreur Test')
 s, me = call('GET', 'store/me', store_token)
 store_id = me['id']
 call('PUT', 'store/me/opening-hours', store_token,

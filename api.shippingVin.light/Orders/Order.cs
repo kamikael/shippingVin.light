@@ -29,9 +29,6 @@ public class Order : BaseEntity
     public Guid StoreId { get; set; }
     public Store Store { get; set; } = null!;
 
-    /// <summary>Livreur qui a accepté la mission (null tant qu'aucun livreur n'a accepté).</summary>
-    public Guid? DriverId { get; set; }
-    public Drivers.Driver? Driver { get; set; }
 
     public OrderStatus Status { get; set; } = OrderStatus.Placed;
 
@@ -70,6 +67,18 @@ public class Order : BaseEntity
     public DateTime? DeliveredAt { get; set; }
 
     public List<OrderLine> Lines { get; set; } = [];
+
+    /// <summary>Livraisons (classe d'association avec les livreurs) : au plus une en cours.</summary>
+    public List<Delivery> Deliveries { get; set; } = [];
+
+    /// <summary>Livraison en cours, sinon la dernière livrée ou échouée (null : aucun livreur n'a accepté, ou abandon).</summary>
+    public Delivery? CurrentDelivery => Deliveries
+        .Where(d => d.Status != shared.shippingVin.light.Enums.DeliveryStatus.Abandoned)
+        .OrderByDescending(d => d.AcceptedAt)
+        .FirstOrDefault();
+
+    /// <summary>Livreur de la commande : celui de <see cref="CurrentDelivery"/> (Deliveries.Driver doit être chargé).</summary>
+    public Drivers.Driver? Driver => CurrentDelivery?.Driver;
 
     /// <summary>Tentatives de paiement (Mobile Money), la plus récente en dernier.</summary>
     public List<Payments.Payment> Payments { get; set; } = [];
@@ -138,7 +147,8 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.HasOne(o => o.Client).WithMany().HasForeignKey(o => o.ClientId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(o => o.Store).WithMany().HasForeignKey(o => o.StoreId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne(o => o.Driver).WithMany().HasForeignKey(o => o.DriverId).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(o => o.CurrentDelivery);
+        builder.Ignore(o => o.Driver);
         builder.HasMany(o => o.Lines).WithOne(l => l.Order).HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Cascade); // composition
 
         builder.HasIndex(o => new { o.ClientId, o.CreatedAt }).IsDescending(false, true); // « Mes commandes »

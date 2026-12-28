@@ -103,8 +103,8 @@ public sealed class DriverService(AppDbContext db, AccountService accounts, Real
         var localNow = TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone);
         var startOfDay = new DateTimeOffset(localNow.Date, localNow.Offset).UtcDateTime;
         var endOfDay = startOfDay.AddDays(1);
-        var deliveredToday = await db.Orders.CountAsync(o => o.DriverId == driver.Id && o.Status == OrderStatus.Delivered
-            && o.DeliveredAt >= startOfDay && o.DeliveredAt < endOfDay, cancellationToken);
+        var deliveredToday = await db.Deliveries.CountAsync(d => d.DriverId == driver.Id && d.Status == DeliveryStatus.Delivered
+            && d.DeliveredAt >= startOfDay && d.DeliveredAt < endOfDay, cancellationToken);
         return new DriverSummaryResponse(deliveredToday, driver.CashToRemit, driver.IsAvailable);
     }
 

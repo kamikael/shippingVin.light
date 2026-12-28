@@ -54,14 +54,14 @@ public sealed class OrdersHub(AppDbContext db) : Hub
         var userId = user.GetUserId();
         var order = await db.Orders.AsNoTracking()
             .Where(o => o.Reference == reference)
-            .Select(o => new { o.ClientId, DriverUserId = (Guid?)o.Driver!.UserId, StoreOwnerId = o.Store.OwnerId })
+            .Select(o => new { o.ClientId, IsDriver = o.Deliveries.Any(d => d.Driver.UserId == userId), StoreOwnerId = o.Store.OwnerId })
             .SingleOrDefaultAsync();
 
         var allowed = order is not null
             && (user.IsInRole(AppRoles.Admin)
                 || (user.IsInRole(AppRoles.Client) && order.ClientId == userId)
                 || (user.IsInRole(AppRoles.Store) && order.StoreOwnerId == userId)
-                || (user.IsInRole(AppRoles.Driver) && order.DriverUserId == userId));
+                || (user.IsInRole(AppRoles.Driver) && order.IsDriver));
         if (!allowed)
         {
             throw new HubException("Commande introuvable.");

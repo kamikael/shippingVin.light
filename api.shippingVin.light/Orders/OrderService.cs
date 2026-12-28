@@ -177,8 +177,26 @@ public sealed class OrderService(
     /// est enregistré (réussi) et s'ajoute aux espèces que ce livreur doit reverser. Autre livreur : 404.
     /// </summary>
     public Task<Order> ConfirmDeliveryAsync(string reference, Guid driverId, CancellationToken cancellationToken) =>
-        TransitionCoreAsync(reference, _ => OrderStatus.Delivered, null, o => o.DriverId == driverId,
+        TransitionCoreAsync(reference, _ => OrderStatus.Delivered, null, o => o.CurrentDelivery is { IsInProgress: true } d && d.DriverId == driverId,
             expectedFrom: OrderStatus.InDelivery, notifyReason: null, cancellationToken);
+
+    /// <summary>
+    /// « J'ai récupéré la commande » (livreur de la mission) : en cours de livraison ; client et magasin prévenus.
+    /// Mobile Money pas encore payé : 409 (la commande n'est pas « à préparer »).
+    /// </summary>
+    public async Task<Order> PickUpAsync(string reference, Guid driverId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await TransitionCoreAsync(reference, _ => OrderStatus.InDelivery, null,
+                o => o.CurrentDelivery is { IsInProgress: true } d && d.DriverId == driverId,
+                expectedFrom: null, notifyReason: null, cancellationToken);
+        }
+        catch (ApiException ex) when (ex.Code == "invalid_transition")
+        {
+            throw ApiException.Conflict("La commande n'est pas encore prête à partir : attendez le paiement ou la préparation.", "not_ready_for_pickup");
+        }
+    }
 
     /// <summary>
     /// « Marquer comme prête » : seulement « À préparer » (Mobile Money : donc après le paiement). Le livreur est prévenu.
@@ -205,10 +223,28 @@ public sealed class OrderService(
             throw ApiException.Conflict("Passez « disponible » pour prendre une mission.", "driver_unavailable");
         }
 
-        var order = await TransitionCoreAsync(reference,
-            o => OrderStateMachine.IsMobileMoney(o.PaymentMethod) ? OrderStatus.AwaitingPayment : OrderStatus.Preparing,
-            null, o => o.Store.CityId == driver.CityId, expectedFrom: OrderStatus.AcceptedByStore,
-            notifyReason: null, cancellationToken, driverId);
+        Order order;
+        try
+        {
+            order = await TransitionCoreAsync(reference,
+                o => OrderStateMachine.IsMobileMoney(o.PaymentMethod) ? OrderStatus.AwaitingPayment : OrderStatus.Preparing,
+                null, o => o.Store.CityId == driver.CityId, expectedFrom: OrderStatus.AcceptedByStore,
+                notifyReason: null, cancellationToken, driverId);
+        }
+        catch (Exception ex) when (ex is DbUpdateException || ex is ApiException { Code: "invalid_transition" })
+        {
+            // Premier arrivé gagne : si un autre livreur a la livraison en cours, la mission est prise.
+            db.ChangeTracker.Clear();
+            var taken = await db.Deliveries.AnyAsync(d => d.Order.Reference == reference && d.DriverId != driverId
+                && Delivery.InProgress.Contains(d.Status), cancellationToken);
+            if (taken)
+            {
+                throw ApiException.Conflict("Un autre livreur a déjà pris cette mission.", "mission_taken");
+            }
+
+            throw;
+        }
+
         logger.OrderAcceptedByDriver(reference, order.Status.ToString());
         return order;
     }
@@ -372,11 +408,29 @@ public sealed class OrderService(
                     order.DriverAcceptedAt = now;
                     if (driverId is { } acceptedBy)
                     {
-                        order.DriverId = acceptedBy;
+                        // La livraison (classe d'association commande – livreur) commence.
+                        order.Deliveries.Add(new Delivery
+                        {
+                            OrderId = order.Id,
+                            DriverId = acceptedBy,
+                            Status = DeliveryStatus.Accepted,
+                            DriverEarning = order.DeliveryFee, // gain du livreur : les frais de livraison
+                            CashToCollect = OrderStateMachine.CashToCollect(order) is > 0 and var toCollect ? toCollect : null,
+                            AcceptedAt = now,
+                        });
                         await db.Drivers.Where(d => d.Id == acceptedBy).ExecuteUpdateAsync(u => u
                             .SetProperty(d => d.IsOnMission, true).SetProperty(d => d.UpdatedAt, now), cancellationToken);
                     }
 
+                    break;
+                case OrderStatus.InDelivery when order.CurrentDelivery is { IsInProgress: true } pickedUp:
+                    pickedUp.Status = DeliveryStatus.PickedUp; // « J'ai récupéré la commande »
+                    pickedUp.PickedUpAt = now;
+                    break;
+                case OrderStatus.DeliveryFailed when order.CurrentDelivery is { IsInProgress: true } failed:
+                    failed.Status = DeliveryStatus.Failed;
+                    failed.FailureReason = reason;
+                    failed.Driver.IsOnMission = false;
                     break;
                 case OrderStatus.Paid:
                     order.PaidAt = now;
@@ -384,11 +438,14 @@ public sealed class OrderService(
                 case OrderStatus.Delivered:
                     order.DeliveredAt = now;
                     order.PaidAt ??= now; // paiement à la livraison : encaissé à la remise
-                    if (order.Driver is { } deliveredBy)
+                    if (order.CurrentDelivery is { IsInProgress: true } delivery)
                     {
-                        deliveredBy.DeliveriesCount++;
-                        deliveredBy.IsOnMission = false;
-                        deliveredBy.CashToRemit += OrderStateMachine.CashToCollect(order); // espèces à reverser
+                        delivery.Status = DeliveryStatus.Delivered;
+                        delivery.DeliveredAt = now;
+                        delivery.CashCollected = delivery.CashToCollect is > 0;
+                        delivery.Driver.DeliveriesCount++;
+                        delivery.Driver.IsOnMission = false;
+                        delivery.Driver.CashToRemit += OrderStateMachine.CashToCollect(order); // espèces à reverser
                     }
 
                     if (OrderStateMachine.CashToCollect(order) is > 0 and var cash)
@@ -411,9 +468,10 @@ public sealed class OrderService(
                     break;
             }
 
-            if (OrderStateMachine.ReleasesStock(to) && order.Driver is { } released)
+            if (OrderStateMachine.ReleasesStock(to) && order.CurrentDelivery is { IsInProgress: true } abandoned)
             {
-                released.IsOnMission = false; // commande arrêtée : le livreur est libéré
+                abandoned.Status = DeliveryStatus.Abandoned; // commande annulée ou expirée pendant la mission
+                abandoned.Driver.IsOnMission = false;
             }
 
             if (OrderStateMachine.ReleasesStock(to))
@@ -428,10 +486,10 @@ public sealed class OrderService(
 
             await db.SaveChangesAsync(cancellationToken); // Version : échoue si la commande a changé entre-temps
             await transaction.CommitAsync(cancellationToken);
-            if (order.DriverId is not null && order.Driver is null)
+            foreach (var started in order.Deliveries.Where(d => d.Driver is null))
             {
-                await db.Entry(order).Reference(o => o.Driver).LoadAsync(cancellationToken); // livreur qui vient d'accepter
-                await db.Entry(order.Driver!).Reference(d => d.User).LoadAsync(cancellationToken);
+                // Livraison qui vient de commencer : son livreur (nom, téléphone) pour la réponse et la diffusion.
+                await db.Entry(started).Reference(d => d.Driver).Query().Include(d => d.User).LoadAsync(cancellationToken);
             }
 
             return (order, from);
@@ -446,7 +504,7 @@ public sealed class OrderService(
         db.Orders
             .Include(o => o.Lines)
             .Include(o => o.Store)
-            .Include(o => o.Driver).ThenInclude(d => d!.User)
+            .Include(o => o.Deliveries).ThenInclude(d => d.Driver).ThenInclude(d => d.User)
             .Include(o => o.Payments)
             .AsSplitQuery()
             .SingleOrDefaultAsync(o => o.Reference == reference, cancellationToken);

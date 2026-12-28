@@ -35,4 +35,24 @@ public interface IDriverSpaceApi
     [Get("/" + ApiRoutes.DriverSpace.Summary)]
     [Headers("Authorization: Bearer")]
     Task<DriverSummaryResponse> GetSummaryAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Missions proposées (livreur validé et disponible, sa ville), en cours et terminées aujourd'hui.</summary>
+    [Get("/" + ApiRoutes.DriverSpace.Missions)]
+    [Headers("Authorization: Bearer")]
+    Task<DriverMissionsResponse> GetMissionsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Détail : magasin, client (téléphone et position après acceptation), lignes, à encaisser ou payée.</summary>
+    [Get("/" + ApiRoutes.DriverSpace.MissionById)]
+    [Headers("Authorization: Bearer")]
+    Task<MissionDetailResponse> GetMissionAsync(string reference, CancellationToken cancellationToken = default);
+
+    /// <summary>Premier arrivé gagne : sinon 409 « mission_taken » (la mission disparaît chez les autres).</summary>
+    [Post("/" + ApiRoutes.DriverSpace.AcceptMission)]
+    [Headers("Authorization: Bearer")]
+    Task<MissionDetailResponse> AcceptMissionAsync(string reference, CancellationToken cancellationToken = default);
+
+    /// <summary>« J'ai récupéré la commande » : en cours de livraison (409 « not_ready_for_pickup » avant le paiement).</summary>
+    [Post("/" + ApiRoutes.DriverSpace.PickUp)]
+    [Headers("Authorization: Bearer")]
+    Task<MissionDetailResponse> PickUpAsync(string reference, CancellationToken cancellationToken = default);
 }

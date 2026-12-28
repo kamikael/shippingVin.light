@@ -150,20 +150,21 @@ public static class ApiRoutes
         /// <summary>Interrupteur de l'écran Missions.</summary>
         public const string Availability = Me + "/availability";
         public const string Location = Base + "/location";
-        public const string Missions = Base + "/missions";
-        public const string MissionById = Missions + "/{id}";
+        /// <summary>Missions proposées, en cours et du jour ; une mission est identifiée par la référence de la commande.</summary>
+        public const string Missions = Me + "/missions";
+        public const string MissionById = Missions + "/{reference}";
         public const string AcceptMission = MissionById + "/accept";
         public const string DeclineMission = MissionById + "/decline";
+
+        /// <summary>« J'ai récupéré la commande ».</summary>
         public const string PickUp = MissionById + "/pickup";
         public const string Deliver = MissionById + "/deliver";
         public const string Fail = MissionById + "/fail";
         public const string Earnings = Base + "/earnings";
 
-        public static string AcceptMissionFor(Guid id) => $"{Missions}/{id}/accept";
-        public static string DeclineMissionFor(Guid id) => $"{Missions}/{id}/decline";
-        public static string PickUpFor(Guid id) => $"{Missions}/{id}/pickup";
-        public static string DeliverFor(Guid id) => $"{Missions}/{id}/deliver";
-        public static string FailFor(Guid id) => $"{Missions}/{id}/fail";
+        public static string MissionFor(string reference) => $"{Missions}/{reference}";
+        public static string AcceptMissionFor(string reference) => $"{Missions}/{reference}/accept";
+        public static string PickUpFor(string reference) => $"{Missions}/{reference}/pickup";
     }
 
     /// <summary>Back office.</summary>

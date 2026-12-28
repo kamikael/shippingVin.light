@@ -101,6 +101,7 @@ try
     builder.Services.AddHttpClient<IPaymentProvider, NotchPayProvider>(client => client.Timeout = TimeSpan.FromSeconds(30));
     builder.Services.AddScoped<PaymentService>();
     builder.Services.AddScoped<api.shippingVin.light.Drivers.DriverService>();
+    builder.Services.AddScoped<api.shippingVin.light.Drivers.MissionService>();
     builder.Services.AddHostedService<PaymentVerificationWorker>(); // filet de sécurité : toutes les minutes
 
     // ---------- Temps réel (SignalR) ----------

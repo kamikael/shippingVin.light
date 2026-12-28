@@ -132,6 +132,99 @@ public sealed class DriverServiceTests : IDisposable
         Assert.True(_feed.Changes[^1].IsAvailable);
     }
 
+    // ---------- Missions ----------
+
+    [Fact]
+    public async Task Two_drivers_accepting_at_the_same_time_only_one_gets_the_mission()
+    {
+        var first = await DriverAsync("Paul");
+        var second = await DriverAsync("Samuel");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+
+        var results = await Task.WhenAll(
+            Attempt(() => Missions().AcceptAsync(first.UserId, order.Reference, default)),
+            Attempt(() => Missions().AcceptAsync(second.UserId, order.Reference, default)));
+
+        Assert.Single(results, r => r is null);
+        Assert.Equal("mission_taken", Assert.Single(results, r => r is not null)!.Code);
+        var delivery = Assert.Single(await Fresh().Deliveries.ToListAsync());
+        Assert.Equal(DeliveryStatus.Accepted, delivery.Status);
+        Assert.Equal(1_000, delivery.DriverEarning); // frais de livraison de Douala
+        Assert.Equal(order.Total, delivery.CashToCollect);
+        var loser = delivery.DriverId == first.Id ? second : first;
+        Assert.Empty((await Missions().ListAsync(loser.UserId, default)).Offered); // la mission a disparu pour l'autre
+    }
+
+    [Fact]
+    public async Task A_driver_of_another_city_does_not_see_the_mission()
+    {
+        var douala = await DriverAsync("Douala");
+        var yaounde = await DriverAsync("Yaoundé", city: CityConfiguration.YaoundeId);
+        var unavailable = await DriverAsync("Indisponible", available: false);
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+
+        Assert.Equal(order.Reference, Assert.Single((await Missions().ListAsync(douala.UserId, default)).Offered).Reference);
+        Assert.Empty((await Missions().ListAsync(yaounde.UserId, default)).Offered);
+        Assert.Empty((await Missions().ListAsync(unavailable.UserId, default)).Offered);
+        Assert.Equal(404, (await Assert.ThrowsAsync<ApiException>(() => Missions().DetailAsync(yaounde.UserId, order.Reference, default))).StatusCode);
+        Assert.Equal(404, (await Assert.ThrowsAsync<ApiException>(() => Missions().AcceptAsync(yaounde.UserId, order.Reference, default))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Client_contact_is_shown_only_after_accepting_and_pickup_starts_the_delivery()
+    {
+        var driver = await DriverAsync("Paul");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+
+        var offered = await Missions().DetailAsync(driver.UserId, order.Reference, default);
+        Assert.Equal(MissionState.Offered, offered.Mission.State);
+        Assert.Null(offered.ClientPhone);
+        Assert.Equal(order.Total, offered.Mission.CashToCollect); // « À encaisser »
+
+        var accepted = await Missions().AcceptAsync(driver.UserId, order.Reference, default);
+        Assert.Equal(MissionState.Current, accepted.Mission.State);
+        Assert.Equal("+237690000099", accepted.ClientPhone);
+        Assert.Equal("Client", accepted.ClientFirstName);
+        Assert.Single((await Missions().ListAsync(driver.UserId, default)).Current);
+
+        var pickedUp = await Missions().PickUpAsync(driver.UserId, order.Reference, default);
+        Assert.Equal(OrderStatus.InDelivery, pickedUp.Mission.OrderStatus);
+        Assert.Equal(DeliveryStatus.PickedUp, pickedUp.Mission.DeliveryStatus);
+        Assert.NotNull((await Fresh().Deliveries.SingleAsync()).PickedUpAt);
+        Assert.Equal(OrderStatus.InDelivery, _notifier.Changes.Last().Order.Status); // client et magasin prévenus
+    }
+
+    [Fact]
+    public async Task Pickup_is_refused_before_mobile_money_payment()
+    {
+        var driver = await DriverAsync("Paul");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.MtnMobileMoney);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+        await Missions().AcceptAsync(driver.UserId, order.Reference, default); // attente du paiement
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Missions().PickUpAsync(driver.UserId, order.Reference, default));
+
+        Assert.Equal("not_ready_for_pickup", error.Code);
+    }
+
+    [Fact]
+    public async Task A_cancelled_order_abandons_the_delivery_and_frees_the_driver()
+    {
+        var driver = await DriverAsync("Paul");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.MtnMobileMoney);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+        await Missions().AcceptAsync(driver.UserId, order.Reference, default);
+
+        await Orders().TransitionAsync(order.Reference, OrderStatus.Cancelled, null, _ => true, default);
+
+        Assert.Equal(DeliveryStatus.Abandoned, (await Fresh().Deliveries.SingleAsync()).Status);
+        Assert.False((await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id)).IsOnMission);
+        Assert.Single((await Missions(DateTimeOffset.UtcNow).ListAsync(driver.UserId, default)).DoneToday);
+    }
+
     // ---------- Inscription, documents, validation ----------
 
     [Fact]
@@ -312,6 +405,26 @@ public sealed class DriverServiceTests : IDisposable
         var db = NewContext();
         return new OrderService(db, new SettingsService(db, new MemoryCache(new MemoryCacheOptions())), new FixedTime(OpenNow),
             Options.Create(new PhoneOptions()), _notifier, NullLogger<OrderService>.Instance);
+    }
+
+    private MissionService Missions(DateTimeOffset? now = null)
+    {
+        var db = NewContext();
+        return new MissionService(db, new OrderService(db, new SettingsService(db, new MemoryCache(new MemoryCacheOptions())),
+            new FixedTime(now ?? OpenNow), Options.Create(new PhoneOptions()), _notifier, NullLogger<OrderService>.Instance), new FixedTime(now ?? OpenNow));
+    }
+
+    private static async Task<ApiException?> Attempt(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            return null;
+        }
+        catch (ApiException ex)
+        {
+            return ex;
+        }
     }
 
     /// <summary>L'inscription (AccountService, Identity) est jouée par les scénarios de bout en bout (tests/e2e).</summary>
