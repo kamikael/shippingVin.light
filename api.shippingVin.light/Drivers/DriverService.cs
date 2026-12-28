@@ -152,7 +152,16 @@ public sealed class DriverService(AppDbContext db, AccountService accounts, Real
     }
 
     public async Task<AdminDriverDetailResponse> DetailAsync(Guid id, CancellationToken cancellationToken) =>
-        ToDetail(await LoadAsync(id, cancellationToken));
+        await ToDetailWithRemittancesAsync(await LoadAsync(id, cancellationToken), cancellationToken);
+
+    private async Task<AdminDriverDetailResponse> ToDetailWithRemittancesAsync(Driver driver, CancellationToken cancellationToken)
+    {
+        var remittances = await db.CashRemittances.AsNoTracking().Where(r => r.DriverId == driver.Id)
+            .OrderByDescending(r => r.ReceivedAt).Take(10)
+            .Select(r => new CashRemittanceResponse(r.Id, r.Amount, r.ReceivedAt, r.ReceivedBy.FullName))
+            .ToListAsync(cancellationToken);
+        return ToDetail(driver) with { Remittances = remittances };
+    }
 
     /// <summary>Valide : photo et documents exigés pour son véhicule.</summary>
     public async Task<AdminDriverDetailResponse> ApproveAsync(Guid id, CancellationToken cancellationToken)
@@ -211,6 +220,45 @@ public sealed class DriverService(AppDbContext db, AccountService accounts, Real
         await db.SaveChangesAsync(cancellationToken);
         await NotifyAsync(driver, cancellationToken);
         return ToDetail(driver);
+    }
+
+    /// <summary>
+    /// « Noter une remise d'espèces » : argent rendu par le livreur. Au plus ce qu'il doit ; si ses espèces ont changé
+    /// entre-temps (livraison, autre admin), rien n'est enregistré (409) : l'admin relit et recommence.
+    /// </summary>
+    public async Task<AdminDriverDetailResponse> RecordCashRemittanceAsync(Guid id, decimal amount, Guid adminId, CancellationToken cancellationToken)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var current = await db.Drivers.Where(d => d.Id == id).Select(d => (decimal?)d.CashToRemit).SingleOrDefaultAsync(cancellationToken)
+                ?? throw ApiException.NotFound("Livreur introuvable.", "driver_not_found");
+            if (amount > current)
+            {
+                throw ApiException.Conflict($"Ce livreur doit {current:N0} FCFA : la remise ne peut pas dépasser ce montant.", "cash_amount_too_high");
+            }
+
+            var now = time.GetUtcNow().UtcDateTime;
+            // Mise à jour seulement si le montant dû n'a pas bougé depuis la lecture : pas de double comptage.
+            var updated = await db.Drivers.Where(d => d.Id == id && d.CashToRemit == current)
+                .ExecuteUpdateAsync(u => u.SetProperty(d => d.CashToRemit, current - amount).SetProperty(d => d.UpdatedAt, now), cancellationToken);
+            if (updated == 0)
+            {
+                throw ApiException.Conflict("Les espèces de ce livreur viennent de changer : rechargez puis recommencez.", "cash_changed");
+            }
+
+            db.CashRemittances.Add(new CashRemittance { DriverId = id, Amount = amount, ReceivedById = adminId, ReceivedAt = now });
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        });
+
+        db.ChangeTracker.Clear();
+        var driver = await LoadAsync(id, cancellationToken);
+        logger.LogInformation("Remise d'espèces de {Montant} FCFA du livreur {LivreurId} notée par {AdminId}", amount, id, adminId);
+        await NotifyAsync(driver, cancellationToken);
+        return await ToDetailWithRemittancesAsync(driver, cancellationToken);
     }
 
     // ---------- Outils ----------

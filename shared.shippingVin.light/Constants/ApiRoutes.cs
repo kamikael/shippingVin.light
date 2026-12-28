@@ -187,6 +187,9 @@ public static class ApiRoutes
         public const string SuspendDriver = DriverById + "/suspend";
         public const string ReactivateDriver = DriverById + "/reactivate";
 
+        /// <summary>« Noter une remise d'espèces » (page A3).</summary>
+        public const string DriverCashRemittances = DriverById + "/cash-remittances";
+
         public const string Orders = Base + "/orders";
         /// <summary>Une commande est identifiée par sa référence (« BX-1048 »).</summary>
         public const string OrderById = Orders + "/{reference}";

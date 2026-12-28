@@ -48,4 +48,12 @@ public sealed class AdminDriversController(DriverService drivers) : ControllerBa
     [HttpPost(ApiRoutes.Admin.ReactivateDriver)]
     public Task<AdminDriverDetailResponse> Reactivate(Guid id, CancellationToken cancellationToken) =>
         drivers.ReactivateAsync(id, cancellationToken);
+
+    /// <summary>« Noter une remise d'espèces » : diminue ses espèces à reverser ; date et admin enregistrés.</summary>
+    [HttpPost(ApiRoutes.Admin.DriverCashRemittances)]
+    [ProducesResponseType<AdminDriverDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<AdminDriverDetailResponse> RecordCashRemittance(Guid id, RecordCashRemittanceRequest request, CancellationToken cancellationToken) =>
+        drivers.RecordCashRemittanceAsync(id, request.Amount, User.GetUserId(), cancellationToken);
 }

@@ -83,3 +83,14 @@ public sealed class RejectDriverRequestValidator : AbstractValidator<RejectDrive
             .WithMessage($"Motif trop long ({api.shippingVin.light.Drivers.Driver.RejectionReasonMaxLength} caractères maximum).");
     }
 }
+
+public sealed class RecordCashRemittanceRequestValidator : AbstractValidator<RecordCashRemittanceRequest>
+{
+    public RecordCashRemittanceRequestValidator()
+    {
+        RuleFor(r => r.Amount)
+            .GreaterThan(0).WithMessage("Indiquez le montant rendu.")
+            .Must(a => a == decimal.Truncate(a)).WithMessage("Montant en FCFA, sans centimes.")
+            .LessThanOrEqualTo(99_999_999).WithMessage("Montant trop élevé.");
+    }
+}

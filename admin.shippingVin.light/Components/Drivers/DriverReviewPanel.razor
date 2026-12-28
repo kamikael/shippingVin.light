@@ -78,6 +78,36 @@
             }
         </div>
 
+        @if (driver.Status is DriverStatus.Active or DriverStatus.Suspended)
+        {
+            <div class="be-cash">
+                <div class="be-order-payment">
+                    <span>Espèces à reverser</span>
+                    <strong>@OrderLabels.Money(driver.CashToRemit)</strong>
+                </div>
+                @if (driver.CashToRemit > 0)
+                {
+                    <div class="be-cash__form">
+                        <MudNumericField T="decimal" @bind-Value="_cashAmount" Label="Montant rendu (FCFA)" Variant="Variant.Outlined"
+                                         Margin="Margin.Dense" Min="1" Max="driver.CashToRemit" HideSpinButtons="true" />
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_busy || _cashAmount <= 0 || _cashAmount > driver.CashToRemit)"
+                                   OnClick="RecordCashAsync">Noter une remise d'espèces</MudButton>
+                    </div>
+                }
+                @if (_detail.Remittances is { Count: > 0 } remittances)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Dernières remises</MudText>
+                    @foreach (var r in remittances)
+                    {
+                        <div class="be-cash__row">
+                            <span>@AdminFormats.DateAndTime(r.ReceivedAt) · @r.ReceivedByName</span>
+                            <strong>@OrderLabels.Money(r.Amount)</strong>
+                        </div>
+                    }
+                }
+            </div>
+        }
+
         @switch (driver.Status)
         {
             case DriverStatus.Pending:
@@ -139,7 +169,41 @@
     private string? _reasonDetails;
     private bool _busy;
 
+    private decimal _cashAmount;
+
     private string? Reason => StoreDecisions.ComposeReason(_reasonChoice, _reasonDetails);
+
+    /// <summary>« Noter une remise d'espèces » : le livreur a rendu l'argent encaissé.</summary>
+    private async Task RecordCashAsync()
+    {
+        var amount = _cashAmount;
+        var name = _detail!.Driver.FullName;
+        if (!await Dialogs.ConfirmAsync("Noter une remise d'espèces ?",
+                $"{name} vous a remis {OrderLabels.Money(amount)}. Ses espèces à reverser passeront à {OrderLabels.Money(_detail.Driver.CashToRemit - amount)}.",
+                "Noter la remise", danger: false))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var updated = await Errors.RunAsync(() => Drivers.RecordCashRemittanceAsync(DriverId, new RecordCashRemittanceRequest(amount)), "Remise d'espèces notée.");
+            if (updated is null)
+            {
+                await ReloadAsync(); // montant changé entre-temps : on relit
+                return;
+            }
+
+            _detail = updated;
+            _cashAmount = updated.Driver.CashToRemit;
+            await OnChanged.InvokeAsync(updated);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -153,12 +217,14 @@
         _reasonChoice = null;
         _reasonDetails = null;
         _detail = await Errors.RunAsync(() => Drivers.GetDriverAsync(DriverId));
+        _cashAmount = _detail?.Driver.CashToRemit ?? 0;
     }
 
     /// <summary>Relit le livreur (changement reçu en direct).</summary>
     public async Task ReloadAsync()
     {
         _detail = await Errors.RunAsync(() => Drivers.GetDriverAsync(DriverId)) ?? _detail;
+        _cashAmount = _detail?.Driver.CashToRemit ?? 0; // montant prérempli : ce qu'il doit maintenant
         StateHasChanged();
     }
 

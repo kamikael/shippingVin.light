@@ -213,6 +213,33 @@ public sealed class DriverServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Admin_records_cash_handed_back_by_the_driver()
+    {
+        var driver = await DriverAsync("Paul Mbarga");
+        await Fresh().Drivers.Where(d => d.Id == driver.Id).ExecuteUpdateAsync(u => u.SetProperty(d => d.CashToRemit, 48_000m));
+        var admin = new AppUser { UserName = Guid.NewGuid().ToString("N"), FullName = "Admin Test" };
+        _db.Users.Add(admin);
+        await _db.SaveChangesAsync();
+
+        var after = await Drivers().RecordCashRemittanceAsync(driver.Id, 20_000, admin.Id, default);
+
+        Assert.Equal(28_000, after.Driver.CashToRemit);
+        var remittance = Assert.Single(after.Remittances!);
+        Assert.Equal(20_000, remittance.Amount);
+        Assert.Equal("Admin Test", remittance.ReceivedByName);
+        Assert.Equal(28_000, (await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id)).CashToRemit);
+        Assert.Equal(DriverStatus.Active, _feed.Changes.Last().Status); // page A3 en direct
+
+        var tooMuch = await Assert.ThrowsAsync<ApiException>(() => Drivers().RecordCashRemittanceAsync(driver.Id, 30_000, admin.Id, default));
+        Assert.Equal("cash_amount_too_high", tooMuch.Code);
+        Assert.Single(await Fresh().CashRemittances.ToListAsync());
+
+        var rest = await Drivers().RecordCashRemittanceAsync(driver.Id, 28_000, admin.Id, default);
+        Assert.Equal(0, rest.Driver.CashToRemit);
+        Assert.Equal(2, rest.Remittances!.Count);
+    }
+
+    [Fact]
     public async Task Admin_list_filters_and_counts_drivers()
     {
         await DriverAsync("Paul Disponible");

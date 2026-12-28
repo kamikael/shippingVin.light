@@ -35,4 +35,11 @@ public interface IAdminDriversApi
 
     [Post("/" + ApiRoutes.Admin.ReactivateDriver)]
     Task<AdminDriverDetailResponse> ReactivateAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// « Noter une remise d'espèces » : diminue ses espèces à reverser (date et admin enregistrés).
+    /// Erreurs possibles (code) : cash_amount_too_high (409, plus que ce qu'il doit), cash_changed (409, modifié entre-temps).
+    /// </summary>
+    [Post("/" + ApiRoutes.Admin.DriverCashRemittances)]
+    Task<AdminDriverDetailResponse> RecordCashRemittanceAsync(Guid id, [Body] RecordCashRemittanceRequest request, CancellationToken cancellationToken = default);
 }

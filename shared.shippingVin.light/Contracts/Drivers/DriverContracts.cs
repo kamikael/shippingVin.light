@@ -99,13 +99,21 @@ public sealed record AdminDriversResponse(PagedResponse<AdminDriverListItem> Pag
 /// <summary>Document vu par l'admin : le fichier privé (IFilesApi.GetPrivateAsync).</summary>
 public sealed record AdminDriverDocumentResponse(DriverDocumentType Type, string FileUrl, DateTime SubmittedAt);
 
+/// <param name="Remittances">Dernières remises d'espèces notées (la plus récente d'abord).</param>
 public sealed record AdminDriverDetailResponse(
     AdminDriverListItem Driver,
     string? Email,
     DateOnly? DateOfBirth,
     string? RejectionReason,
     IReadOnlyList<AdminDriverDocumentResponse> Documents,
-    IReadOnlyList<DriverDocumentType> MissingDocuments);
+    IReadOnlyList<DriverDocumentType> MissingDocuments,
+    IReadOnlyList<CashRemittanceResponse>? Remittances = null);
+
+/// <summary>« Noter une remise d'espèces » : argent rendu par le livreur à l'admin (FCFA, au plus ses espèces à reverser).</summary>
+public sealed record RecordCashRemittanceRequest(decimal Amount);
+
+/// <summary>Une remise d'espèces : montant, date, admin qui l'a reçue.</summary>
+public sealed record CashRemittanceResponse(Guid Id, decimal Amount, DateTime ReceivedAt, string ReceivedByName);
 
 /// <param name="Reason">Motif montré au livreur (ex. « Permis illisible »).</param>
 public sealed record RejectDriverRequest(string Reason);
