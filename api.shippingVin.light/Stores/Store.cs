@@ -40,6 +40,9 @@ public class Store : BaseEntity
 
     public DateTime? ValidatedAt { get; set; }
 
+    /// <summary>Durée de préparation (min) : 15 au départ, puis moyenne automatique de ses dernières commandes (payée → prête).</summary>
+    public int AveragePreparationMinutes { get; set; } = Orders.DeliveryEstimate.DefaultPreparationMinutes;
+
     public List<StoreOpeningHours> OpeningHours { get; set; } = [];
     public List<StoreDocument> Documents { get; set; } = [];
 }
@@ -82,6 +85,7 @@ public class StoreConfiguration : IEntityTypeConfiguration<Store>
         builder.Property(s => s.FacadePhotoUrl).HasMaxLength(500);
         builder.Property(s => s.RejectionReason).HasMaxLength(300);
         builder.Property(s => s.IsAcceptingOrders).HasDefaultValue(true);
+        builder.Property(s => s.AveragePreparationMinutes).HasDefaultValue(Orders.DeliveryEstimate.DefaultPreparationMinutes);
 
         builder.HasOne(s => s.Owner).WithOne().HasForeignKey<Store>(s => s.OwnerId);
         builder.HasIndex(s => s.OwnerId).IsUnique();

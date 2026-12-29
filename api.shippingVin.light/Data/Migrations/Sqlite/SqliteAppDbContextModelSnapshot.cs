@@ -681,6 +681,12 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<int>("AverageDeliveryMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(25)
+                        .HasColumnName("average_delivery_minutes");
+
                     b.Property<double>("CashToRemit")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(10)
@@ -1013,6 +1019,10 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                     b.Property<int>("PaymentMethod")
                         .HasColumnType("INTEGER")
                         .HasColumnName("payment_method");
+
+                    b.Property<DateTime?>("ReadyAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ready_at");
 
                     b.Property<string>("Reference")
                         .IsRequired()
@@ -1461,6 +1471,12 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasMaxLength(250)
                         .HasColumnType("TEXT")
                         .HasColumnName("address");
+
+                    b.Property<int>("AveragePreparationMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(15)
+                        .HasColumnName("average_preparation_minutes");
 
                     b.Property<Guid>("CityId")
                         .HasColumnType("TEXT")

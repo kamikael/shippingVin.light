@@ -128,9 +128,20 @@ def on_the_way(product, method='CashOnDelivery'):
     ref = o['reference']
     ok(call('POST', f'store/orders/{ref}/accept', store_token)[0] == 204, 'acceptation magasin')
     driver_accepts(ref, driver_id, momo=False)
+    o['estimate_before'] = estimate(ref)  # écran 11 : livreur trouvé (paiement à la livraison)
     s, m = call('POST', f'driver/me/missions/{ref}/pickup', DRIVER_TOKEN)
     ok(s == 200 and m['mission']['orderStatus'] == 'InDelivery', f'récupération : {s} {m}')
+    o['estimate_after'] = estimate(ref)  # recalculée à « J'ai récupéré la commande »
     return o
+
+
+def estimate(ref):
+    """« Livraison estimée » du détail de commande : plage de 10 min (début, fin)."""
+    o = get(client_token, ref)
+    ok(o['estimatedDeliveryFrom'] and o['estimatedDeliveryTo'], f'pas de livraison estimée : {o["status"]}')
+    start, end = (datetime.fromisoformat(o[k].replace('Z', '+00:00')) for k in ('estimatedDeliveryFrom', 'estimatedDeliveryTo'))
+    ok((end - start).total_seconds() == 600 and start.minute % 10 == 0, f'plage : {start} – {end}')
+    return start
 
 
 def scenario(name):
@@ -303,6 +314,7 @@ def s4():
 def s8():
     o = on_the_way(P2)
     ref, total = o['reference'], o['total']
+    ok(o['estimate_after'] < o['estimate_before'], f'estimation non recalculée : {o["estimate_before"]} puis {o["estimate_after"]}')
     s, r = call('POST', f'driver/me/missions/{ref}/deliver', DRIVER_TOKEN,
                 {'idVerified': False, 'idDocument': 'NationalIdCard', 'cashCollected': True, 'amountReceived': total})
     ok(s == 400, f'remise sans pièce vérifiée : {s} {r}')
@@ -315,7 +327,9 @@ def s8():
     ok(s == 200 and m['mission']['orderStatus'] == 'Delivered', f'remise : {s} {m}')
     s, sm = call('GET', 'driver/me/summary', DRIVER_TOKEN)
     ok(s == 200 and sm['deliveredToday'] >= 1 and sm['cashToRemit'] >= total, f'tuiles livreur : {sm}')
-    return f'{ref} : 400 sans pièce, 400 montant faux, puis Livrée ; {int(total)} F à reverser'
+    ok(not get(client_token, ref)['estimatedDeliveryFrom'], 'estimation encore affichée après la livraison')
+    return (f'{ref} : estimée {o["estimate_before"]:%H:%M} puis {o["estimate_after"]:%H:%M} (UTC) à la récupération ; '
+            f'400 sans pièce, 400 montant faux, puis Livrée ; {int(total)} F à reverser')
 
 
 @scenario('9. Échec pour âge : signalement en A5')

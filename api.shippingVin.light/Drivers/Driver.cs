@@ -46,6 +46,9 @@ public class Driver : BaseEntity
 
     public DateTime? ValidatedAt { get; set; }
 
+    /// <summary>Durée de livraison (min) : 25 au départ, puis moyenne automatique de ses dernières livraisons (récupérée → livrée).</summary>
+    public int AverageDeliveryMinutes { get; set; } = Orders.DeliveryEstimate.DefaultDeliveryMinutes;
+
     public List<DriverDocument> Documents { get; set; } = [];
 }
 
@@ -86,6 +89,7 @@ public class DriverConfiguration : IEntityTypeConfiguration<Driver>
         builder.Property(d => d.PhotoUrl).HasMaxLength(Driver.PhotoUrlMaxLength);
         builder.Property(d => d.RejectionReason).HasMaxLength(Driver.RejectionReasonMaxLength);
         builder.Property(d => d.CashToRemit).HasPrecision(10, 0).HasDefaultValue(0m);
+        builder.Property(d => d.AverageDeliveryMinutes).HasDefaultValue(Orders.DeliveryEstimate.DefaultDeliveryMinutes);
         builder.HasOne(d => d.User).WithOne().HasForeignKey<Driver>(d => d.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(d => d.City).WithMany().HasForeignKey(d => d.CityId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(d => d.Documents).WithOne(doc => doc.Driver).HasForeignKey(doc => doc.DriverId).OnDelete(DeleteBehavior.Cascade);

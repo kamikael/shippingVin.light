@@ -99,8 +99,11 @@ public sealed record DeliveryAddressResponse(double? Latitude, double? Longitude
 /// <param name="DeliveryStatus">Étape de la livraison, dès que le magasin a accepté ; null avant.</param>
 /// <param name="History">Étapes passées, de la plus ancienne à la plus récente.</param>
 /// <param name="Driver">Livreur de la commande ; null tant qu'aucun livreur n'est connu.</param>
-/// <param name="EstimatedDeliveryFrom">« Livraison estimée 18 h 40 – 18 h 50 » (début) : calculée par SHIP-60 ; null tant qu'inconnue.</param>
-/// <param name="EstimatedDeliveryTo">Fin du créneau estimé ; null tant qu'inconnue.</param>
+/// <param name="EstimatedDeliveryFrom">
+/// « Livraison estimée 18 h 40 – 18 h 50 » (début, UTC) : plage de 10 min recalculée à « J'ai récupéré la commande ». Null tant
+/// que la commande n'est pas payée (Mobile Money) ou acceptée par un livreur (paiement à la livraison), et une fois terminée.
+/// </param>
+/// <param name="EstimatedDeliveryTo">Fin de la plage (début + 10 min).</param>
 public sealed record OrderResponse(
     string Reference,
     OrderStatus Status,

@@ -334,6 +334,56 @@ public sealed class DriverServiceTests : IDisposable
         Assert.Equal(OrderStatus.InDelivery, (await Fresh().Orders.SingleAsync()).Status);
     }
 
+    // ---------- Livraison estimée (écran 11 Suivi) ----------
+
+    [Fact]
+    public async Task The_tracking_shows_a_ten_minute_slot_that_moves_when_the_driver_picks_up()
+    {
+        var driver = await DriverAsync("Paul");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        var atStore = await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+        Assert.Null(atStore.ToClientResponse().EstimatedDeliveryFrom); // pas encore de livreur
+
+        // 12 h 00 (Douala) : livreur trouvé → 12 h + 15 (magasin) + 25 (livreur) = 12 h 40 → 12 h 40 – 12 h 50
+        var accepted = (await Orders().AcceptByDriverAsync(order.Reference, driver.Id, default)).ToClientResponse();
+        Assert.Equal((At(40), At(50)), (accepted.EstimatedDeliveryFrom, accepted.EstimatedDeliveryTo));
+
+        // 12 h 12 : prête → 12 h 12 + 25 = 12 h 37 → 12 h 30 – 12 h 40
+        var ready = (await Orders(OpenNow.AddMinutes(12)).MarkReadyAsync(order.Reference, storeId, default)).ToClientResponse();
+        Assert.Equal((At(30), At(40)), (ready.EstimatedDeliveryFrom, ready.EstimatedDeliveryTo));
+
+        // 12 h 20 : « J'ai récupéré la commande » → 12 h 45 → 12 h 40 – 12 h 50
+        await Missions(OpenNow.AddMinutes(20)).PickUpAsync(driver.UserId, order.Reference, default);
+        var onTheWay = await ClientViewAsync(order.Reference);
+        Assert.Equal((At(40), At(50)), (onTheWay.EstimatedDeliveryFrom, onTheWay.EstimatedDeliveryTo));
+
+        // 12 h 38 : livrée → plus d'estimation ; moyennes du magasin (12 min) et du livreur (18 min) mises à jour.
+        await Missions(OpenNow.AddMinutes(38)).DeliverAsync(driver.UserId, order.Reference,
+            new DeliverMissionRequest(true, IdDocumentType.NationalIdCard, true, order.Total), default);
+        Assert.Null((await ClientViewAsync(order.Reference)).EstimatedDeliveryFrom);
+        Assert.Equal(12, (await Fresh().Stores.SingleAsync(s => s.Id == storeId)).AveragePreparationMinutes);
+        Assert.Equal(18, (await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id)).AverageDeliveryMinutes);
+        Assert.Equal(At(12), (await Fresh().Orders.SingleAsync()).ReadyAt);
+    }
+
+    [Fact]
+    public async Task The_averages_use_the_last_orders_of_the_store_and_the_driver()
+    {
+        var driver = await DriverAsync("Paul");
+        foreach (var (prepare, deliver, driverAverage) in new[] { (10, 20, 20), (20, 30, 25) })
+        {
+            var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+            await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+            await Orders().AcceptByDriverAsync(order.Reference, driver.Id, default);
+            await Orders(OpenNow.AddMinutes(prepare)).MarkReadyAsync(order.Reference, storeId, default);
+            await Missions(OpenNow.AddMinutes(prepare)).PickUpAsync(driver.UserId, order.Reference, default);
+            await Missions(OpenNow.AddMinutes(prepare + deliver)).DeliverAsync(driver.UserId, order.Reference,
+                new DeliverMissionRequest(true, IdDocumentType.Passport, true, order.Total), default);
+            Assert.Equal(prepare, (await Fresh().Stores.SingleAsync(s => s.Id == storeId)).AveragePreparationMinutes); // un magasin par commande
+            Assert.Equal(driverAverage, (await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id)).AverageDeliveryMinutes); // 20, puis (20 + 30) / 2
+        }
+    }
+
     // ---------- Inscription, documents, validation ----------
 
     [Fact]
@@ -518,6 +568,15 @@ public sealed class DriverServiceTests : IDisposable
         return order;
     }
 
+    /// <summary>12 h + n minutes à Douala (11 h + n UTC).</summary>
+    private static DateTime At(int minutes) => OpenNow.UtcDateTime.AddMinutes(minutes);
+
+    /// <summary>Détail de commande vu par le client (écran 11 Suivi).</summary>
+    private async Task<shared.shippingVin.light.Contracts.Orders.OrderResponse> ClientViewAsync(string reference) =>
+        (await Fresh().Orders.Include(o => o.Lines).Include(o => o.Store).Include(o => o.Payments)
+            .Include(o => o.Deliveries).ThenInclude(d => d.Driver).ThenInclude(d => d.User)
+            .SingleAsync(o => o.Reference == reference)).ToClientResponse();
+
     private SqliteAppDbContext NewContext()
     {
         var connection = new SqliteConnection($"Data Source={_path};Default Timeout=30");
@@ -531,10 +590,10 @@ public sealed class DriverServiceTests : IDisposable
 
     private SqliteAppDbContext Fresh() => NewContext();
 
-    private OrderService Orders()
+    private OrderService Orders(DateTimeOffset? now = null)
     {
         var db = NewContext();
-        return new OrderService(db, new SettingsService(db, new MemoryCache(new MemoryCacheOptions())), new FixedTime(OpenNow),
+        return new OrderService(db, new SettingsService(db, new MemoryCache(new MemoryCacheOptions())), new FixedTime(now ?? OpenNow),
             Options.Create(new PhoneOptions()), _notifier, NullLogger<OrderService>.Instance);
     }
 

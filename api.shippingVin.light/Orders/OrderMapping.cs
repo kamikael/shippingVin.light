@@ -8,6 +8,7 @@ public static class OrderMapping
     /// <summary>Vue client : sans la commission (donnée interne plateforme / magasin). Lines, Store et Driver doivent être chargés.</summary>
     public static OrderResponse ToClientResponse(this Order order)
     {
+        var estimate = DeliveryEstimate.For(order);
         return new OrderResponse(
             order.Reference,
             order.Status,
@@ -35,7 +36,9 @@ public static class OrderMapping
             PaymentStatusOf(order),
             DeliveryStatusOf(order),
             HistoryOf(order),
-            order.Driver is { } driver ? new OrderDriverResponse(driver.User.FullName, driver.User.PhoneNumber ?? string.Empty) : null);
+            order.Driver is { } driver ? new OrderDriverResponse(driver.User.FullName, driver.User.PhoneNumber ?? string.Empty) : null,
+            estimate?.From,
+            estimate?.To);
     }
 
     /// <summary>

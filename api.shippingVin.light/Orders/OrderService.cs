@@ -510,6 +510,10 @@ public sealed class OrderService(
                 case OrderStatus.Paid:
                     order.PaidAt = now;
                     break;
+                case OrderStatus.ReadyForPickup:
+                    order.ReadyAt = now;
+                    await UpdateStorePreparationTimeAsync(order, now, cancellationToken);
+                    break;
                 case OrderStatus.Delivered:
                     order.DeliveredAt = now;
                     order.PaidAt ??= now; // paiement à la livraison : encaissé à la remise
@@ -522,6 +526,7 @@ public sealed class OrderService(
                         delivery.Driver.DeliveriesCount++;
                         delivery.Driver.IsOnMission = false;
                         delivery.Driver.CashToRemit += OrderStateMachine.CashToCollect(order); // espèces à reverser
+                        await UpdateDriverDeliveryTimeAsync(delivery, now, cancellationToken);
                     }
 
                     if (OrderStateMachine.CashToCollect(order) is > 0 and var cash)
@@ -573,6 +578,44 @@ public sealed class OrderService(
 
         await NotifyAsync(order, from, notifyReason, cancellationToken);
         return order;
+    }
+
+    /// <summary>Durée de préparation du magasin : moyenne de ses dernières commandes (début de préparation → prête).</summary>
+    private async Task UpdateStorePreparationTimeAsync(Order order, DateTime now, CancellationToken cancellationToken)
+    {
+        var previous = await db.Orders.AsNoTracking()
+            .Where(o => o.StoreId == order.StoreId && o.ReadyAt != null && o.Id != order.Id)
+            .OrderByDescending(o => o.ReadyAt).Take(DeliveryEstimate.AverageWindow - 1)
+            .Select(o => new { o.PaymentMethod, o.PaidAt, o.DriverAcceptedAt, o.ReadyAt })
+            .ToListAsync(cancellationToken);
+        var durations = previous
+            .Select(o => o.ReadyAt!.Value - DeliveryEstimate.PreparationStart(o.PaymentMethod, o.PaidAt, o.DriverAcceptedAt))
+            .Append(now - DeliveryEstimate.PreparationStart(order.PaymentMethod, order.PaidAt, order.DriverAcceptedAt))
+            .Where(d => d is not null).Select(d => d!.Value);
+        if (DeliveryEstimate.Average(durations) is { } minutes)
+        {
+            order.Store.AveragePreparationMinutes = minutes;
+        }
+    }
+
+    /// <summary>Durée de livraison du livreur : moyenne de ses dernières livraisons (récupérée → livrée).</summary>
+    private async Task UpdateDriverDeliveryTimeAsync(Delivery delivery, DateTime now, CancellationToken cancellationToken)
+    {
+        var previous = await db.Deliveries.AsNoTracking()
+            .Where(d => d.DriverId == delivery.DriverId && d.Status == DeliveryStatus.Delivered && d.PickedUpAt != null && d.DeliveredAt != null)
+            .OrderByDescending(d => d.DeliveredAt).Take(DeliveryEstimate.AverageWindow - 1)
+            .Select(d => new { d.PickedUpAt, d.DeliveredAt })
+            .ToListAsync(cancellationToken);
+        var durations = previous.Select(d => d.DeliveredAt!.Value - d.PickedUpAt!.Value);
+        if (delivery.PickedUpAt is { } pickedUp)
+        {
+            durations = durations.Append(now - pickedUp);
+        }
+
+        if (DeliveryEstimate.Average(durations) is { } minutes)
+        {
+            delivery.Driver.AverageDeliveryMinutes = minutes;
+        }
     }
 
     /// <summary>Commande avec ses lignes, son magasin et son livreur (appartenance, ville, diffusion, réponse).</summary>

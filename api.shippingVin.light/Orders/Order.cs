@@ -64,6 +64,10 @@ public class Order : BaseEntity
     public DateTime? StoreAcceptedAt { get; set; }
     public DateTime? DriverAcceptedAt { get; set; }
     public DateTime? PaidAt { get; set; }
+
+    /// <summary>« Commande prête » (marquée par le magasin) : base de la livraison estimée.</summary>
+    public DateTime? ReadyAt { get; set; }
+
     public DateTime? DeliveredAt { get; set; }
 
     public List<OrderLine> Lines { get; set; } = [];
