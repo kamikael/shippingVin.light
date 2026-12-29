@@ -98,7 +98,7 @@ public sealed class DriverServiceTests : IDisposable
         Assert.True((await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id)).IsOnMission);
         Assert.Equal("Paul Mbarga", taken.ToClientResponse().Driver!.FullName);
         await Orders().TransitionAsync(order.Reference, OrderStatus.InDelivery, null, _ => true, default);
-        await Orders().ConfirmDeliveryAsync(order.Reference, driver.Id, default);
+        await Orders().ConfirmDeliveryAsync(order.Reference, driver.Id, new DeliverMissionRequest(true, IdDocumentType.NationalIdCard, true, order.Total), default);
 
         var saved = await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id);
         Assert.False(saved.IsOnMission);
@@ -223,6 +223,115 @@ public sealed class DriverServiceTests : IDisposable
         Assert.Equal(DeliveryStatus.Abandoned, (await Fresh().Deliveries.SingleAsync()).Status);
         Assert.False((await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id)).IsOnMission);
         Assert.Single((await Missions(DateTimeOffset.UtcNow).ListAsync(driver.UserId, default)).DoneToday);
+    }
+
+    // ---------- Remise et échec (écran Remise) ----------
+
+    [Fact]
+    public async Task A_delivery_without_the_id_check_is_refused()
+    {
+        var driver = await DriverAsync("Paul");
+        var order = await OnTheWayAsync(driver, PaymentMethod.CashOnDelivery);
+
+        var unchecked_ = await Assert.ThrowsAsync<ApiException>(() => Missions().DeliverAsync(driver.UserId, order.Reference,
+            new DeliverMissionRequest(false, IdDocumentType.NationalIdCard, true, order.Total), default));
+        var noDocument = await Assert.ThrowsAsync<ApiException>(() => Missions().DeliverAsync(driver.UserId, order.Reference,
+            new DeliverMissionRequest(true, null, true, order.Total), default));
+
+        Assert.Equal((400, "age_not_verified"), (unchecked_.StatusCode, unchecked_.Code));
+        Assert.Equal(400, noDocument.StatusCode);
+        Assert.Equal(OrderStatus.InDelivery, (await Fresh().Orders.SingleAsync()).Status);
+        Assert.Empty(await Fresh().Payments.ToListAsync());
+        var validation = new shared.shippingVin.light.Validation.DeliverMissionRequestValidator()
+            .Validate(new DeliverMissionRequest(false, IdDocumentType.NationalIdCard));
+        Assert.Contains(validation.Errors, e => e.ErrorCode == "age_not_verified"); // 400 de la route, avant le service
+    }
+
+    [Fact]
+    public async Task A_cash_delivery_needs_the_exact_amount_and_keeps_the_proof_of_the_id_check()
+    {
+        var driver = await DriverAsync("Paul");
+        var order = await OnTheWayAsync(driver, PaymentMethod.CashOnDelivery);
+
+        var notCollected = await Assert.ThrowsAsync<ApiException>(() => Missions().DeliverAsync(driver.UserId, order.Reference,
+            new DeliverMissionRequest(true, IdDocumentType.Passport, false, null), default));
+        var wrongAmount = await Assert.ThrowsAsync<ApiException>(() => Missions().DeliverAsync(driver.UserId, order.Reference,
+            new DeliverMissionRequest(true, IdDocumentType.Passport, true, order.Total - 500), default));
+        Assert.Equal("cash_not_collected", notCollected.Code);
+        Assert.Equal("cash_amount_mismatch", wrongAmount.Code);
+        Assert.Equal(OrderStatus.InDelivery, (await Fresh().Orders.SingleAsync()).Status);
+
+        var delivered = await Missions().DeliverAsync(driver.UserId, order.Reference,
+            new DeliverMissionRequest(true, IdDocumentType.Passport, true, order.Total), default);
+
+        Assert.Equal(OrderStatus.Delivered, delivered.Mission.OrderStatus);
+        Assert.Equal(MissionState.Done, delivered.Mission.State);
+        var delivery = await Fresh().Deliveries.SingleAsync(); // preuve : qui (DriverId), quand, quelle pièce
+        Assert.Equal((DeliveryStatus.Delivered, true, IdDocumentType.Passport, true), (delivery.Status, delivery.AgeVerified, delivery.IdDocument, delivery.CashCollected));
+        Assert.Equal(driver.Id, delivery.DriverId);
+        Assert.Equal(OpenNow.UtcDateTime, delivery.DeliveredAt);
+        var saved = await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id);
+        Assert.Equal((1, order.Total, false), (saved.DeliveriesCount, saved.CashToRemit, saved.IsOnMission));
+    }
+
+    [Fact]
+    public async Task An_age_failure_reports_the_client_refunds_mobile_money_and_returns_the_stock()
+    {
+        var driver = await DriverAsync("Paul");
+        var order = await OnTheWayAsync(driver, PaymentMethod.MtnMobileMoney);
+        Assert.Equal(9, (await Fresh().Products.SingleAsync()).Stock);
+
+        var failed = await Missions().FailAsync(driver.UserId, order.Reference, DeliveryFailureReason.CustomerMinor, default);
+
+        Assert.Equal(OrderStatus.DeliveryFailed, failed.Mission.OrderStatus);
+        var delivery = await Fresh().Deliveries.SingleAsync();
+        Assert.Equal((DeliveryStatus.Failed, DeliveryFailureReason.CustomerMinor, false), (delivery.Status, delivery.FailureReason, delivery.AgeVerified));
+        Assert.Equal(OpenNow.UtcDateTime, delivery.FailedAt);
+        Assert.False((await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id)).IsOnMission);
+        Assert.Equal(10, (await Fresh().Products.SingleAsync()).Stock); // colis rapporté au magasin
+        Assert.Equal(PaymentStatus.RefundPending, (await Fresh().Payments.SingleAsync()).Status); // « À rembourser » (A4)
+        Assert.Equal(OrderStatus.DeliveryFailed, _notifier.Changes.Last().Order.Status); // client et magasin prévenus
+
+        var report = await Fresh().CustomerReports.SingleAsync();
+        Assert.Equal((order.ClientId, order.Id, CustomerReportType.AgeRefusedAtDelivery, false),
+            (report.ClientId, report.OrderId, report.Type, report.IsHandled));
+        var a5 = await new api.shippingVin.light.Customers.CustomerReportQueries(Fresh()).ListAsync(1, 20, default); // page A5 « Clients »
+        var line = Assert.Single(a5.Items);
+        Assert.Equal(("Client", order.Reference, CustomerReportType.AgeRefusedAtDelivery), (line.ClientName, line.OrderReference, line.Type));
+        Assert.Contains("Client mineur", line.Comment);
+    }
+
+    [Fact]
+    public async Task Other_failures_neither_report_the_client_nor_refund()
+    {
+        var driver = await DriverAsync("Paul");
+        var order = await OnTheWayAsync(driver, PaymentMethod.MtnMobileMoney);
+
+        await Missions().FailAsync(driver.UserId, order.Reference, DeliveryFailureReason.CustomerAbsent, default);
+
+        Assert.Equal(OrderStatus.DeliveryFailed, (await Fresh().Orders.SingleAsync()).Status);
+        Assert.Equal(DeliveryFailureReason.CustomerAbsent, (await Fresh().Deliveries.SingleAsync()).FailureReason);
+        Assert.Empty(await Fresh().CustomerReports.ToListAsync());
+        Assert.Equal(PaymentStatus.Paid, (await Fresh().Payments.SingleAsync()).Status);
+        Assert.Equal(10, (await Fresh().Products.SingleAsync()).Stock);
+    }
+
+    [Fact]
+    public async Task Only_the_missions_driver_can_fail_it_once_on_the_way()
+    {
+        var driver = await DriverAsync("Paul");
+        var other = await DriverAsync("Jean");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+        await Missions().AcceptAsync(driver.UserId, order.Reference, default);
+
+        var early = await Assert.ThrowsAsync<ApiException>(() => Missions().FailAsync(driver.UserId, order.Reference, DeliveryFailureReason.AddressNotFound, default));
+        await Missions().PickUpAsync(driver.UserId, order.Reference, default);
+        var stranger = await Assert.ThrowsAsync<ApiException>(() => Missions().FailAsync(other.UserId, order.Reference, DeliveryFailureReason.AddressNotFound, default));
+
+        Assert.Equal("invalid_transition", early.Code); // pas encore récupérée
+        Assert.Equal(404, stranger.StatusCode);
+        Assert.Equal(OrderStatus.InDelivery, (await Fresh().Orders.SingleAsync()).Status);
     }
 
     // ---------- Inscription, documents, validation ----------
@@ -385,6 +494,28 @@ public sealed class DriverServiceTests : IDisposable
         var order = await Orders().CreateAsync(client.Id, new CreateOrderRequest(store.Id, [new OrderLineRequest(product.Id, 1)], method,
             new DeliveryAddressRequest(null, null, null, "690000099")), default);
         return (order, store.Id);
+    }
+
+    /// <summary>Mission acceptée par le livreur et récupérée (Mobile Money : payée d'abord, paiement enregistré).</summary>
+    private async Task<Order> OnTheWayAsync(Driver driver, PaymentMethod method)
+    {
+        var (order, storeId) = await PlacedOrderAsync(method);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+        await Missions().AcceptAsync(driver.UserId, order.Reference, default);
+        if (method != PaymentMethod.CashOnDelivery)
+        {
+            _db.Payments.Add(new api.shippingVin.light.Payments.Payment
+            {
+                OrderId = order.Id, Method = method, Amount = order.Total, Status = PaymentStatus.Paid, Provider = "notchpay",
+                ConfirmedAt = OpenNow.UtcDateTime,
+            });
+            await _db.SaveChangesAsync();
+            await Orders().TransitionAsync(order.Reference, OrderStatus.Paid, null, _ => true, default);
+            await Orders().TransitionAsync(order.Reference, OrderStatus.Preparing, null, _ => true, default);
+        }
+
+        await Missions().PickUpAsync(driver.UserId, order.Reference, default);
+        return order;
     }
 
     private SqliteAppDbContext NewContext()

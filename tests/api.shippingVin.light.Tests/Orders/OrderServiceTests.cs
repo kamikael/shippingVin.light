@@ -764,7 +764,7 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Equal(0, (await api.shippingVin.light.Payments.CashPayments.ForDriverAsync(Fresh(), driverId, default)).ToRemit);
         await Service().TransitionAsync(order.Reference, OrderStatus.InDelivery, null, _ => true, default);
 
-        var delivered = await Service().ConfirmDeliveryAsync(order.Reference, driverId, default);
+        var delivered = await Service().ConfirmDeliveryAsync(order.Reference, driverId, Handed(17_000), default);
 
         Assert.Equal(OrderStatus.Delivered, delivered.Status);
         var payment = Assert.Single(await Fresh().Payments.Where(p => p.OrderId == delivered.Id).ToListAsync());
@@ -793,7 +793,7 @@ public sealed class OrderServiceTests : IDisposable
             await Service().TransitionAsync(order.Reference, step, null, _ => true, default);
         }
 
-        await Service().ConfirmDeliveryAsync(order.Reference, driverId, default);
+        await Service().ConfirmDeliveryAsync(order.Reference, driverId, Handed(), default);
 
         Assert.Empty(await Fresh().Payments.ToListAsync());
         Assert.Equal(0, (await api.shippingVin.light.Payments.CashPayments.ForDriverAsync(Fresh(), driverId, default)).ToRemit);
@@ -809,11 +809,11 @@ public sealed class OrderServiceTests : IDisposable
         await Service().AcceptByStoreAsync(order.Reference, store.Id, default);
         await Service().AcceptByDriverAsync(order.Reference, driverId, default);
 
-        var early = await Assert.ThrowsAsync<ApiException>(() => Service().ConfirmDeliveryAsync(order.Reference, driverId, default));
+        var early = await Assert.ThrowsAsync<ApiException>(() => Service().ConfirmDeliveryAsync(order.Reference, driverId, Handed(8_000 + 1_000), default));
         Assert.Equal("invalid_transition", early.Code); // pas encore partie du magasin
         await Service().TransitionAsync(order.Reference, OrderStatus.InDelivery, null, _ => true, default);
         var otherDriver = await DriverIdAsync();
-        var stranger = await Assert.ThrowsAsync<ApiException>(() => Service().ConfirmDeliveryAsync(order.Reference, otherDriver, default));
+        var stranger = await Assert.ThrowsAsync<ApiException>(() => Service().ConfirmDeliveryAsync(order.Reference, otherDriver, Handed(8_000 + 1_000), default));
         Assert.Equal(404, stranger.StatusCode);
         Assert.Empty(await Fresh().Payments.ToListAsync());
     }
@@ -1096,6 +1096,10 @@ public sealed class OrderServiceTests : IDisposable
 
     private Task<int> StockOf(Product product) =>
         Fresh().Products.Where(p => p.Id == product.Id).Select(p => p.Stock).SingleAsync();
+
+    /// <summary>« Confirmer la remise » : pièce vérifiée (CNI) ; espèces encaissées si un montant est donné.</summary>
+    private static shared.shippingVin.light.Contracts.Drivers.DeliverMissionRequest Handed(decimal? cash = null) =>
+        new(true, IdDocumentType.NationalIdCard, cash is not null, cash);
 
     private static CreateOrderRequest Request(Store store, params (Product Product, int Quantity)[] lines) =>
         Request(store, PaymentMethod.CashOnDelivery, lines);

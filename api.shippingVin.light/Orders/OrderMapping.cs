@@ -44,6 +44,7 @@ public static class OrderMapping
     /// </summary>
     public static PaymentStatus PaymentStatusOf(Order order) => order switch
     {
+        _ when order.Payments.Any(p => p.Status == PaymentStatus.RefundPending) => PaymentStatus.RefundPending, // « À rembourser »
         { PaidAt: not null } => PaymentStatus.Paid,
         { Status: OrderStatus.AwaitingPayment or OrderStatus.PaymentReview } when order.Payments.Count > 0
             => order.Payments.MaxBy(p => p.CreatedAt)!.Status,

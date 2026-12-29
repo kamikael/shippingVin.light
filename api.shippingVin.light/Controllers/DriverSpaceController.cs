@@ -80,4 +80,28 @@ public sealed class DriverSpaceController(DriverService drivers, MissionService 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public Task<MissionDetailResponse> PickUp(string reference, CancellationToken cancellationToken) =>
         missions.PickUpAsync(User.GetUserId(), reference, cancellationToken);
+
+    /// <summary>
+    /// « Confirmer la remise » : pièce vérifiée obligatoire (400 sinon). Paiement à la livraison : espèces encaissées et
+    /// montant reçu = montant à encaisser. Livrée, compteur du livreur +1, espèces ajoutées à « à reverser ».
+    /// </summary>
+    [HttpPost(ApiRoutes.DriverSpace.Deliver)]
+    [ProducesResponseType<MissionDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<MissionDetailResponse> Deliver(string reference, DeliverMissionRequest request, CancellationToken cancellationToken) =>
+        missions.DeliverAsync(User.GetUserId(), reference, request, cancellationToken);
+
+    /// <summary>
+    /// « Signaler un échec de livraison » : commande échouée, colis rapporté au magasin. Âge non prouvé ou client mineur :
+    /// signalement sur le client et, si Mobile Money déjà payé, paiement « à rembourser ».
+    /// </summary>
+    [HttpPost(ApiRoutes.DriverSpace.Fail)]
+    [ProducesResponseType<MissionDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<MissionDetailResponse> Fail(string reference, FailMissionRequest request, CancellationToken cancellationToken) =>
+        missions.FailAsync(User.GetUserId(), reference, request.Reason, cancellationToken);
 }

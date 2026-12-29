@@ -121,6 +121,18 @@ def operator_answers(payment_ref, order_ref, token, status, amount, expected_pay
     raise AssertionError(f'pas de résultat « {expected_payment_status} » de Notch Pay en 4 min (webhook/ngrok ?)')
 
 
+def on_the_way(product, method='CashOnDelivery'):
+    """Commande acceptée par le magasin, mission acceptée puis récupérée par le livreur de test."""
+    s, o = order(client_token, store_id, product, 1, method)
+    ok(s == 201, f'commande : {s} {o}')
+    ref = o['reference']
+    ok(call('POST', f'store/orders/{ref}/accept', store_token)[0] == 204, 'acceptation magasin')
+    driver_accepts(ref, driver_id, momo=False)
+    s, m = call('POST', f'driver/me/missions/{ref}/pickup', DRIVER_TOKEN)
+    ok(s == 200 and m['mission']['orderStatus'] == 'InDelivery', f'récupération : {s} {m}')
+    return o
+
+
 def scenario(name):
     def wrap(fn):
         def run():
@@ -140,9 +152,10 @@ client2_token, _ = register('Client Deux')
 driver_id, DRIVER_TOKEN = register_driver('Livreur Test')
 s, me = call('GET', 'store/me', store_token)
 store_id = me['id']
-call('PUT', 'store/me/opening-hours', store_token,
-     {'days': [{'dayOfWeek': d, 'opens': '00:00:00', 'closes': '23:59:00', 'isClosed': False} for d in
-               ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']]})
+# Magasin ouvert à toute heure (jours : 0 = dimanche … 6 = samedi), sinon les scénarios dépendent de l'heure du lancement.
+s, r = call('PUT', 'store/me/opening-hours', store_token,
+            {'days': [{'dayOfWeek': d, 'opens': '00:00:00', 'closes': '23:59:00', 'isClosed': False} for d in range(7)]})
+ok(s in (200, 204), f'horaires du magasin de démo : {s} {r}')
 s, products = call('GET', 'store/me/products?pageSize=50', store_token)
 items = products['items'] if isinstance(products, dict) and 'items' in products else products
 pids = [p['id'] for p in items if p.get('stock', 0) >= 10 and p.get('isActive', True)]
@@ -286,7 +299,42 @@ def s4():
     return f'{ref} : Expirée après {int(time.time() - started)} s (délai réglé à 1 min), stock rendu'
 
 
-for run in (s1, s2, s3, s5, s6, s7, s4):
+@scenario('8. Remise : contrôle d\'âge obligatoire')
+def s8():
+    o = on_the_way(P2)
+    ref, total = o['reference'], o['total']
+    s, r = call('POST', f'driver/me/missions/{ref}/deliver', DRIVER_TOKEN,
+                {'idVerified': False, 'idDocument': 'NationalIdCard', 'cashCollected': True, 'amountReceived': total})
+    ok(s == 400, f'remise sans pièce vérifiée : {s} {r}')
+    s, r = call('POST', f'driver/me/missions/{ref}/deliver', DRIVER_TOKEN,
+                {'idVerified': True, 'idDocument': 'Passport', 'cashCollected': True, 'amountReceived': total - 500})
+    ok(s == 400 and r.get('code') == 'cash_amount_mismatch', f'montant faux : {s} {r}')
+    ok(get(client_token, ref)['status'] == 'InDelivery', 'commande remise malgré le refus')
+    s, m = call('POST', f'driver/me/missions/{ref}/deliver', DRIVER_TOKEN,
+                {'idVerified': True, 'idDocument': 'Passport', 'cashCollected': True, 'amountReceived': total})
+    ok(s == 200 and m['mission']['orderStatus'] == 'Delivered', f'remise : {s} {m}')
+    s, sm = call('GET', 'driver/me/summary', DRIVER_TOKEN)
+    ok(s == 200 and sm['deliveredToday'] >= 1 and sm['cashToRemit'] >= total, f'tuiles livreur : {sm}')
+    return f'{ref} : 400 sans pièce, 400 montant faux, puis Livrée ; {int(total)} F à reverser'
+
+
+@scenario('9. Échec pour âge : signalement en A5')
+def s9():
+    before = stock(P1)  # P3 est épuisé par le scénario 7
+    o = on_the_way(P1)
+    ref = o['reference']
+    s, m = call('POST', f'driver/me/missions/{ref}/fail', DRIVER_TOKEN, {'reason': 'AgeNotProven'})
+    ok(s == 200 and m['mission']['orderStatus'] == 'DeliveryFailed', f'échec : {s} {m}')
+    ok(stock(P1) == before, f'stock non rendu : {stock(P1)} au lieu de {before}')
+    admin_token, _ = login('admin@e2e.local')
+    s, page = call('GET', 'admin/customers/reports', admin_token)
+    ok(s == 200, f'A5 : {s} {page}')
+    line = next((i for i in page['items'] if i['orderReference'] == ref), None)
+    ok(line and line['type'] == 'AgeRefusedAtDelivery', f'signalement absent de A5 : {page}')
+    return f'{ref} : Échouée, stock rendu, signalement « {line["comment"]} » visible en A5'
+
+
+for run in (s1, s2, s3, s5, s6, s7, s8, s9, s4):
     run()
 
 for name, state, detail in sorted(results):

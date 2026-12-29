@@ -68,6 +68,22 @@ public sealed class MissionService(AppDbContext db, OrderService orders, TimePro
         return await DetailAsync(userId, reference, cancellationToken);
     }
 
+    /// <summary>« Confirmer la remise » : contrôle d'âge obligatoire (400 sinon) ; livrée, compteur +1, espèces à reverser.</summary>
+    public async Task<MissionDetailResponse> DeliverAsync(Guid userId, string reference, DeliverMissionRequest request, CancellationToken cancellationToken)
+    {
+        var driver = await LoadDriverAsync(userId, cancellationToken);
+        await orders.ConfirmDeliveryAsync(reference, driver.Id, request, cancellationToken);
+        return await DetailAsync(userId, reference, cancellationToken);
+    }
+
+    /// <summary>« Signaler un échec de livraison » : commande échouée, colis rapporté au magasin.</summary>
+    public async Task<MissionDetailResponse> FailAsync(Guid userId, string reference, DeliveryFailureReason reason, CancellationToken cancellationToken)
+    {
+        var driver = await LoadDriverAsync(userId, cancellationToken);
+        await orders.FailDeliveryAsync(reference, driver.Id, reason, cancellationToken);
+        return await DetailAsync(userId, reference, cancellationToken);
+    }
+
     private IQueryable<Order> Offered(Driver driver) => db.Orders.Where(o => o.Status == OrderStatus.AcceptedByStore
         && o.Store.CityId == driver.CityId
         && !o.Deliveries.Any(d => Delivery.InProgress.Contains(d.Status)));

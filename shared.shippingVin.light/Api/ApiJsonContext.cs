@@ -105,6 +105,9 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(RecordCashRemittanceRequest))]
 [JsonSerializable(typeof(DriverMissionsResponse))]
 [JsonSerializable(typeof(MissionDetailResponse))]
+[JsonSerializable(typeof(DeliverMissionRequest))]
+[JsonSerializable(typeof(FailMissionRequest))]
+[JsonSerializable(typeof(PagedResponse<shared.shippingVin.light.Contracts.Customers.AdminCustomerReportItem>))]
 [JsonSerializable(typeof(AdminOrderDetailResponse))]
 [JsonSerializable(typeof(PagedResponse<OrderSummaryResponse>))]
 // Produits

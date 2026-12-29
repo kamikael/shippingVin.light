@@ -11,8 +11,6 @@ namespace api.shippingVin.light.Orders;
 /// </summary>
 public class Delivery : IAuditable
 {
-    public const int FailureReasonMaxLength = 300;
-
     /// <summary>Étapes en cours (pas encore livrée, échouée ni abandonnée).</summary>
     public static readonly DeliveryStatus[] InProgress =
         [DeliveryStatus.Accepted, DeliveryStatus.AtStore, DeliveryStatus.PickedUp, DeliveryStatus.AtCustomer];
@@ -33,13 +31,18 @@ public class Delivery : IAuditable
 
     public bool CashCollected { get; set; }
 
+    /// <summary>« J'ai vérifié la pièce : le client est majeur » (preuve en cas de contrôle, avec DriverId et DeliveredAt).</summary>
     public bool AgeVerified { get; set; }
 
-    public string? FailureReason { get; set; }
+    /// <summary>Pièce présentée au contrôle d'âge.</summary>
+    public IdDocumentType? IdDocument { get; set; }
+
+    public DeliveryFailureReason? FailureReason { get; set; }
 
     public DateTime AcceptedAt { get; set; }
     public DateTime? PickedUpAt { get; set; }
     public DateTime? DeliveredAt { get; set; }
+    public DateTime? FailedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
@@ -55,7 +58,6 @@ public class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
         builder.HasKey(d => new { d.OrderId, d.DriverId });
         builder.Property(d => d.DriverEarning).HasPrecision(10, 0);
         builder.Property(d => d.CashToCollect).HasPrecision(10, 0);
-        builder.Property(d => d.FailureReason).HasMaxLength(Delivery.FailureReasonMaxLength);
         builder.HasIndex(d => d.Status);
         builder.HasIndex(d => new { d.DriverId, d.Status }); // missions en cours / du jour d'un livreur
 

@@ -8,6 +8,7 @@ using api.shippingVin.light.Settings;
 using api.shippingVin.light.Stores;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using shared.shippingVin.light.Contracts.Drivers;
 using shared.shippingVin.light.Contracts.Orders;
 using shared.shippingVin.light.Enums;
 using shared.shippingVin.light.Validation;
@@ -173,12 +174,84 @@ public sealed class OrderService(
     }
 
     /// <summary>
-    /// « Confirmer la remise » par le livreur de la commande (Driver.Id) : livrée. Paiement à la livraison : le paiement en espèces
-    /// est enregistré (réussi) et s'ajoute aux espèces que ce livreur doit reverser. Autre livreur : 404.
+    /// « Confirmer la remise » par le livreur de la commande (Driver.Id) : aucune bouteille sans contrôle d'âge (400 sinon).
+    /// Livrée, livraison livrée, compteur du livreur +1. Paiement à la livraison : espèces encaissées, montant reçu = montant
+    /// à encaisser ; le paiement en espèces est enregistré et s'ajoute à ses espèces à reverser. Autre livreur : 404.
     /// </summary>
-    public Task<Order> ConfirmDeliveryAsync(string reference, Guid driverId, CancellationToken cancellationToken) =>
-        TransitionCoreAsync(reference, _ => OrderStatus.Delivered, null, o => o.CurrentDelivery is { IsInProgress: true } d && d.DriverId == driverId,
-            expectedFrom: OrderStatus.InDelivery, notifyReason: null, cancellationToken);
+    public async Task<Order> ConfirmDeliveryAsync(string reference, Guid driverId, DeliverMissionRequest request, CancellationToken cancellationToken)
+    {
+        if (!request.IdVerified || request.IdDocument is not { } document)
+        {
+            throw ApiException.BadRequest("Vérifiez la pièce d'identité : aucune commande n'est remise sans contrôle d'âge.", "age_not_verified");
+        }
+
+        DateTime deliveredAt = default;
+        var order = await TransitionCoreAsync(reference, _ => OrderStatus.Delivered, null,
+            o => o.CurrentDelivery is { IsInProgress: true } d && d.DriverId == driverId,
+            expectedFrom: OrderStatus.InDelivery, notifyReason: null, cancellationToken,
+            apply: (o, delivery, now) =>
+            {
+                if (OrderStateMachine.CashToCollect(o) is > 0 and var cash)
+                {
+                    if (!request.CashCollected)
+                    {
+                        throw ApiException.BadRequest("Encaissez les espèces avant de confirmer la remise.", "cash_not_collected");
+                    }
+
+                    if (request.AmountReceived != cash)
+                    {
+                        throw ApiException.BadRequest($"Montant reçu différent du montant à encaisser ({cash:0} FCFA).", "cash_amount_mismatch");
+                    }
+                }
+
+                delivery!.AgeVerified = true;
+                delivery.IdDocument = document;
+                deliveredAt = now;
+            });
+        logger.DeliveryConfirmed(reference, driverId, DeliveryOutcomeLabels.Of(document), deliveredAt);
+        return order;
+    }
+
+    /// <summary>
+    /// « Signaler un échec de livraison » (livreur de la mission) : commande échouée, livraison échouée, colis rapporté au
+    /// magasin (stock rendu), livreur libéré. Âge non prouvé ou client mineur : signalement sur le client et, si Mobile Money
+    /// déjà encaissé, paiement « à rembourser ». Autre livreur : 404 ; pas en cours de livraison : 409.
+    /// </summary>
+    public async Task<Order> FailDeliveryAsync(string reference, Guid driverId, DeliveryFailureReason reason, CancellationToken cancellationToken)
+    {
+        var label = DeliveryOutcomeLabels.Of(reason);
+        var ageRelated = DeliveryOutcomeLabels.IsAgeRelated(reason);
+        var refund = false;
+        DateTime failedAt = default;
+        var order = await TransitionCoreAsync(reference, _ => OrderStatus.DeliveryFailed, null,
+            o => o.CurrentDelivery is { IsInProgress: true } d && d.DriverId == driverId,
+            expectedFrom: OrderStatus.InDelivery, notifyReason: $"Livraison impossible : {label}.", cancellationToken,
+            apply: (o, delivery, now) =>
+            {
+                delivery!.FailureReason = reason;
+                failedAt = now;
+                if (!ageRelated)
+                {
+                    return;
+                }
+
+                db.CustomerReports.Add(new Customers.CustomerReport
+                {
+                    ClientId = o.ClientId,
+                    OrderId = o.Id,
+                    Type = CustomerReportType.AgeRefusedAtDelivery,
+                    Comment = $"{label} à la livraison de la commande {o.Reference}.",
+                });
+
+                foreach (var paid in o.Payments.Where(p => p.Status == PaymentStatus.Paid && OrderStateMachine.IsMobileMoney(p.Method)))
+                {
+                    paid.Status = PaymentStatus.RefundPending; // « À rembourser » côté admin (A4)
+                    refund = true;
+                }
+            });
+        logger.DeliveryFailed(reference, driverId, failedAt, label, ageRelated, refund);
+        return order;
+    }
 
     /// <summary>
     /// « J'ai récupéré la commande » (livreur de la mission) : en cours de livraison ; client et magasin prévenus.
@@ -371,7 +444,8 @@ public sealed class OrderService(
         OrderStatus? expectedFrom,
         string? notifyReason,
         CancellationToken cancellationToken,
-        Guid? driverId = null)
+        Guid? driverId = null,
+        Action<Order, Delivery?, DateTime>? apply = null)
     {
         var strategy = db.Database.CreateExecutionStrategy();
         var (order, from) = await strategy.ExecuteAsync(async () =>
@@ -428,8 +502,9 @@ public sealed class OrderService(
                     pickedUp.PickedUpAt = now;
                     break;
                 case OrderStatus.DeliveryFailed when order.CurrentDelivery is { IsInProgress: true } failed:
+                    apply?.Invoke(order, failed, now); // motif, signalement, remboursement
                     failed.Status = DeliveryStatus.Failed;
-                    failed.FailureReason = reason;
+                    failed.FailedAt = now;
                     failed.Driver.IsOnMission = false;
                     break;
                 case OrderStatus.Paid:
@@ -440,6 +515,7 @@ public sealed class OrderService(
                     order.PaidAt ??= now; // paiement à la livraison : encaissé à la remise
                     if (order.CurrentDelivery is { IsInProgress: true } delivery)
                     {
+                        apply?.Invoke(order, delivery, now); // contrôle d'âge et espèces (peut refuser : 400)
                         delivery.Status = DeliveryStatus.Delivered;
                         delivery.DeliveredAt = now;
                         delivery.CashCollected = delivery.CashToCollect is > 0;

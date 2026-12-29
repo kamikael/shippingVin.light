@@ -55,4 +55,14 @@ public interface IDriverSpaceApi
     [Post("/" + ApiRoutes.DriverSpace.PickUp)]
     [Headers("Authorization: Bearer")]
     Task<MissionDetailResponse> PickUpAsync(string reference, CancellationToken cancellationToken = default);
+
+    /// <summary>« Confirmer la remise » : 400 sans contrôle d'âge ; paiement à la livraison : montant reçu = à encaisser.</summary>
+    [Post("/" + ApiRoutes.DriverSpace.Deliver)]
+    [Headers("Authorization: Bearer")]
+    Task<MissionDetailResponse> DeliverAsync(string reference, [Body] DeliverMissionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>« Signaler un échec de livraison » : commande échouée, colis rapporté au magasin.</summary>
+    [Post("/" + ApiRoutes.DriverSpace.Fail)]
+    [Headers("Authorization: Bearer")]
+    Task<MissionDetailResponse> FailAsync(string reference, [Body] FailMissionRequest request, CancellationToken cancellationToken = default);
 }

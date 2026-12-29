@@ -102,6 +102,7 @@ try
     builder.Services.AddScoped<PaymentService>();
     builder.Services.AddScoped<api.shippingVin.light.Drivers.DriverService>();
     builder.Services.AddScoped<api.shippingVin.light.Drivers.MissionService>();
+    builder.Services.AddScoped<api.shippingVin.light.Customers.CustomerReportQueries>();
     builder.Services.AddHostedService<PaymentVerificationWorker>(); // filet de sécurité : toutes les minutes
 
     // ---------- Temps réel (SignalR) ----------

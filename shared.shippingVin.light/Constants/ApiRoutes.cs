@@ -158,13 +158,18 @@ public static class ApiRoutes
 
         /// <summary>« J'ai récupéré la commande ».</summary>
         public const string PickUp = MissionById + "/pickup";
+        /// <summary>« Confirmer la remise » (contrôle d'âge obligatoire).</summary>
         public const string Deliver = MissionById + "/deliver";
+
+        /// <summary>« Signaler un échec de livraison ».</summary>
         public const string Fail = MissionById + "/fail";
         public const string Earnings = Base + "/earnings";
 
         public static string MissionFor(string reference) => $"{Missions}/{reference}";
         public static string AcceptMissionFor(string reference) => $"{Missions}/{reference}/accept";
         public static string PickUpFor(string reference) => $"{Missions}/{reference}/pickup";
+        public static string DeliverFor(string reference) => $"{Missions}/{reference}/deliver";
+        public static string FailFor(string reference) => $"{Missions}/{reference}/fail";
     }
 
     /// <summary>Back office.</summary>
@@ -200,6 +205,9 @@ public static class ApiRoutes
         public const string RefundPayment = Payments + "/{id}/refund";
 
         public const string Customers = Base + "/customers";
+
+        /// <summary>Clients signalés (page A5).</summary>
+        public const string CustomerReports = Customers + "/reports";
         public const string CustomerById = Customers + "/{id}";
         public const string SuspendCustomer = CustomerById + "/suspend";
         public const string ReactivateCustomer = CustomerById + "/reactivate";

@@ -423,6 +423,53 @@ namespace api.shippingVin.light.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("api.shippingVin.light.Customers.CustomerReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsHandled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_handled");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_reports");
+
+                    b.HasIndex("ClientId")
+                        .HasDatabaseName("ix_customer_reports_client_id");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_customer_reports_order_id");
+
+                    b.ToTable("customer_reports", (string)null);
+                });
+
             modelBuilder.Entity("api.shippingVin.light.Data.Identity.AppRole", b =>
                 {
                     b.Property<Guid>("Id")
@@ -876,10 +923,17 @@ namespace api.shippingVin.light.Data.Migrations
                         .HasColumnType("numeric(10,0)")
                         .HasColumnName("driver_earning");
 
-                    b.Property<string>("FailureReason")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
+                    b.Property<DateTime?>("FailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failed_at");
+
+                    b.Property<int?>("FailureReason")
+                        .HasColumnType("integer")
                         .HasColumnName("failure_reason");
+
+                    b.Property<int?>("IdDocument")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_document");
 
                     b.Property<DateTime?>("PickedUpAt")
                         .HasColumnType("timestamp with time zone")
@@ -1653,6 +1707,26 @@ namespace api.shippingVin.light.Data.Migrations
                         .HasConstraintName("fk_refresh_tokens_users_user_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("api.shippingVin.light.Customers.CustomerReport", b =>
+                {
+                    b.HasOne("api.shippingVin.light.Data.Identity.AppUser", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_reports_users_client_id");
+
+                    b.HasOne("api.shippingVin.light.Orders.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_reports_orders_order_id");
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Order");
                 });
 
             modelBuilder.Entity("api.shippingVin.light.Data.Identity.AppUser", b =>

@@ -44,6 +44,15 @@ public static partial class BusinessEvents
         Message = "Événement métier : commande {CommandeId} : paiement {Avant} → {Apres}")]
     public static partial void OrderPaymentMethodChanged(this ILogger logger, string commandeId, string avant, string apres);
 
+    /// <summary>Preuve du contrôle d'âge en cas de contrôle : qui a remis, quand (horodatage du journal) et quelle pièce.</summary>
+    [LoggerMessage(EventId = 2007, EventName = "RemiseConfirmee", Level = LogLevel.Information,
+        Message = "Événement métier : commande {CommandeId} remise par le livreur {LivreurId}, âge vérifié sur {Piece} à {RemiseLe:o}")]
+    public static partial void DeliveryConfirmed(this ILogger logger, string commandeId, Guid livreurId, string piece, DateTime remiseLe);
+
+    [LoggerMessage(EventId = 2008, EventName = "LivraisonEchouee", Level = LogLevel.Information,
+        Message = "Événement métier : commande {CommandeId} non livrée par le livreur {LivreurId} à {EchecLe:o}. Motif : {Motif}. Signalement : {Signalement}, remboursement : {Remboursement}")]
+    public static partial void DeliveryFailed(this ILogger logger, string commandeId, Guid livreurId, DateTime echecLe, string motif, bool signalement, bool remboursement);
+
     // ---------- Paiements (3xxx) : à appeler par le module Paiements ----------
 
     [LoggerMessage(EventId = 3001, EventName = "PaiementRecu", Level = LogLevel.Information,

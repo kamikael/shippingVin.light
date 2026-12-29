@@ -20,9 +20,10 @@ public static class OrderStateMachine
     /// <summary>États avant paiement : le client peut encore annuler, le système faire expirer.</summary>
     private static readonly OrderStatus[] BeforePayment = [OrderStatus.Placed, OrderStatus.AcceptedByStore, OrderStatus.AwaitingPayment];
 
-    /// <summary>Retour du stock réservé : la commande ne sera jamais préparée.</summary>
+    /// <summary>Retour du stock réservé : la commande ne sera jamais préparée (ou le colis revient au magasin).</summary>
     public static bool ReleasesStock(OrderStatus status) =>
-        status is OrderStatus.RejectedByStore or OrderStatus.Cancelled or OrderStatus.Expired;
+        status is OrderStatus.RejectedByStore or OrderStatus.Cancelled or OrderStatus.Expired
+            or OrderStatus.DeliveryFailed; // échec de livraison : colis rapporté au magasin
 
     public static bool IsFinal(OrderStatus status) => AllowedTargets(status, PaymentMethod.MtnMobileMoney).Count == 0
         && AllowedTargets(status, PaymentMethod.CashOnDelivery).Count == 0;

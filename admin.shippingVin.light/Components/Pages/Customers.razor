@@ -1,7 +1,103 @@
 @page "/clients"
+@implements IDisposable
+@using shared.shippingVin.light.Contracts.Customers
+@inject IAdminCustomersApi CustomersApi
+@inject admin.shippingVin.light.Realtime.AdminRealtime Realtime
 
 <PageTitle>Clients · BOIT EXPRESS</PageTitle>
 
-<PageHeader Title="Clients" Subtitle="Comptes clients." />
+<PageHeader Title="Clients" Subtitle="@Subtitle" />
 
-<ComingSoon />
+<PagedTable @ref="_table" TItem="AdminCustomerReportItem" Load="LoadAsync" EmptyText="Aucun client signalé.">
+    <Header>
+        <MudTh>Client</MudTh>
+        <MudTh>Téléphone</MudTh>
+        <MudTh>Ville</MudTh>
+        <MudTh>Signalement</MudTh>
+        <MudTh>Commande</MudTh>
+        <MudTh>Date</MudTh>
+    </Header>
+    <Row>
+        <MudTd DataLabel="Client">
+            <div class="be-store-cell">
+                <span class="be-avatar" aria-hidden="true">@AdminFormats.Initials(context.ClientName)</span>
+                <span class="be-store-cell__text">
+                    <span class="be-store-cell__name">@DriverLabels.ShortName(context.ClientName)</span>
+                    <span class="be-store-cell__meta">@CustomerLabels.Since(context.ClientSince)</span>
+                </span>
+            </div>
+        </MudTd>
+        <MudTd DataLabel="Téléphone">@DriverLabels.Phone(context.ClientPhone)</MudTd>
+        <MudTd DataLabel="Ville">@(context.CityName ?? "—")</MudTd>
+        <MudTd DataLabel="Signalement">
+            <StatusBadge Label="@CustomerLabels.Report(context.Type)" Tone="BadgeTone.Danger" />
+            @if (context.Comment is { } comment)
+            {
+                <div class="be-store-cell__meta">@comment</div>
+            }
+        </MudTd>
+        <MudTd DataLabel="Commande">@(context.OrderReference ?? "—")</MudTd>
+        <MudTd DataLabel="Date">@AdminFormats.DateAndTime(context.CreatedAt)</MudTd>
+    </Row>
+</PagedTable>
+
+<p class="be-store-cell__meta" style="margin-top:12px">
+    Un livreur qui refuse une remise pour âge non prouvé crée automatiquement un signalement sur le client.
+</p>
+
+@code {
+    private PagedTable<AdminCustomerReportItem>? _table;
+    private int? _total;
+    private int _reloadPending;
+
+    /// <summary>« 2 clients signalés ».</summary>
+    private string Subtitle => _total switch
+    {
+        null => "Clients signalés.",
+        0 => "Aucun client signalé",
+        1 => "1 client signalé",
+        var n => $"{n} clients signalés",
+    };
+
+    protected override void OnInitialized()
+    {
+        // En direct : un échec de livraison pour âge change le statut de la commande (groupe admins).
+        Realtime.Client.StatusChanged += OnLiveChange;
+        Realtime.Client.Reconnected += OnLiveChange;
+    }
+
+    private async Task<PagedResponse<AdminCustomerReportItem>> LoadAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var response = await CustomersApi.GetReportsAsync(page, pageSize, cancellationToken);
+        _total = response.TotalCount;
+        StateHasChanged(); // sous-titre
+        return response;
+    }
+
+    private void OnLiveChange(object? sender, object e) => _ = InvokeAsync(ReloadLiveAsync);
+
+    private async Task ReloadLiveAsync()
+    {
+        if (Interlocked.Exchange(ref _reloadPending, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(300);
+            Interlocked.Exchange(ref _reloadPending, 0);
+            await (_table?.ReloadAsync() ?? Task.CompletedTask);
+        }
+        catch (Exception)
+        {
+            Interlocked.Exchange(ref _reloadPending, 0); // page fermée pendant le rechargement
+        }
+    }
+
+    public void Dispose()
+    {
+        Realtime.Client.StatusChanged -= OnLiveChange;
+        Realtime.Client.Reconnected -= OnLiveChange;
+    }
+}

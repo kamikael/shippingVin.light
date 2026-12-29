@@ -163,7 +163,7 @@ public class OrderStateMachineTests
     [InlineData(OrderStatus.Cancelled, true)]
     [InlineData(OrderStatus.Expired, true)]
     [InlineData(OrderStatus.Delivered, false)]
-    [InlineData(OrderStatus.DeliveryFailed, false)]
+    [InlineData(OrderStatus.DeliveryFailed, true)] // colis rapporté au magasin
     [InlineData(OrderStatus.Preparing, false)]
     public void Stock_is_released_only_when_the_order_will_never_be_prepared(OrderStatus status, bool releases)
     {

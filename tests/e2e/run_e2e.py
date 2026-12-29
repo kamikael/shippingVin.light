@@ -71,7 +71,9 @@ try:
     subprocess.run(['dotnet', 'build', API_PROJECT, '-o', os.path.join(work, 'api'), f'-p:IntermediateOutputPath={work}/obj/'],
                    check=True, stdout=subprocess.DEVNULL)
 
-    env = dict(os.environ, ASPNETCORE_ENVIRONMENT='Development', ConnectionStrings__Sqlite=f'Data Source={db_path}')
+    # Admin de test (page A5) : même mot de passe que le jeu de démo, lu dans les secrets (jamais dans le code).
+    env = dict(os.environ, ASPNETCORE_ENVIRONMENT='Development', ConnectionStrings__Sqlite=f'Data Source={db_path}',
+               SeedAdmin__Email='admin@e2e.local', SeedAdmin__Password=keys['DemoData:Password'])
     hash_key = keys['NotchPay:WebhookHash'] if REAL else 'hsk_test_e2e'
     if not REAL:
         env.update(NotchPay__PublicKey='pk_test_stub', NotchPay__WebhookHash=hash_key, NotchPay__BaseUrl=f'http://127.0.0.1:{STUB_PORT}')
