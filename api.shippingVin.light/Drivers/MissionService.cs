@@ -99,7 +99,7 @@ public sealed class MissionService(AppDbContext db, OrderService orders, TimePro
     }
 
     private IQueryable<Order> WithDetails(IQueryable<Order> orders) => orders.AsNoTracking()
-        .Include(o => o.Lines)
+        .Include(o => o.Lines).ThenInclude(l => l.Product)
         .Include(o => o.Store)
         .Include(o => o.Client)
         .Include(o => o.Deliveries)
@@ -130,7 +130,10 @@ public sealed class MissionService(AppDbContext db, OrderService orders, TimePro
             IsPaid: OrderStateMachine.IsMobileMoney(o.PaymentMethod) && o.PaidAt is not null,
             o.PaymentMethod,
             DriverEarning: mine?.DriverEarning ?? o.DeliveryFee,
-            mine?.AcceptedAt);
+            mine?.AcceptedAt,
+            ReadyBy: o.ReadyAt
+                ?? (DeliveryEstimate.PreparationStart(o.PaymentMethod, o.PaidAt, o.DriverAcceptedAt) ?? o.StoreAcceptedAt)
+                    ?.AddMinutes(o.Store.AveragePreparationMinutes));
     }
 
     private static MissionDetailResponse Detail(Order o, Driver driver)
@@ -143,11 +146,18 @@ public sealed class MissionService(AppDbContext db, OrderService orders, TimePro
             o.Store.PhoneNumber,
             o.Store.Latitude,
             o.Store.Longitude,
-            accepted ? o.Client.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() : null,
+            accepted ? ShortName(o.Client.FullName) : null,
             accepted ? o.DeliveryPhone : null,
             accepted ? o.DeliveryLatitude : null,
             accepted ? o.DeliveryLongitude : null,
             o.DeliveryLandmark,
-            o.Lines.OrderBy(l => l.ProductName).Select(l => new MissionLineResponse(l.ProductName, l.Quantity)).ToList());
+            o.Lines.OrderBy(l => l.ProductName).Select(l => new MissionLineResponse(l.ProductName, l.Quantity, l.Product.VolumeCl)).ToList());
+    }
+
+    /// <summary>« Aïcha Ngono » → « Aïcha N. ».</summary>
+    public static string ShortName(string fullName)
+    {
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length < 2 ? fullName.Trim() : $"{parts[0]} {char.ToUpperInvariant(parts[^1][0])}.";
     }
 }

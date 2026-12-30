@@ -20,7 +20,12 @@
 		<intent>
 			<action android:name="android.media.action.IMAGE_CAPTURE" />
 		</intent>
-		<!-- « Appeler le magasin » (suivi de commande) -->
+		<!-- « Naviguer » (livreur) : itinéraire dans Google Maps, ou le navigateur s'il n'est pas installé -->
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="https" />
+		</intent>
+		<!-- « Appeler le magasin » (suivi de commande), « Appeler » le magasin ou le client (livreur) -->
 		<intent>
 			<action android:name="android.intent.action.DIAL" />
 			<data android:scheme="tel" />

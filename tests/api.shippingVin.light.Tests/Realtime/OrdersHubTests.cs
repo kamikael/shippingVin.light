@@ -163,6 +163,35 @@ public sealed class OrdersHubTests : IAsyncLifetime
         Assert.Equal(OrderStatus.Expired, received.Status); // groupe de la commande rejoint à nouveau
     }
 
+    [Fact]
+    public async Task A_mission_taken_disappears_for_the_other_drivers_within_five_seconds()
+    {
+        var other = Guid.NewGuid();
+        var stranger = Guid.NewGuid(); // livreur d'une autre ville (pas dans la liste calculée par OrderService)
+        var (otherClient, _) = await ConnectAsync(other, AppRoles.Driver);
+        var (strangerClient, _) = await ConnectAsync(stranger, AppRoles.Driver);
+        var withdrawn = new ConcurrentQueue<MissionWithdrawnEvent>();
+        var strangerWithdrawn = new ConcurrentQueue<MissionWithdrawnEvent>();
+        otherClient.MissionWithdrawn += (_, e) => withdrawn.Enqueue(e);
+        strangerClient.MissionWithdrawn += (_, e) => strangerWithdrawn.Enqueue(e);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _orderA.Status = OrderStatus.AwaitingPayment; // un livreur vient d'accepter
+        var notifier = new SignalROrderNotifier(_server!.Services.GetRequiredService<IHubContext<OrdersHub>>(), NullLogger<SignalROrderNotifier>.Instance);
+        await notifier.NotifyAsync(new OrderChange(_orderA, OrderStatus.AcceptedByStore, null, _orderA.StoreId, "Cave test", "Akwa",
+            CityConfiguration.DoualaId, DateTime.UtcNow, MissionDriverUserIds: [other]), default);
+
+        while (withdrawn.IsEmpty && clock.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.True(withdrawn.TryDequeue(out var e), "mission non retirée en 5 s");
+        Assert.Equal(_orderA.Reference, e.Reference);
+        await Task.Delay(Quiet);
+        Assert.Empty(strangerWithdrawn);
+    }
+
     // ---------- Outils ----------
 
     private async Task<(OrderHubClient Client, ConcurrentQueue<OrderStatusChangedEvent> Received)> ConnectAsync(Guid userId, string role = AppRoles.Client)

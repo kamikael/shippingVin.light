@@ -27,6 +27,7 @@ public static class ApiServiceCollectionExtensions
         services.AddApi<IStoreOrdersApi>();
         services.AddApi<IOrdersApi>();
         services.AddApi<IPaymentsApi>();
+        services.AddApi<IDriverSpaceApi>();
         services.AddApi<IFilesApi>();
         return services;
     }

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- « Mission BX-1042 » : étape 1 sur 3 « Récupérer au magasin », étape 2 « Livrer au client » (Naviguer : Google Maps,
+     Appeler), contenu, ligne de paiement ; bouton du bas : Accepter / J'ai récupéré la commande / Je suis chez le client. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Driver.MissionPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Driver"
+    x:DataType="vm:MissionViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="{Binding Title}">
+
+    <ContentPage.Resources>
+        <toolkit:InvertedBoolConverter x:Key="Not" />
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+        <toolkit:BoolToObjectConverter x:Key="ActiveStroke" TrueObject="{StaticResource Gold500}" FalseObject="{StaticResource Silver200}" />
+        <toolkit:BoolToObjectConverter x:Key="ActiveFill" TrueObject="{StaticResource Cream100}" FalseObject="{StaticResource White}" />
+        <toolkit:BoolToObjectConverter x:Key="SettledColor" TrueObject="{StaticResource Success}" FalseObject="{StaticResource Wine700}" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="16,12,16,16" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <controls:BackButton BackgroundColor="{StaticResource Cream100}" CornerRadius="22" Margin="0" />
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                <Label Text="{Binding Title}" Style="{StaticResource H3}" FontSize="19" />
+                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="12" />
+            </VerticalStackLayout>
+        </Grid>
+
+        <!-- Étapes 1, 2, 3 -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+            <BoxView HeightRequest="5" CornerRadius="3" Color="{Binding ReachedStore, Converter={StaticResource ActiveStroke}}" />
+            <BoxView Grid.Column="1" HeightRequest="5" CornerRadius="3" Color="{Binding ReachedClient, Converter={StaticResource ActiveStroke}}" />
+            <BoxView Grid.Column="2" HeightRequest="5" CornerRadius="3" Color="{Binding ReachedHandover, Converter={StaticResource ActiveStroke}}" />
+        </Grid>
+
+        <ScrollView Grid.Row="2">
+            <VerticalStackLayout Spacing="12">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding HasError}">
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" />
+                    <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" Command="{Binding RetryCommand}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding IsLoaded}">
+                    <!-- 1 · Récupérer au magasin -->
+                    <Border Padding="16,14" StrokeShape="RoundRectangle 14"
+                            Stroke="{Binding IsStoreStep, Converter={StaticResource ActiveStroke}}"
+                            StrokeThickness="2"
+                            BackgroundColor="{Binding IsStoreStep, Converter={StaticResource ActiveFill}}">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="1 · Récupérer au magasin" Style="{StaticResource Overline}" />
+                            <Label Text="{Binding StoreName}" Style="{StaticResource H3}" FontSize="17" />
+                            <Label Text="{Binding StoreLine}" Style="{StaticResource Muted}" FontSize="14" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,6,0,0">
+                                <Button Style="{StaticResource SecondaryButton}" Text="Naviguer" ImageSource="ic_navigate.png" ContentLayout="Left,8"
+                                        Command="{Binding NavigateStoreCommand}" />
+                                <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Text="Appeler" ImageSource="ic_phone.png" ContentLayout="Left,8"
+                                        Command="{Binding CallStoreCommand}" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- 2 · Livrer au client -->
+                    <Border Padding="16,14" StrokeShape="RoundRectangle 14"
+                            Stroke="{Binding IsClientStep, Converter={StaticResource ActiveStroke}}"
+                            StrokeThickness="2"
+                            BackgroundColor="{Binding IsClientStep, Converter={StaticResource ActiveFill}}">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="2 · Livrer au client" Style="{StaticResource Overline}" />
+                            <Label Text="{Binding ClientName}" Style="{StaticResource H3}" FontSize="17" />
+                            <Label Text="{Binding ClientAddress}" Style="{StaticResource Muted}" FontSize="14" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,6,0,0">
+                                <Button Style="{StaticResource SecondaryButton}" Text="Naviguer" ImageSource="ic_navigate.png" ContentLayout="Left,8"
+                                        Command="{Binding NavigateClientCommand}" IsEnabled="{Binding CanNavigateClient}" />
+                                <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Text="Appeler" ImageSource="ic_phone.png" ContentLayout="Left,8"
+                                        Command="{Binding CallClientCommand}" IsEnabled="{Binding CanCallClient}" />
+                            </Grid>
+                            <Label Text="{Binding ClientHint}" FontSize="13" TextColor="{StaticResource Wine700}"
+                                   IsVisible="{Binding ClientHint, Converter={StaticResource IsNotNull}}" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Contenu et paiement -->
+                    <Border Style="{StaticResource Card}" Padding="16,14">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Contenu" Style="{StaticResource Overline}" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="6">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MissionLineItem">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <Label Text="{Binding Title}" FontSize="15" />
+                                            <Label Grid.Column="1" Text="{Binding Volume}" Style="{StaticResource Muted}" FontSize="14" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Label Text="{Binding PaymentLine}" FontFamily="MontserratBold" FontSize="14" Margin="0,4,0,0"
+                                   TextColor="{Binding IsSettled, Converter={StaticResource SettledColor}}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button Grid.Row="3" Text="{Binding MainAction}" Command="{Binding MainActionCommand}"
+                IsVisible="{Binding MainAction, Converter={StaticResource IsNotNull}}" IsEnabled="{Binding IsNotBusy}" />
+    </Grid>
+</ContentPage>

@@ -157,6 +157,22 @@ public sealed class DriverServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Accepting_withdraws_the_mission_from_the_other_available_drivers()
+    {
+        var paul = await DriverAsync("Paul");
+        var jean = await DriverAsync("Jean");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+
+        await Missions().AcceptAsync(paul.UserId, order.Reference, default);
+
+        var change = _notifier.Changes.Last(); // diffusée par SignalR : « mission retirée » chez ces livreurs
+        Assert.Equal(OrderStatus.AcceptedByStore, change.Previous);
+        Assert.Contains(jean.UserId, change.MissionDriverUserIds!);
+        Assert.Empty((await Missions().ListAsync(jean.UserId, default)).Offered);
+    }
+
+    [Fact]
     public async Task A_driver_of_another_city_does_not_see_the_mission()
     {
         var douala = await DriverAsync("Douala");
@@ -187,7 +203,10 @@ public sealed class DriverServiceTests : IDisposable
         var accepted = await Missions().AcceptAsync(driver.UserId, order.Reference, default);
         Assert.Equal(MissionState.Current, accepted.Mission.State);
         Assert.Equal("+237690000099", accepted.ClientPhone);
-        Assert.Equal("Client", accepted.ClientFirstName);
+        Assert.Equal("Client", accepted.ClientName);
+        Assert.Equal(("Rosé", 1, (int?)75), (accepted.Lines[0].ProductName, accepted.Lines[0].Quantity, accepted.Lines[0].VolumeCl)); // « 75 cl »
+        Assert.Equal("Aïcha N.", MissionService.ShortName("Aïcha  Ngono"));
+        Assert.Equal(OpenNow.UtcDateTime.AddMinutes(15), offered.Mission.ReadyBy); // « prête à » : accord du magasin + 15 min
         Assert.Single((await Missions().ListAsync(driver.UserId, default)).Current);
 
         var pickedUp = await Missions().PickUpAsync(driver.UserId, order.Reference, default);
@@ -537,7 +556,7 @@ public sealed class DriverServiceTests : IDisposable
         await _db.SaveChangesAsync();
         var product = new Product
         {
-            StoreId = store.Id, CategoryId = await _db.Categories.Select(c => c.Id).FirstAsync(), Name = "Rosé", Price = 8_000, Stock = 10, IsActive = true,
+            StoreId = store.Id, CategoryId = await _db.Categories.Select(c => c.Id).FirstAsync(), Name = "Rosé", Price = 8_000, Stock = 10, IsActive = true, VolumeCl = 75,
         };
         _db.Products.Add(product);
         await _db.SaveChangesAsync();

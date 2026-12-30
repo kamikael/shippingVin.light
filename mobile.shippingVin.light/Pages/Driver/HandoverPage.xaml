@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- « Remise au client » (étape 3 sur 3) : contrôle d'âge obligatoire (pièce présentée, « le client est majeur »),
+     espèces encaissées (paiement à la livraison), Confirmer la remise ; « Impossible de livrer ? » : motif et échec. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Driver.HandoverPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:controls="clr-namespace:mobile.shippingVin.light.Controls"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Driver"
+    x:DataType="vm:HandoverViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="Remise au client">
+
+    <ContentPage.Resources>
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*" Padding="16,12,16,16" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <controls:BackButton BackgroundColor="{StaticResource Cream100}" CornerRadius="22" Margin="0" />
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                <Label Text="Remise au client" Style="{StaticResource H3}" FontSize="19" />
+                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="12" />
+            </VerticalStackLayout>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+            <BoxView HeightRequest="5" CornerRadius="3" Color="{StaticResource Gold500}" />
+            <BoxView Grid.Column="1" HeightRequest="5" CornerRadius="3" Color="{StaticResource Gold500}" />
+            <BoxView Grid.Column="2" HeightRequest="5" CornerRadius="3" Color="{StaticResource Gold500}" />
+        </Grid>
+
+        <ScrollView Grid.Row="2">
+            <VerticalStackLayout Spacing="14">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding HasError}">
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" />
+                    <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" Command="{Binding RetryCommand}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="14" IsVisible="{Binding IsLoaded}">
+                    <!-- Contrôle d'âge obligatoire -->
+                    <Border Style="{StaticResource CardDark}" Padding="16,14">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Image Source="ic_id_card.png" WidthRequest="26" HeightRequest="26" VerticalOptions="Start" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Contrôle d'âge obligatoire" FontFamily="MontserratExtraBold" FontSize="16" TextColor="{StaticResource Gold300}" />
+                                <Label Text="Demandez une pièce d'identité et vérifiez la date de naissance avant de remettre la commande."
+                                       FontSize="13" TextColor="{StaticResource White}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Padding="16,14">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Pièce présentée" Style="{StaticResource BodyStrong}" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Documents}" Spacing="2">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DocumentChoice">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                            <Grid.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding SelectDocumentCommand, Source={RelativeSource AncestorType={x:Type vm:HandoverViewModel}}, x:DataType=vm:HandoverViewModel}"
+                                                                      CommandParameter="{Binding .}" />
+                                            </Grid.GestureRecognizers>
+                                            <RadioButton IsChecked="{Binding IsSelected}" InputTransparent="True" VerticalOptions="Center" GroupName="document" />
+                                            <Label Grid.Column="1" Text="{Binding Label}" FontSize="15" VerticalOptions="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,4,0,0">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding ToggleAgeCommand}" />
+                                </Grid.GestureRecognizers>
+                                <CheckBox IsChecked="{Binding AgeChecked}" InputTransparent="True" Color="{StaticResource Success}" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="J'ai vérifié la pièce : le client est majeur." Style="{StaticResource BodyStrong}" FontSize="14" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsCash}">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding ToggleCashCommand}" />
+                                </Grid.GestureRecognizers>
+                                <CheckBox IsChecked="{Binding CashCollected}" InputTransparent="True" Color="{StaticResource Success}" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding CashText}" Style="{StaticResource BodyStrong}" FontSize="14" VerticalOptions="Center" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Button Text="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" IsEnabled="{Binding CanConfirm}" />
+
+                    <BoxView HeightRequest="1" Color="{StaticResource Silver200}" Margin="0,4" />
+
+                    <!-- Impossible de livrer ? -->
+                    <Label Text="Impossible de livrer ?" Style="{StaticResource H3}" FontSize="17" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Failures}" Spacing="2">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FailureChoice">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding SelectFailureCommand, Source={RelativeSource AncestorType={x:Type vm:HandoverViewModel}}, x:DataType=vm:HandoverViewModel}"
+                                                              CommandParameter="{Binding .}" />
+                                    </Grid.GestureRecognizers>
+                                    <RadioButton IsChecked="{Binding IsSelected}" InputTransparent="True" VerticalOptions="Center" GroupName="failure" />
+                                    <Label Grid.Column="1" Text="{Binding Label}" FontSize="15" VerticalOptions="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Style="{StaticResource ErrorText}" Text="{Binding FailureError}" IsVisible="{Binding FailureError, Converter={StaticResource IsNotNull}}" />
+                    <Button Style="{StaticResource DangerButton}" Text="Signaler un échec de livraison" ImageSource="ic_warning.png" ContentLayout="Left,8"
+                            Command="{Binding FailCommand}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

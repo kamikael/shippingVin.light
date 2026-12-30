@@ -26,6 +26,12 @@ public sealed class OrderUpdates(AuthSession session, ILoggerFactory loggers) : 
     /// <summary>Nouvelle commande à accepter (magasin).</summary>
     public event EventHandler<NewOrderEvent>? NewOrder;
 
+    /// <summary>Mission proposée aux livreurs disponibles de la ville.</summary>
+    public event EventHandler<MissionOfferedEvent>? MissionOffered;
+
+    /// <summary>Mission prise par un autre livreur, expirée ou annulée : à retirer de la liste.</summary>
+    public event EventHandler<MissionWithdrawnEvent>? MissionWithdrawn;
+
     /// <summary>Connecté au temps réel (« En direct »).</summary>
     public bool IsConnected => _client?.IsConnected == true;
 
@@ -76,6 +82,8 @@ public sealed class OrderUpdates(AuthSession session, ILoggerFactory loggers) : 
             client.StatusChanged += (_, e) => MainThread.BeginInvokeOnMainThread(() => StatusChanged?.Invoke(this, e));
             client.PaymentChanged += (_, e) => MainThread.BeginInvokeOnMainThread(() => PaymentChanged?.Invoke(this, e));
             client.NewOrder += (_, e) => MainThread.BeginInvokeOnMainThread(() => NewOrder?.Invoke(this, e));
+            client.MissionOffered += (_, e) => MainThread.BeginInvokeOnMainThread(() => MissionOffered?.Invoke(this, e));
+            client.MissionWithdrawn += (_, e) => MainThread.BeginInvokeOnMainThread(() => MissionWithdrawn?.Invoke(this, e));
             client.Reconnected += (_, _) => MainThread.BeginInvokeOnMainThread(() => Reconnected?.Invoke(this, EventArgs.Empty));
             return _client = client;
         }

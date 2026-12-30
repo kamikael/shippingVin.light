@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- « Missions disponibles » : « Livreur · Douala », « Bonjour Paul », interrupteur de disponibilité, tuiles du jour,
+     missions proposées (Détails, Accepter la mission), en direct. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Driver.DriverMissionsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Driver"
+    x:DataType="vm:DriverMissionsViewModel"
+    Shell.NavBarIsVisible="False"
+    Title="Missions">
+
+    <ContentPage.Resources>
+        <toolkit:InvertedBoolConverter x:Key="Not" />
+        <toolkit:IsNotNullConverter x:Key="IsNotNull" />
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,24" Spacing="14">
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+            <VerticalStackLayout Spacing="10" IsVisible="{Binding HasError}">
+                <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" />
+                <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" Command="{Binding RetryCommand}" HorizontalOptions="Start" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="14" IsVisible="{Binding IsLoaded}">
+                <!-- En-tête : ville, bonjour, disponibilité -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <VerticalStackLayout VerticalOptions="Center">
+                        <Label Text="{Binding CityLine}" Style="{StaticResource Caption}" FontSize="13" />
+                        <Label Text="{Binding Hello}" Style="{StaticResource H2}" />
+                    </VerticalStackLayout>
+                    <Border Grid.Column="1" Padding="14,4,6,4" StrokeShape="RoundRectangle 999" StrokeThickness="0"
+                            BackgroundColor="{StaticResource Silver200}" VerticalOptions="Center" IsVisible="{Binding IsActive}">
+                        <HorizontalStackLayout Spacing="4">
+                            <Label Text="{Binding AvailabilityLabel}" Style="{StaticResource BodyStrong}" FontSize="13" VerticalOptions="Center" />
+                            <Switch IsToggled="{Binding IsAvailable}" OnColor="{StaticResource Success}" ThumbColor="{StaticResource White}" />
+                        </HorizontalStackLayout>
+                    </Border>
+                </Grid>
+
+                <Border Style="{StaticResource CardCream}" Padding="14,12" IsVisible="{Binding AccountMessage, Converter={StaticResource IsNotNull}}">
+                    <Label Text="{Binding AccountMessage}" FontSize="14" />
+                </Border>
+
+                <!-- Tuiles du jour -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Border Style="{StaticResource CardCream}" Padding="14,12">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Livrées aujourd'hui" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding DeliveredToday}" FontFamily="MontserratExtraBold" FontSize="22" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource CardCream}" Padding="14,12">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Espèces à reverser" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding CashToRemit}" FontFamily="MontserratExtraBold" FontSize="22" TextColor="{StaticResource Wine700}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                <!-- Missions proposées -->
+                <Label Text="{Binding OfferedTitle}" Style="{StaticResource H3}" Margin="0,4,0,0" IsVisible="{Binding IsActive}" />
+                <Label Text="{Binding EmptyText}" Style="{StaticResource Muted}" IsVisible="{Binding EmptyText, Converter={StaticResource IsNotNull}}" />
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Offered}" Spacing="12">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MissionCard">
+                            <Border Padding="16,14" StrokeShape="RoundRectangle 14" Stroke="{StaticResource Gold500}" StrokeThickness="2" BackgroundColor="{StaticResource White}">
+                                <VerticalStackLayout Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label Text="{Binding Reference}" FontFamily="MontserratExtraBold" FontSize="16" VerticalOptions="Center" />
+                                        <Grid Grid.Column="1">
+                                            <Border Style="{StaticResource BadgeSuccess}" IsVisible="{Binding IsPaid}">
+                                                <Label Text="{Binding Badge}" Style="{StaticResource BadgeTextOnDark}" />
+                                            </Border>
+                                            <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource Wine700}" IsVisible="{Binding IsCash}">
+                                                <Label Text="{Binding Badge}" Style="{StaticResource BadgeTextOnDark}" />
+                                            </Border>
+                                            <Border Style="{StaticResource BadgeNeutral}" BackgroundColor="{StaticResource Cream100}" IsVisible="{Binding IsPending}">
+                                                <Label Text="{Binding Badge}" Style="{StaticResource BadgeText}" />
+                                            </Border>
+                                        </Grid>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Image Source="ic_home_store.png" WidthRequest="18" HeightRequest="18" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" FontSize="14" VerticalOptions="Center">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="{Binding StoreLine}" />
+                                                    <Span Text=" " />
+                                                    <Span Text="{Binding Ready}" TextColor="{StaticResource TextMuted}" FontSize="12" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Image Source="ic_pin.png" WidthRequest="18" HeightRequest="18" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" FontSize="14" VerticalOptions="Center">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="{Binding ClientArea}" />
+                                                    <Span Text=" " />
+                                                    <Span Text="{Binding Items}" TextColor="{StaticResource TextMuted}" FontSize="12" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,4,0,0">
+                                        <Button Style="{StaticResource SecondaryButton}" Text="Détails"
+                                                Command="{Binding DetailsCommand, Source={RelativeSource AncestorType={x:Type vm:DriverMissionsViewModel}}, x:DataType=vm:DriverMissionsViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="1" Text="Accepter la mission"
+                                                Command="{Binding AcceptCommand, Source={RelativeSource AncestorType={x:Type vm:DriverMissionsViewModel}}, x:DataType=vm:DriverMissionsViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

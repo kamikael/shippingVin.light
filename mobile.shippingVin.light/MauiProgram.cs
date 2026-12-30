@@ -114,6 +114,16 @@ public static class MauiProgram
         // Espace magasin : accueil, commandes, détail ; son et vibration à chaque nouvelle commande
         services.AddSingleton<mobile.shippingVin.light.Services.Orders.NewOrderAlert>();
         services.AddSingleton<ISignOutCleanup>(sp => sp.GetRequiredService<mobile.shippingVin.light.Services.Orders.NewOrderAlert>());
+        services.AddTransient<mobile.shippingVin.light.Pages.Driver.DriverMissionsPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Driver.DriverMissionsViewModel>();
+        services.AddTransient<mobile.shippingVin.light.Pages.Driver.DriverCurrentPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Driver.DriverCurrentViewModel>();
+        services.AddTransient<mobile.shippingVin.light.Pages.Driver.DriverHistoryPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Driver.DriverHistoryViewModel>();
+        services.AddTransient<mobile.shippingVin.light.Pages.Driver.MissionPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Driver.MissionViewModel>();
+        services.AddTransient<mobile.shippingVin.light.Pages.Driver.HandoverPage>();
+        services.AddTransient<mobile.shippingVin.light.ViewModels.Driver.HandoverViewModel>();
         services.AddTransient<mobile.shippingVin.light.Pages.StoreOrders.StoreHomePage>();
         services.AddTransient<mobile.shippingVin.light.ViewModels.StoreOrders.StoreHomeViewModel>();
         services.AddTransient<mobile.shippingVin.light.Pages.StoreOrders.StoreOrdersPage>();

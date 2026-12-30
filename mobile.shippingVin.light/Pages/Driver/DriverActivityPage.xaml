@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Onglets « En cours » (missions acceptées) et « Historique » (livraisons du jour) : une carte par mission. -->
+<ContentPage
+    x:Class="mobile.shippingVin.light.Pages.Driver.DriverActivityPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Driver"
+    x:DataType="vm:DriverActivityViewModel"
+    Shell.NavBarIsVisible="False">
+
+    <ContentPage.Resources>
+        <toolkit:InvertedBoolConverter x:Key="Not" />
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,24" Spacing="14">
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+            <VerticalStackLayout Spacing="10" IsVisible="{Binding HasError}">
+                <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" />
+                <Button Style="{StaticResource SecondaryButton}" Text="Réessayer" Command="{Binding RetryCommand}" HorizontalOptions="Start" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding IsLoaded}">
+                <Label Text="{Binding Title}" Style="{StaticResource H2}" />
+                <Label x:Name="EmptyLabel" Style="{StaticResource Muted}" IsVisible="{Binding IsEmpty}" />
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Missions}" Spacing="12">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MissionCard">
+                            <Border Style="{StaticResource Card}" Padding="16,14">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:DriverActivityViewModel}}, x:DataType=vm:DriverActivityViewModel}"
+                                                          CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label Text="{Binding Reference}" FontFamily="MontserratExtraBold" FontSize="16" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding Outcome}" FontFamily="MontserratBold" FontSize="13" VerticalOptions="Center"
+                                               TextColor="{StaticResource GoldText}" />
+                                    </Grid>
+                                    <Label Text="{Binding StoreLine}" FontSize="14" />
+                                    <Label FontSize="14">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="{Binding ClientArea}" />
+                                                <Span Text=" " />
+                                                <Span Text="{Binding Items}" TextColor="{StaticResource TextMuted}" FontSize="12" />
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                    </Label>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Badge}" FontSize="13" TextColor="{StaticResource TextMuted}" />
+                                        <Label Grid.Column="1" Text="{Binding Earning}" FontFamily="MontserratBold" FontSize="13" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

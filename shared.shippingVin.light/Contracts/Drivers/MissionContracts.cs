@@ -23,6 +23,10 @@ public enum MissionState
 /// <param name="CashToCollect">« À encaisser 25 500 F » (paiement à la livraison) ; 0 si payée par Mobile Money.</param>
 /// <param name="IsPaid">Payée par Mobile Money.</param>
 /// <param name="DriverEarning">Gain du livreur pour cette course (FCFA).</param>
+/// <param name="ReadyBy">
+/// « prête à 18 h 15 » : heure où le magasin l'a marquée prête, sinon estimée (début de la préparation, ou accord du magasin
+/// pour une mission proposée, + durée de préparation du magasin).
+/// </param>
 public sealed record MissionSummaryResponse(
     string Reference,
     MissionState State,
@@ -37,7 +41,8 @@ public sealed record MissionSummaryResponse(
     bool IsPaid,
     PaymentMethod PaymentMethod,
     decimal DriverEarning,
-    DateTime? AcceptedAt);
+    DateTime? AcceptedAt,
+    DateTime? ReadyBy);
 
 /// <summary>Missions du livreur connecté : proposées (si validé et disponible), en cours, terminées aujourd'hui.</summary>
 public sealed record DriverMissionsResponse(
@@ -45,19 +50,21 @@ public sealed record DriverMissionsResponse(
     IReadOnlyList<MissionSummaryResponse> Current,
     IReadOnlyList<MissionSummaryResponse> DoneToday);
 
-public sealed record MissionLineResponse(string ProductName, int Quantity);
+/// <summary>« 1 × Domaine des Collines 2019 · 75 cl ».</summary>
+public sealed record MissionLineResponse(string ProductName, int Quantity, int? VolumeCl);
 
 /// <summary>
 /// Détail d'une mission : magasin (nom, adresse, téléphone, position), client et lignes. Avant d'accepter, le
 /// livreur ne voit ni le téléphone ni la position exacte du client (seulement la zone écrite).
 /// </summary>
+/// <param name="ClientName">« Aïcha N. » (prénom et initiale du nom), après acceptation seulement.</param>
 public sealed record MissionDetailResponse(
     MissionSummaryResponse Mission,
     string StoreAddress,
     string StorePhone,
     double StoreLatitude,
     double StoreLongitude,
-    string? ClientFirstName,
+    string? ClientName,
     string? ClientPhone,
     double? DeliveryLatitude,
     double? DeliveryLongitude,

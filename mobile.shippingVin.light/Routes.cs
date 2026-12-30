@@ -42,6 +42,13 @@ public static class Routes
     /// <summary>« Offre de la semaine » du magasin (depuis l'onglet Produits).</summary>
     public const string StoreOffer = "store-offer";
 
+    // Espace livreur ; paramètre : reference
+    /// <summary>« Mission BX-1042 » : détail d'une mission proposée, puis étapes 1 et 2.</summary>
+    public const string Mission = "mission";
+
+    /// <summary>« Remise au client » (étape 3 sur 3) : contrôle d'âge, ou échec de livraison.</summary>
+    public const string Handover = "mission-handover";
+
     /// <summary>Paramètre de <see cref="Login"/> : espace visé depuis les liens « Je suis livreur / un magasin ».</summary>
     public const string LoginSpaceParameter = "space";
 }
@@ -71,5 +78,7 @@ public static class RouteRegistry
         Routing.RegisterRoute(Routes.Checkout, typeof(Pages.Orders.CheckoutPage));
         Routing.RegisterRoute(Routes.Payment, typeof(Pages.Orders.PaymentPage));
         Routing.RegisterRoute(Routes.OrderTracking, typeof(Pages.Orders.OrderTrackingPage));
+        Routing.RegisterRoute(Routes.Mission, typeof(Pages.Driver.MissionPage));
+        Routing.RegisterRoute(Routes.Handover, typeof(Pages.Driver.HandoverPage));
     }
 }
