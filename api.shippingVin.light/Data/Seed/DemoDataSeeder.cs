@@ -26,7 +26,8 @@ public class DemoDataOptions
 /// Démo interne du sprint 2 : 2 villes (celles de la migration), 4 magasins et 30 produits avec photos.
 /// 3 magasins sont actifs (10 produits chacun), le 4e attend la validation de l'admin avec ses documents,
 /// pour dérouler : l'admin valide → le magasin ajoute un produit depuis son téléphone → le catalogue le sert.
-/// Idempotent : rien n'est fait si les comptes de démo existent déjà.
+/// Plus des livreurs déjà validés (mode test), ajoutés aussi à une base de démo existante.
+/// Idempotent : magasins et client une seule fois ; chaque livreur seulement s'il n'existe pas encore.
 /// </summary>
 public static class DemoDataSeeder
 {
@@ -61,12 +62,6 @@ public static class DemoDataSeeder
         var storage = services.GetRequiredService<IFileStorage>();
 
         var suffix = "@" + EmailDomain;
-        if (await db.Users.AnyAsync(u => u.Email != null && u.Email.EndsWith(suffix)))
-        {
-            logger.LogInformation("Jeu de démo déjà présent.");
-            return;
-        }
-
         var cities = await db.Cities.ToDictionaryAsync(c => c.Id);
         if (!cities.ContainsKey(CityConfiguration.DoualaId) || !cities.ContainsKey(CityConfiguration.YaoundeId))
         {
@@ -93,6 +88,12 @@ public static class DemoDataSeeder
 
         var categories = await db.Categories.ToDictionaryAsync(c => c.Name);
         var seeder = new Run(db, userManager, storage, options.Password, categories);
+        if (await db.Users.AnyAsync(u => u.Email != null && u.Email.EndsWith(suffix)))
+        {
+            logger.LogInformation("Jeu de démo déjà présent.");
+            await SeedDriversAsync(db, seeder, logger);
+            return;
+        }
 
         // Tout ou rien : en cas d'échec, ni comptes à moitié créés (qui bloqueraient le prochain essai)
         // ni fichiers orphelins. L'API démarre quand même.
@@ -127,6 +128,43 @@ public static class DemoDataSeeder
         logger.LogInformation(
             "Jeu de démo chargé : {Stores} magasins, {Products} produits, {Photos} photos. Comptes : *{Domain}.",
             Stores.Length, seeder.Products, seeder.Photos, suffix);
+        await SeedDriversAsync(db, seeder, logger);
+    }
+
+    /// <summary>Livreurs de démo déjà validés et disponibles : seulement ceux qui n'existent pas encore (tout ou rien).</summary>
+    private static async Task SeedDriversAsync(AppDbContext db, Run seeder, ILogger logger)
+    {
+        var emails = Drivers.Select(d => d.Email).ToList();
+        var existing = await db.Users.Where(u => u.Email != null && emails.Contains(u.Email)).Select(u => u.Email!).ToListAsync();
+        var missing = Drivers.Where(d => !existing.Contains(d.Email)).ToList();
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                db.ChangeTracker.Clear();
+                await using var transaction = await db.Database.BeginTransactionAsync();
+                foreach (var driver in missing)
+                {
+                    await seeder.AddDriverAsync(driver);
+                }
+
+                await db.SaveChangesAsync();
+                await transaction.CommitAsync();
+            });
+        }
+        catch (Exception ex)
+        {
+            db.ChangeTracker.Clear();
+            logger.LogError(ex, "Livreurs de démo non chargés (rien n'a été enregistré).");
+            return;
+        }
+
+        logger.LogInformation("Livreurs de démo ajoutés (validés) : {Drivers}.", string.Join(", ", missing.Select(d => d.Email)));
     }
 
     private sealed class Run(
@@ -210,6 +248,21 @@ public static class DemoDataSeeder
         public Task AddClientAsync(string fullName, string email, string phone, Guid cityId) =>
             CreateUserAsync(fullName, email, phone, UserRole.Client, cityId, new DateOnly(1996, 3, 14));
 
+        /// <summary>Livreur validé (mode test : sans documents) et disponible : il reçoit les missions de sa ville.</summary>
+        public async Task AddDriverAsync(DemoDriver spec)
+        {
+            var user = await CreateUserAsync(spec.FullName, spec.Email, spec.Phone, UserRole.Driver, spec.CityId, new DateOnly(1994, 6, 1));
+            db.Drivers.Add(new Drivers.Driver
+            {
+                UserId = user.Id,
+                CityId = spec.CityId,
+                Vehicle = spec.Vehicle,
+                Status = DriverStatus.Active,
+                IsAvailable = true,
+                ValidatedAt = DateTime.UtcNow,
+            });
+        }
+
         private async Task<AppUser> CreateUserAsync(
             string fullName, string email, string phone, UserRole role, Guid? cityId, DateOnly? dateOfBirth = null)
         {
@@ -272,6 +325,16 @@ public static class DemoDataSeeder
         decimal? PromoPrice = null, int? VolumeCl = 75, decimal? Degree = null, int? Vintage = null,
         string? Country = null, string? Description = null,
         string? Region = null, string? Brand = null, string? Grapes = null);
+
+    private sealed record DemoDriver(string FullName, string Email, string Phone, Guid CityId, VehicleType Vehicle);
+
+    /// <summary>Deux livreurs à Douala (pour voir une mission disparaître chez l'autre), un à Yaoundé.</summary>
+    private static readonly DemoDriver[] Drivers =
+    [
+        new("Paul Mbarga", "livreur@" + EmailDomain, "+237670000020", CityConfiguration.DoualaId, VehicleType.Motorbike),
+        new("Jean Etoa", "livreur2@" + EmailDomain, "+237670000021", CityConfiguration.DoualaId, VehicleType.Motorbike),
+        new("Brice Nana", "livreur.yaounde@" + EmailDomain, "+237670000022", CityConfiguration.YaoundeId, VehicleType.Bicycle),
+    ];
 
     private sealed record DemoStore(
         string Name, string Owner, string Email, string Phone, string Address, Guid CityId,
