@@ -760,24 +760,5 @@ public sealed class OrderService(
         }
     }
 
-    private async Task<string> NextReferenceAsync(CancellationToken cancellationToken)
-    {
-        long number;
-        if (db.Database.IsNpgsql())
-        {
-            number = await db.Database
-                .SqlQueryRaw<long>($"SELECT nextval('{OrderConfiguration.ReferenceSequence}') AS \"Value\"")
-                .SingleAsync(cancellationToken);
-        }
-        else
-        {
-            // SQLite (développement) : pas de séquence ; les écritures y sont sérialisées par la transaction.
-            number = await db.Database
-                .SqlQueryRaw<long>(
-                    $"SELECT COALESCE(MAX(CAST(substr(reference, 4) AS INTEGER)), {OrderConfiguration.FirstReferenceNumber - 1}) + 1 AS \"Value\" FROM orders")
-                .SingleAsync(cancellationToken);
-        }
-
-        return $"BX-{number}";
-    }
+    private Task<string> NextReferenceAsync(CancellationToken cancellationToken) => OrderReferences.NextAsync(db, cancellationToken);
 }

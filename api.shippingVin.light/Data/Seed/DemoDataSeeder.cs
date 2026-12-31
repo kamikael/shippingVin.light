@@ -26,8 +26,9 @@ public class DemoDataOptions
 /// Démo interne du sprint 2 : 2 villes (celles de la migration), 4 magasins et 30 produits avec photos.
 /// 3 magasins sont actifs (10 produits chacun), le 4e attend la validation de l'admin avec ses documents,
 /// pour dérouler : l'admin valide → le magasin ajoute un produit depuis son téléphone → le catalogue le sert.
-/// Plus des livreurs déjà validés (mode test), ajoutés aussi à une base de démo existante.
-/// Idempotent : magasins et client une seule fois ; chaque livreur seulement s'il n'existe pas encore.
+/// Plus, en mode test : d'autres clients, des livreurs déjà validés (ajoutés aussi à une base de démo existante) et des
+/// commandes « à valider » / missions disponibles complétées à chaque démarrage (<see cref="DemoOrders"/>).
+/// Idempotent : magasins et 1er client une seule fois ; chaque compte de test seulement s'il n'existe pas encore.
 /// </summary>
 public static class DemoDataSeeder
 {
@@ -91,7 +92,7 @@ public static class DemoDataSeeder
         if (await db.Users.AnyAsync(u => u.Email != null && u.Email.EndsWith(suffix)))
         {
             logger.LogInformation("Jeu de démo déjà présent.");
-            await SeedDriversAsync(db, seeder, logger);
+            await SeedTestDataAsync(db, seeder, logger);
             return;
         }
 
@@ -111,7 +112,7 @@ public static class DemoDataSeeder
                     await seeder.AddStoreAsync(store);
                 }
 
-                await seeder.AddClientAsync("Aïcha Ngono", "client" + suffix, "+237670000010", CityConfiguration.DoualaId);
+                await seeder.AddClientAsync("Aïcha Ngono", FirstClientEmail, "+237670000010", CityConfiguration.DoualaId);
 
                 await db.SaveChangesAsync();
                 await transaction.CommitAsync();
@@ -128,16 +129,36 @@ public static class DemoDataSeeder
         logger.LogInformation(
             "Jeu de démo chargé : {Stores} magasins, {Products} produits, {Photos} photos. Comptes : *{Domain}.",
             Stores.Length, seeder.Products, seeder.Photos, suffix);
-        await SeedDriversAsync(db, seeder, logger);
+        await SeedTestDataAsync(db, seeder, logger);
     }
 
-    /// <summary>Livreurs de démo déjà validés et disponibles : seulement ceux qui n'existent pas encore (tout ou rien).</summary>
-    private static async Task SeedDriversAsync(AppDbContext db, Run seeder, ILogger logger)
+    /// <summary>Comptes de test manquants (clients, livreurs validés), puis commandes de démo complétées.</summary>
+    private static async Task SeedTestDataAsync(AppDbContext db, Run seeder, ILogger logger)
     {
-        var emails = Drivers.Select(d => d.Email).ToList();
+        await SeedTestAccountsAsync(db, seeder, logger);
+        try
+        {
+            var orders = await DemoOrders.TopUpAsync(db, [FirstClientEmail, .. Clients.Select(c => c.Email)]);
+            if (orders > 0)
+            {
+                logger.LogInformation("Commandes de démo ajoutées : {Orders} (à valider par les magasins, ou missions pour les livreurs).", orders);
+            }
+        }
+        catch (Exception ex)
+        {
+            db.ChangeTracker.Clear();
+            logger.LogError(ex, "Commandes de démo non ajoutées (rien n'a été enregistré).");
+        }
+    }
+
+    /// <summary>Clients et livreurs de test (livreurs validés et disponibles) : seulement ceux qui n'existent pas encore (tout ou rien).</summary>
+    private static async Task SeedTestAccountsAsync(AppDbContext db, Run seeder, ILogger logger)
+    {
+        var emails = Drivers.Select(d => d.Email).Concat(Clients.Select(c => c.Email)).ToList();
         var existing = await db.Users.Where(u => u.Email != null && emails.Contains(u.Email)).Select(u => u.Email!).ToListAsync();
         var missing = Drivers.Where(d => !existing.Contains(d.Email)).ToList();
-        if (missing.Count == 0)
+        var missingClients = Clients.Where(c => !existing.Contains(c.Email)).ToList();
+        if (missing.Count == 0 && missingClients.Count == 0)
         {
             return;
         }
@@ -148,6 +169,11 @@ public static class DemoDataSeeder
             {
                 db.ChangeTracker.Clear();
                 await using var transaction = await db.Database.BeginTransactionAsync();
+                foreach (var client in missingClients)
+                {
+                    await seeder.AddClientAsync(client.FullName, client.Email, client.Phone, client.CityId);
+                }
+
                 foreach (var driver in missing)
                 {
                     await seeder.AddDriverAsync(driver);
@@ -160,11 +186,12 @@ public static class DemoDataSeeder
         catch (Exception ex)
         {
             db.ChangeTracker.Clear();
-            logger.LogError(ex, "Livreurs de démo non chargés (rien n'a été enregistré).");
+            logger.LogError(ex, "Comptes de test non chargés (rien n'a été enregistré).");
             return;
         }
 
-        logger.LogInformation("Livreurs de démo ajoutés (validés) : {Drivers}.", string.Join(", ", missing.Select(d => d.Email)));
+        logger.LogInformation("Comptes de test ajoutés : {Accounts}.",
+            string.Join(", ", missingClients.Select(c => c.Email).Concat(missing.Select(d => d.Email + " (livreur validé)"))));
     }
 
     private sealed class Run(
@@ -325,6 +352,18 @@ public static class DemoDataSeeder
         decimal? PromoPrice = null, int? VolumeCl = 75, decimal? Degree = null, int? Vintage = null,
         string? Country = null, string? Description = null,
         string? Region = null, string? Brand = null, string? Grapes = null);
+
+    private const string FirstClientEmail = "client@" + EmailDomain;
+
+    private sealed record DemoClient(string FullName, string Email, string Phone, Guid CityId);
+
+    /// <summary>Clients de test en plus d'Aïcha (les commandes de démo tournent entre eux).</summary>
+    private static readonly DemoClient[] Clients =
+    [
+        new("Serge Ebodé", "client2@" + EmailDomain, "+237670000011", CityConfiguration.DoualaId),
+        new("Linda Fotso", "client3@" + EmailDomain, "+237670000012", CityConfiguration.DoualaId),
+        new("Kevin Djomo", "client.yaounde@" + EmailDomain, "+237670000013", CityConfiguration.YaoundeId),
+    ];
 
     private sealed record DemoDriver(string FullName, string Email, string Phone, Guid CityId, VehicleType Vehicle);
 
