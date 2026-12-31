@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using mobile.shippingVin.light.Services;
+using mobile.shippingVin.light.Services.Driver;
 using mobile.shippingVin.light.Services.Orders;
 using shared.shippingVin.light.Api;
 using shared.shippingVin.light.Contracts.Drivers;
@@ -9,8 +10,8 @@ using shared.shippingVin.light.Contracts.Drivers;
 namespace mobile.shippingVin.light.ViewModels.Driver;
 
 /// <summary>Onglets « En cours » (missions acceptées) et « Historique » (livraisons du jour) : cartes qui ouvrent la mission.</summary>
-public abstract partial class DriverActivityViewModel(IDriverSpaceApi driverSpace, OrderUpdates updates, IApiErrorPresenter errors)
-    : DriverLiveViewModel(driverSpace, updates, errors)
+public abstract partial class DriverActivityViewModel(IDriverSpaceApi driverSpace, OrderUpdates updates, MissionOutbox outbox, IApiErrorPresenter errors)
+    : DriverLiveViewModel(driverSpace, updates, outbox, errors)
 {
     public ObservableCollection<MissionCard> Missions { get; } = [];
 
@@ -30,8 +31,10 @@ public abstract partial class DriverActivityViewModel(IDriverSpaceApi driverSpac
             return;
         }
 
+        // Remise ou échec gardé hors réseau : déjà terminée pour le livreur, en attente d'envoi.
+        var pending = await Outbox.PendingReferencesAsync();
         Missions.Clear();
-        foreach (var mission in Pick(missions))
+        foreach (var mission in Pick(missions).Where(m => !pending.Contains(m.Reference)))
         {
             Missions.Add(new MissionCard(mission));
         }
@@ -49,8 +52,8 @@ public abstract partial class DriverActivityViewModel(IDriverSpaceApi driverSpac
 }
 
 /// <summary>« En cours » : la mission acceptée (récupérer, livrer).</summary>
-public sealed class DriverCurrentViewModel(IDriverSpaceApi driverSpace, OrderUpdates updates, IApiErrorPresenter errors)
-    : DriverActivityViewModel(driverSpace, updates, errors)
+public sealed class DriverCurrentViewModel(IDriverSpaceApi driverSpace, OrderUpdates updates, MissionOutbox outbox, IApiErrorPresenter errors)
+    : DriverActivityViewModel(driverSpace, updates, outbox, errors)
 {
     protected override IReadOnlyList<MissionSummaryResponse> Pick(DriverMissionsResponse missions) => missions.Current;
 
@@ -63,8 +66,8 @@ public sealed class DriverCurrentViewModel(IDriverSpaceApi driverSpace, OrderUpd
 }
 
 /// <summary>« Historique » : livraisons du jour (livrées, échouées, annulées).</summary>
-public sealed class DriverHistoryViewModel(IDriverSpaceApi driverSpace, OrderUpdates updates, IApiErrorPresenter errors)
-    : DriverActivityViewModel(driverSpace, updates, errors)
+public sealed class DriverHistoryViewModel(IDriverSpaceApi driverSpace, OrderUpdates updates, MissionOutbox outbox, IApiErrorPresenter errors)
+    : DriverActivityViewModel(driverSpace, updates, outbox, errors)
 {
     protected override IReadOnlyList<MissionSummaryResponse> Pick(DriverMissionsResponse missions) => missions.DoneToday;
 

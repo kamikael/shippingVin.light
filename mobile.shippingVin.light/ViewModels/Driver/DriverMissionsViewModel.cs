@@ -3,6 +3,7 @@ using CommunityToolkit.Maui.Alerts;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using mobile.shippingVin.light.Services;
+using mobile.shippingVin.light.Services.Driver;
 using mobile.shippingVin.light.Services.Orders;
 using mobile.shippingVin.light.ViewModels.Store;
 using shared.shippingVin.light.Api;
@@ -15,8 +16,8 @@ namespace mobile.shippingVin.light.ViewModels.Driver;
 /// « Missions disponibles » : « Livreur · Douala », « Bonjour Paul », interrupteur de disponibilité, tuiles du jour et
 /// missions proposées (Détails, Accepter la mission), mises à jour en direct : une mission prise disparaît aussitôt.
 /// </summary>
-public sealed partial class DriverMissionsViewModel(IDriverSpaceApi driverSpace, OrderUpdates updates, IApiErrorPresenter errors)
-    : DriverLiveViewModel(driverSpace, updates, errors)
+public sealed partial class DriverMissionsViewModel(IDriverSpaceApi driverSpace, OrderUpdates updates, MissionOutbox outbox, IApiErrorPresenter errors)
+    : DriverLiveViewModel(driverSpace, updates, outbox, errors)
 {
     private bool _applyingSwitch;
 
@@ -37,8 +38,19 @@ public sealed partial class DriverMissionsViewModel(IDriverSpaceApi driverSpace,
     [ObservableProperty] public partial string OfferedTitle { get; set; } = "";
     [ObservableProperty] public partial string? EmptyText { get; set; }
 
+    /// <summary>« 1 remise en attente du réseau… » : actions gardées hors réseau, renvoyées automatiquement.</summary>
+    [ObservableProperty] public partial string? PendingText { get; set; }
+
     protected override async Task LoadAsync(bool quiet)
     {
+        var pending = await Outbox.PendingReferencesAsync();
+        PendingText = pending.Count switch
+        {
+            0 => null,
+            1 => $"{pending[0]} : remise ou échec en attente du réseau, envoi automatique dès son retour.",
+            var n => $"{n} remises ou échecs en attente du réseau, envoi automatique dès son retour.",
+        };
+
         var profile = quiet ? await QuietAsync(() => DriverSpace.GetMeAsync()) : await RunAsync(() => DriverSpace.GetMeAsync());
         if (profile is null)
         {

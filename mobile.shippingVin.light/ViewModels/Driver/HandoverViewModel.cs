@@ -3,6 +3,7 @@ using CommunityToolkit.Maui.Alerts;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using mobile.shippingVin.light.Services;
+using mobile.shippingVin.light.Services.Driver;
 using mobile.shippingVin.light.ViewModels.Store;
 using shared.shippingVin.light.Api;
 using shared.shippingVin.light.Contracts.Drivers;
@@ -30,14 +31,31 @@ public sealed partial class FailureChoice(DeliveryFailureReason value, string la
 
 /// <summary>
 /// « Remise au client » (étape 3 sur 3) : contrôle d'âge obligatoire (pièce présentée + « le client est majeur ») avant
-/// « Confirmer la remise » ; paiement à la livraison : espèces encaissées. Sinon « Signaler un échec de livraison ».
+/// « Confirmer la remise » ; paiement à la livraison : espèces encaissées. Sinon « Signaler un échec de livraison »
+/// (consigne : rapporter la commande au magasin). Sans réseau, l'action est gardée et envoyée à son retour
+/// (<see cref="MissionOutbox"/>) ; l'écran s'ouvre hors réseau avec la mission passée par l'écran précédent.
 /// </summary>
-public sealed partial class HandoverViewModel(IDriverSpaceApi driverSpace, IApiErrorPresenter errors) : ViewModelBase(errors), IQueryAttributable
+public sealed partial class HandoverViewModel(IDriverSpaceApi driverSpace, MissionOutbox outbox, IApiErrorPresenter errors)
+    : ViewModelBase(errors), IQueryAttributable
 {
     public const string ReferenceParameter = "reference";
+    public const string MissionParameter = "mission";
 
     private string _reference = "";
+    private MissionDetailResponse? _detail;
     private decimal _cashToCollect;
+
+    /// <summary>Ouvre l'écran Remise ; <paramref name="detail"/> (déjà chargée) évite de relire la mission.</summary>
+    public static Task OpenAsync(string reference, MissionDetailResponse? detail)
+    {
+        var parameters = new Dictionary<string, object> { [ReferenceParameter] = reference };
+        if (detail is not null)
+        {
+            parameters[MissionParameter] = detail;
+        }
+
+        return Shell.Current.GoToAsync(Routes.Handover, parameters);
+    }
 
     public ObservableCollection<DocumentChoice> Documents { get; } =
         [new(IdDocumentType.NationalIdCard), new(IdDocumentType.Passport), new(IdDocumentType.DrivingLicence)];
@@ -86,16 +104,22 @@ public sealed partial class HandoverViewModel(IDriverSpaceApi driverSpace, IApiE
         {
             _reference = Uri.UnescapeDataString(reference);
         }
+
+        if (query.TryGetValue(MissionParameter, out var mission) && mission is MissionDetailResponse detail)
+        {
+            _detail = detail;
+        }
     }
 
     public async Task LoadAsync()
     {
-        var detail = await RunAsync(() => driverSpace.GetMissionAsync(_reference));
+        var detail = _detail ?? await RunAsync(() => driverSpace.GetMissionAsync(_reference));
         if (detail is null)
         {
             return;
         }
 
+        _detail = detail;
         Subtitle = $"Étape 3 sur 3 · {detail.Mission.Reference}{(detail.ClientName is { } name ? $" · {name}" : "")}";
         _cashToCollect = detail.Mission.CashToCollect;
         IsCash = _cashToCollect > 0;
@@ -134,7 +158,7 @@ public sealed partial class HandoverViewModel(IDriverSpaceApi driverSpace, IApiE
     [RelayCommand]
     private void ToggleCash() => CashCollected = !CashCollected;
 
-    /// <summary>« Confirmer la remise » : livrée ; espèces ajoutées à « à reverser ».</summary>
+    /// <summary>« Confirmer la remise » : livrée ; espèces ajoutées à « à reverser ». Sans réseau : envoyée à son retour.</summary>
     [RelayCommand]
     private async Task ConfirmAsync()
     {
@@ -144,14 +168,15 @@ public sealed partial class HandoverViewModel(IDriverSpaceApi driverSpace, IApiE
         }
 
         var request = new DeliverMissionRequest(true, document, IsCash, IsCash ? _cashToCollect : null);
-        if (await RunAsync(() => driverSpace.DeliverAsync(_reference, request)) is null)
+        if (await RunAsync<MissionOutcomeResult?>(async () => await outbox.SendAsync(_reference, request, null)) is not { } result)
         {
             return;
         }
 
-        await Toast.Make(IsCash
-            ? $"Commande {_reference} remise : {Formats.Fcfa(_cashToCollect)} ajoutés à vos espèces à reverser."
-            : $"Commande {_reference} remise. Merci !").Show();
+        var cash = IsCash ? $" : {Formats.Fcfa(_cashToCollect)} ajoutés à vos espèces à reverser" : "";
+        await Toast.Make(result == MissionOutcomeResult.Queued
+            ? $"Pas de réseau : remise de {_reference} enregistrée, envoi automatique dès son retour."
+            : $"Commande {_reference} remise{cash}. Merci !", CommunityToolkit.Maui.Core.ToastDuration.Long).Show();
         await Shell.Current.GoToAsync("//driver-missions");
     }
 
@@ -167,12 +192,20 @@ public sealed partial class HandoverViewModel(IDriverSpaceApi driverSpace, IApiE
 
         var confirmed = await Shell.Current.DisplayAlertAsync("Signaler un échec",
             $"« {failure.Label} » : la commande ne sera pas livrée et vous rapportez le colis au magasin.", "Signaler", "Annuler");
-        if (!confirmed || await RunAsync(() => driverSpace.FailAsync(_reference, new FailMissionRequest(failure.Value))) is null)
+        if (!confirmed
+            || await RunAsync<MissionOutcomeResult?>(async () => await outbox.SendAsync(_reference, null, new FailMissionRequest(failure.Value)))
+                is not { } result)
         {
             return;
         }
 
-        await Toast.Make($"Échec signalé pour {_reference} : rapportez le colis au magasin.").Show();
+        // Consigne : rapporter la commande au magasin (nom, adresse, téléphone).
+        var store = _detail is { } d ? $"{d.Mission.StoreName}\n{d.StoreAddress}\nTél. {d.StorePhone}" : "le magasin de la commande";
+        var sent = result == MissionOutcomeResult.Queued
+            ? "Pas de réseau : l'échec est enregistré sur le téléphone et sera envoyé dès son retour."
+            : "L'échec de livraison est enregistré.";
+        await Shell.Current.DisplayAlertAsync("Rapportez la commande au magasin",
+            $"Ne remettez pas la commande. Rapportez-la à :\n\n{store}\n\n{sent}", "Compris");
         await Shell.Current.GoToAsync("//driver-missions");
     }
 }

@@ -22,4 +22,5 @@ public sealed record StoredSession(
 /// <summary>Sérialisation générée à la compilation (compatible trimming).</summary>
 [JsonSourceGenerationOptions(System.Text.Json.JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(StoredSession))]
+[JsonSerializable(typeof(List<mobile.shippingVin.light.Services.Driver.PendingMissionOutcome>))]
 internal sealed partial class MobileJsonContext : JsonSerializerContext;

@@ -18,6 +18,13 @@
 
     <ScrollView>
         <VerticalStackLayout Padding="16,16,16,24" Spacing="14">
+            <!-- Remise ou échec confirmé sans réseau : envoyé automatiquement au retour du réseau -->
+            <Border Style="{StaticResource CardCream}" Padding="14,10" IsVisible="{Binding PendingText, Converter={StaticResource IsNotNull}}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <ActivityIndicator IsRunning="True" WidthRequest="18" HeightRequest="18" Color="{StaticResource Gold700}" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="{Binding PendingText}" Style="{StaticResource BodyStrong}" FontSize="13" VerticalOptions="Center" />
+                </Grid>
+            </Border>
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
             <VerticalStackLayout Spacing="10" IsVisible="{Binding HasError}">
                 <Label Style="{StaticResource ErrorText}" Text="{Binding ErrorMessage}" />

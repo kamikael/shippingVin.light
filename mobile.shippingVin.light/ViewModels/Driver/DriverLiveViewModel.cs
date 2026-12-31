@@ -1,4 +1,5 @@
 using mobile.shippingVin.light.Services;
+using mobile.shippingVin.light.Services.Driver;
 using mobile.shippingVin.light.Services.Orders;
 using shared.shippingVin.light.Api;
 using shared.shippingVin.light.Contracts.Orders;
@@ -7,13 +8,17 @@ namespace mobile.shippingVin.light.ViewModels.Driver;
 
 /// <summary>
 /// Base des écrans du livreur : mise à jour en direct (mission proposée ou retirée, changement d'état, reconnexion, retour
-/// dans l'app) et relecture de secours toutes les 15 s.
+/// dans l'app) et relecture de secours toutes les 15 s. Renvoie aussi les remises et échecs gardés hors réseau
+/// (<see cref="MissionOutbox"/>).
 /// </summary>
-public abstract class DriverLiveViewModel(IDriverSpaceApi driverSpace, OrderUpdates updates, IApiErrorPresenter errors) : ViewModelBase(errors)
+public abstract class DriverLiveViewModel(IDriverSpaceApi driverSpace, OrderUpdates updates, MissionOutbox outbox, IApiErrorPresenter errors)
+    : ViewModelBase(errors)
 {
     private CancellationTokenSource? _polling;
 
     protected IDriverSpaceApi DriverSpace { get; } = driverSpace;
+
+    protected MissionOutbox Outbox { get; } = outbox;
 
     public async Task AppearAsync()
     {
@@ -23,7 +28,10 @@ public abstract class DriverLiveViewModel(IDriverSpaceApi driverSpace, OrderUpda
         updates.StatusChanged += OnStatusChanged;
         updates.Reconnected += OnChanged;
         AppLifecycle.Resumed += OnChanged;
+        outbox.Changed += OnChanged;
+        outbox.Start();
         _ = updates.EnsureConnectedAsync();
+        _ = outbox.FlushAsync();
         await LoadAsync(quiet: false);
 
         var polling = _polling = new CancellationTokenSource();
@@ -37,6 +45,7 @@ public abstract class DriverLiveViewModel(IDriverSpaceApi driverSpace, OrderUpda
         updates.StatusChanged -= OnStatusChanged;
         updates.Reconnected -= OnChanged;
         AppLifecycle.Resumed -= OnChanged;
+        outbox.Changed -= OnChanged;
         _polling?.Cancel();
         _polling = null;
     }
@@ -77,6 +86,7 @@ public abstract class DriverLiveViewModel(IDriverSpaceApi driverSpace, OrderUpda
         {
             while (await timer.WaitForNextTickAsync(token))
             {
+                await outbox.FlushAsync(); // serveur de nouveau joignable sans changement de réseau
                 await MainThread.InvokeOnMainThreadAsync(() => LoadAsync(quiet: true));
             }
         }

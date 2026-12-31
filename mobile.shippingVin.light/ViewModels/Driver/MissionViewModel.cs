@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using mobile.shippingVin.light.Services;
+using mobile.shippingVin.light.Services.Driver;
 using mobile.shippingVin.light.Services.Orders;
 using shared.shippingVin.light.Api;
 using shared.shippingVin.light.Contracts.Drivers;
@@ -21,13 +22,15 @@ public sealed record MissionLineItem(string Title, string Volume);
 public sealed partial class MissionViewModel(
     IDriverSpaceApi driverSpace,
     OrderUpdates updates,
+    MissionOutbox outbox,
     ILogger<MissionViewModel> logger,
-    IApiErrorPresenter errors) : DriverLiveViewModel(driverSpace, updates, errors), IQueryAttributable
+    IApiErrorPresenter errors) : DriverLiveViewModel(driverSpace, updates, outbox, errors), IQueryAttributable
 {
     public const string ReferenceParameter = "reference";
 
     private string _reference = "";
     private MissionDetailResponse? _detail;
+    private bool _outcomePending;
 
     public static Task OpenAsync(string reference) =>
         Shell.Current.GoToAsync($"{Routes.Mission}?{ReferenceParameter}={Uri.EscapeDataString(reference)}");
@@ -71,6 +74,7 @@ public sealed partial class MissionViewModel(
 
     protected override async Task LoadAsync(bool quiet)
     {
+        _outcomePending = (await Outbox.PendingReferencesAsync()).Contains(_reference);
         var detail = quiet
             ? await QuietAsync(() => DriverSpace.GetMissionAsync(_reference))
             : await RunAsync(() => DriverSpace.GetMissionAsync(_reference));
@@ -108,6 +112,7 @@ public sealed partial class MissionViewModel(
         {
             0 => $"Mission proposée · gain {Store.Formats.Fcfa(m.DriverEarning)}",
             1 => "Étape 1 sur 3 · Récupérer la commande",
+            2 when _outcomePending => "Remise ou échec en attente du réseau",
             2 => "Étape 2 sur 3 · Livrer au client",
             _ => $"Terminée · {DriverTexts.Outcome(m)}",
         };
@@ -136,6 +141,7 @@ public sealed partial class MissionViewModel(
         {
             0 => "Accepter la mission",
             1 => "J'ai récupéré la commande",
+            2 when _outcomePending => null, // déjà confirmée sur le téléphone : envoi automatique au retour du réseau
             2 => "Je suis chez le client",
             _ => null,
         };
@@ -173,7 +179,8 @@ public sealed partial class MissionViewModel(
 
                 break;
             case 2:
-                await Shell.Current.GoToAsync($"{Routes.Handover}?{HandoverViewModel.ReferenceParameter}={Uri.EscapeDataString(_reference)}");
+                // La mission déjà chargée est passée à l'écran Remise : il s'ouvre même si le réseau coupe chez le client.
+                await HandoverViewModel.OpenAsync(_reference, _detail);
                 break;
         }
     }

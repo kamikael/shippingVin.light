@@ -353,6 +353,33 @@ public sealed class DriverServiceTests : IDisposable
         Assert.Equal(OrderStatus.InDelivery, (await Fresh().Orders.SingleAsync()).Status);
     }
 
+    [Fact]
+    public async Task Sending_the_same_outcome_again_is_refused_and_the_mission_shows_it_was_recorded()
+    {
+        // L'app renvoie une remise ou un échec gardé hors réseau : si la 1re tentative avait abouti (réponse perdue),
+        // le renvoi est refusé (4xx) et la mission relue montre l'action déjà enregistrée : rien n'est compté deux fois.
+        var driver = await DriverAsync("Paul");
+        var delivered = await OnTheWayAsync(driver, PaymentMethod.CashOnDelivery);
+        var request = new DeliverMissionRequest(true, IdDocumentType.NationalIdCard, true, delivered.Total);
+        await Missions().DeliverAsync(driver.UserId, delivered.Reference, request, default);
+
+        var again = await Assert.ThrowsAsync<ApiException>(() => Missions().DeliverAsync(driver.UserId, delivered.Reference, request, default));
+
+        Assert.InRange(again.StatusCode, 400, 499); // refus définitif : l'app relit la mission au lieu de réessayer
+        Assert.Equal(DeliveryStatus.Delivered, (await Missions().DetailAsync(driver.UserId, delivered.Reference, default)).Mission.DeliveryStatus);
+        var saved = await Fresh().Drivers.SingleAsync(d => d.Id == driver.Id);
+        Assert.Equal((1, delivered.Total), (saved.DeliveriesCount, saved.CashToRemit));
+
+        var failed = await OnTheWayAsync(driver, PaymentMethod.MtnMobileMoney);
+        await Missions().FailAsync(driver.UserId, failed.Reference, DeliveryFailureReason.AgeNotProven, default);
+
+        var failedAgain = await Assert.ThrowsAsync<ApiException>(() => Missions().FailAsync(driver.UserId, failed.Reference, DeliveryFailureReason.AgeNotProven, default));
+
+        Assert.InRange(failedAgain.StatusCode, 400, 499);
+        Assert.Equal(DeliveryStatus.Failed, (await Missions().DetailAsync(driver.UserId, failed.Reference, default)).Mission.DeliveryStatus);
+        Assert.Single(await Fresh().CustomerReports.ToListAsync()); // un seul signalement dans A5
+    }
+
     // ---------- Livraison estimée (écran 11 Suivi) ----------
 
     [Fact]
