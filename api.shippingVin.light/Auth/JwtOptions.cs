@@ -12,5 +12,9 @@ public class JwtOptions
     public string SigningKey { get; set; } = string.Empty;
 
     public int AccessTokenMinutes { get; set; } = 15;
-    public int RefreshTokenDays { get; set; } = 30;
+    /// <summary>
+    /// Durée d'une session sans ouvrir l'app : elle repart à chaque rafraîchissement (toutes les 15 min d'usage). Connecté
+    /// une fois, l'utilisateur ne se reconnecte que s'il se déconnecte ou n'ouvre pas l'app pendant un an.
+    /// </summary>
+    public int RefreshTokenDays { get; set; } = 365;
 }

@@ -15,8 +15,11 @@ namespace api.shippingVin.light.Auth;
 
 /// <summary>
 /// Émet les jetons d'accès (JWT) et gère les refresh tokens :
-/// rotation à chaque usage, et détection de réutilisation (un jeton déjà tourné qui revient
-/// = vol probable → toutes les sessions de l'utilisateur sont révoquées).
+/// rotation à chaque usage (la durée repart à chaque fois : connecté une fois, l'utilisateur le reste tant qu'il ouvre
+/// l'app au moins une fois par <see cref="JwtOptions.RefreshTokenDays"/>), et détection de réutilisation (un jeton déjà
+/// tourné qui revient = vol probable → toutes les sessions de l'utilisateur sont révoquées). Exception : si le jeton
+/// suivant n'a jamais servi, l'app n'a pas reçu la réponse (réseau coupé) ; on lui en donne un nouveau au lieu de la
+/// déconnecter.
 /// </summary>
 public sealed class TokenService(
     AppDbContext db,
@@ -53,6 +56,11 @@ public sealed class TokenService(
 
         if (current.RevokedAt is not null)
         {
+            if (current.ReplacedByTokenId is { } replacedBy && await ReissueAfterLostResponseAsync(current, replacedBy, now, cancellationToken) is { } again)
+            {
+                return again;
+            }
+
             // Jeton déjà utilisé ou révoqué qui revient : on coupe toutes les sessions.
             await RevokeAllAsync(current.UserId, cancellationToken);
             throw ApiException.Unauthorized(InvalidRefreshMessage, InvalidRefreshCode);
@@ -91,6 +99,43 @@ public sealed class TokenService(
         return await BuildResponseAsync(user, rawNext, next, now);
     }
 
+    /// <summary>
+    /// Jeton déjà tourné qui revient alors que son remplaçant n'a jamais servi : la réponse du rafraîchissement précédent
+    /// s'est perdue (réseau coupé) et l'app a gardé l'ancien. On révoque ce remplaçant jamais reçu et on en émet un
+    /// nouveau ; null si le remplaçant a déjà servi (réutilisation réelle) ou n'est plus valable.
+    /// </summary>
+    private async Task<AuthResponse?> ReissueAfterLostResponseAsync(RefreshToken current, Guid replacedBy, DateTime now, CancellationToken cancellationToken)
+    {
+        if (current.ExpiresAt <= now || await userManager.IsLockedOutAsync(current.User))
+        {
+            return null;
+        }
+
+        var next = NewRefreshToken(current.UserId, now, out var rawNext);
+
+        // Conditionnel : si le remplaçant sert entre-temps (ou si deux renvois se croisent), un seul gagne.
+        var unused = await db.RefreshTokens
+            .Where(t => t.Id == replacedBy && t.RevokedAt == null && t.ExpiresAt > now)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.RevokedAt, now)
+                .SetProperty(t => t.ReplacedByTokenId, next.Id)
+                .SetProperty(t => t.UpdatedAt, now), cancellationToken);
+        if (unused == 0)
+        {
+            return null;
+        }
+
+        await db.RefreshTokens
+            .Where(t => t.Id == current.Id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.ReplacedByTokenId, next.Id)
+                .SetProperty(t => t.UpdatedAt, now), cancellationToken);
+        db.RefreshTokens.Add(next);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return await BuildResponseAsync(current.User, rawNext, next, now);
+    }
+
     /// <summary>Déconnexion : révoque ce refresh token. Sans effet s'il est inconnu ou déjà révoqué.</summary>
     public async Task RevokeAsync(string rawRefreshToken, CancellationToken cancellationToken)
     {
@@ -119,11 +164,11 @@ public sealed class TokenService(
     private async Task<AuthResponse> BuildResponseAsync(AppUser user, string rawRefresh, RefreshToken refresh, DateTime now)
     {
         var roles = await userManager.GetRolesAsync(user);
-        await db.LoadCityAsync(user);
+        var profile = await db.ProfileAsync(user, roles);
         var accessExpiresAt = now.AddMinutes(_jwt.AccessTokenMinutes);
         var accessToken = CreateAccessToken(user, roles, now, accessExpiresAt);
 
-        return new AuthResponse(accessToken, accessExpiresAt, rawRefresh, refresh.ExpiresAt, user.ToProfile(roles));
+        return new AuthResponse(accessToken, accessExpiresAt, rawRefresh, refresh.ExpiresAt, profile);
     }
 
     private string CreateAccessToken(AppUser user, IEnumerable<string> roles, DateTime now, DateTime expiresAt)
