@@ -120,9 +120,39 @@ public sealed class PlatformSettingsTests : IDisposable
             admin.ReorderCategories(new ReorderCategoriesRequest(ids.Skip(1).ToList()), default));
     }
 
+    [Fact]
+    public async Task The_support_number_set_by_the_admin_is_given_to_the_app()
+    {
+        Assert.Null((await PublicApi().GetSupportContact(default)).PhoneNumber); // vide au départ : l'app propose l'e-mail
+
+        var admin = await SeedAdminAsync();
+        var updated = await _settings.UpdateAsync(Request(await _settings.GetAsync()) with { SupportPhone = "6 90 12 34 56" }, admin.Id);
+
+        Assert.Equal("+237690123456", updated.SupportPhone); // enregistré au format international
+        Assert.Equal("+237690123456", (await PublicApi().GetSupportContact(default)).PhoneNumber);
+
+        await _settings.UpdateAsync(Request(updated) with { SupportPhone = " " }, admin.Id);
+        Assert.Null((await PublicApi().GetSupportContact(default)).PhoneNumber);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData("+237 6 90 12 34 56", true)]
+    [InlineData("12", false)]
+    [InlineData("appelez-nous", false)]
+    public async Task The_support_number_is_optional_but_must_be_a_phone_number(string? phone, bool valid)
+    {
+        var request = Request(await _settings.GetAsync()) with { SupportPhone = phone };
+
+        var result = new UpdatePlatformSettingsRequestValidator().Validate(request);
+
+        Assert.Equal(valid, result.IsValid);
+    }
+
     private static UpdatePlatformSettingsRequest Request(PlatformSettingsResponse s) => new(
         s.CommissionPercent, s.MinimumAge, s.StoreAcceptanceTimeoutMinutes, s.DriverSearchTimeoutMinutes,
-        s.MtnMobileMoneyEnabled, s.OrangeMoneyEnabled, s.CashOnDeliveryEnabled);
+        s.MtnMobileMoneyEnabled, s.OrangeMoneyEnabled, s.CashOnDeliveryEnabled, s.SupportPhone);
 
     private async Task<AppUser> SeedAdminAsync(string name = "Admin")
     {

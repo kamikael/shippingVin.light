@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- Écran 01 Bienvenue. -->
 <ContentPage
     x:Class="mobile.shippingVin.light.Pages.Auth.WelcomePage"
@@ -7,7 +7,7 @@
     xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels.Auth"
     x:DataType="vm:WelcomeViewModel"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="{StaticResource Ink900}">
+    BackgroundColor="{StaticResource Inverse}">
 
     <ScrollView>
         <Grid RowDefinitions="Auto,*,Auto" Padding="24,56,24,32" RowSpacing="0">

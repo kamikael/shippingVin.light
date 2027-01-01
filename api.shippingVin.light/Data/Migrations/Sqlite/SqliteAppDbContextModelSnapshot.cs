@@ -1423,6 +1423,11 @@ namespace api.shippingVin.light.Data.Migrations.Sqlite
                         .HasColumnType("INTEGER")
                         .HasColumnName("store_acceptance_timeout_minutes");
 
+                    b.Property<string>("SupportPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("support_phone");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_at");

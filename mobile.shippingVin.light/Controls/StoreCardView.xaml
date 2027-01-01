@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- Carte magasin de l'écran 05 : photo, logo, nom, badge « Ouvert · ferme à 22 h » / « Fermé · ouvre à 9 h », adresse.
      BindingContext : un StoreCardItem. -->
 <ContentView
@@ -13,14 +13,14 @@
         <toolkit:InvertedBoolConverter x:Key="InvertBool" />
     </ContentView.Resources>
 
-    <Border StrokeThickness="1" Stroke="{StaticResource DividerBrush}" StrokeShape="RoundRectangle 16" BackgroundColor="{StaticResource White}"
+    <Border StrokeThickness="1" Stroke="{StaticResource DividerBrush}" StrokeShape="RoundRectangle 16" BackgroundColor="{StaticResource SurfaceRaised}"
             SemanticProperties.Description="{Binding Name}">
         <Border.Shadow>
             <Shadow Brush="#22000000" Offset="0,2" Radius="8" Opacity="0.4" />
         </Border.Shadow>
         <Grid RowDefinitions="105,Auto">
             <!-- Photo (ou fond crème « Photo du magasin ») -->
-            <Grid BackgroundColor="{StaticResource Sand}">
+            <Grid BackgroundColor="{StaticResource Neutral}">
                 <Label Text="Photo du magasin" Style="{StaticResource Caption}" HorizontalOptions="Center" VerticalOptions="Center"
                        IsVisible="{Binding HasPhoto, Converter={StaticResource InvertBool}}" />
                 <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
@@ -28,7 +28,7 @@
 
             <!-- Logo rond, à cheval sur la photo -->
             <Border Grid.RowSpan="2" WidthRequest="50" HeightRequest="50" StrokeThickness="3" Stroke="{StaticResource White}"
-                    StrokeShape="RoundRectangle 25" BackgroundColor="{StaticResource Ink900}"
+                    StrokeShape="RoundRectangle 25" BackgroundColor="{StaticResource Inverse}"
                     HorizontalOptions="Start" VerticalOptions="Start" Margin="14,80,0,0">
                 <Grid>
                     <Label Text="{Binding Initials}" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Gold500}"

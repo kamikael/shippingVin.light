@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using shared.shippingVin.light.Contracts.Settings;
 using shared.shippingVin.light.Enums;
+using shared.shippingVin.light.Validation;
 
 namespace api.shippingVin.light.Settings;
 
@@ -50,6 +51,7 @@ public sealed class SettingsService(AppDbContext db, IMemoryCache cache) : ISett
         settings.MtnMobileMoneyEnabled = request.MtnMobileMoneyEnabled;
         settings.OrangeMoneyEnabled = request.OrangeMoneyEnabled;
         settings.CashOnDeliveryEnabled = request.CashOnDeliveryEnabled;
+        settings.SupportPhone = PhoneNumbers.TryNormalize(request.SupportPhone, PhoneNumbers.CameroonCountryCode, out var phone) ? phone : null;
         settings.UpdatedById = adminId;
 
         await db.SaveChangesAsync(cancellationToken);
@@ -68,7 +70,8 @@ public sealed class SettingsService(AppDbContext db, IMemoryCache cache) : ISett
         s.OrangeMoneyEnabled,
         s.CashOnDeliveryEnabled,
         s.UpdatedAt,
-        s.UpdatedBy?.FullName);
+        s.UpdatedBy?.FullName,
+        s.SupportPhone);
 }
 
 /// <summary>Moyens de paiement et leur libellé, dans l'ordre d'affichage de l'écran 09.</summary>

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- « Mobile Money » (crème) / « À la livraison » (bordeaux). BindingContext : StoreOrderItem. -->
 <ContentView
     x:Class="mobile.shippingVin.light.Controls.PaymentBadge"
@@ -11,7 +11,7 @@
         <toolkit:InvertedBoolConverter x:Key="Not" />
     </ContentView.Resources>
     <Grid>
-        <Border Style="{StaticResource BadgeNeutral}" BackgroundColor="{StaticResource Cream100}" IsVisible="{Binding IsCash, Converter={StaticResource Not}}">
+        <Border Style="{StaticResource BadgeNeutral}" BackgroundColor="{StaticResource Surface}" IsVisible="{Binding IsCash, Converter={StaticResource Not}}">
             <Label Text="{Binding Payment}" Style="{StaticResource BadgeText}" />
         </Border>
         <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource Wine700}" IsVisible="{Binding IsCash}">

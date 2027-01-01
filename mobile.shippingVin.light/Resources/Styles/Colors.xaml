@@ -1,10 +1,13 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+﻿<?xml version="1.0" encoding="UTF-8" ?>
 <?xaml-comp compile="true" ?>
 <!--
     Charte BOIT EXPRESS (maquettes, design system). Règle : jamais de texte blanc sur l'or (texte noir Ink900).
     Contrastes texte / fond conformes AA (vérifiés pour l'admin, mêmes couleurs).
+    Thème clair. Le thème sombre (DarkColors.xaml) a exactement les mêmes clés : la palette de marque ne change pas, seuls
+    les rôles (fonds, textes, traits) changent. Dans les pages, utiliser les rôles pour tout ce qui suit le thème.
 -->
 <ResourceDictionary
+    x:Class="mobile.shippingVin.light.Resources.Styles.LightColors"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
@@ -48,10 +51,18 @@
     <Color x:Key="Disabled">#e2e0e7</Color>
     <Color x:Key="OnDisabled">#5e5650</Color>
 
+    <!-- Rôles ajoutés pour le thème sombre : texte vin / rouge / vert lisible sur le fond, fond neutre, carte foncée. -->
+    <Color x:Key="AccentText">#79040c</Color>
+    <Color x:Key="DangerText">#b3040a</Color>
+    <Color x:Key="SuccessText">#4f5e00</Color>
+    <Color x:Key="Neutral">#e2e0e7</Color>
+    <Color x:Key="Inverse">#0a0402</Color>
+
     <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource Primary}" />
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource Accent}" />
     <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource Divider}" />
     <SolidColorBrush x:Key="ControlBorderBrush" Color="{StaticResource ControlBorder}" />
     <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource Surface}" />
     <SolidColorBrush x:Key="InkBrush" Color="{StaticResource Ink900}" />
+    <SolidColorBrush x:Key="InverseBrush" Color="{StaticResource Inverse}" />
 </ResourceDictionary>

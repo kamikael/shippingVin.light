@@ -48,4 +48,9 @@ public sealed class ReferenceDataController(AppDbContext db, ISettingsService se
             .Where(m => current.IsEnabled(m.Method))
             .ToList();
     }
+
+    /// <summary>Numéro du support réglé par l'admin (« Aide et réclamations » du Profil) ; null s'il n'est pas saisi.</summary>
+    [HttpGet(ApiRoutes.Support.Base)]
+    public async Task<SupportContactResponse> GetSupportContact(CancellationToken cancellationToken) =>
+        new((await settings.GetAsync(cancellationToken)).SupportPhone);
 }

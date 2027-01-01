@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- MagProduitForm : photos (6 max, 1re = principale), champs du produit, erreurs sous chaque champ, envoi avec progression. -->
 <ContentPage
     x:Class="mobile.shippingVin.light.Pages.Store.StoreProductFormPage"
@@ -52,7 +52,7 @@
                         <CollectionView.ItemTemplate>
                             <DataTemplate x:DataType="store:ProductPhotoItem">
                                 <Grid WidthRequest="94" HeightRequest="94" Padding="0,6,6,0">
-                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource Cream100}">
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource Surface}">
                                         <Grid>
                                             <Image Source="{Binding Source}" Aspect="AspectFill" />
                                             <!-- Envoi en cours / en attente du réseau -->
@@ -75,7 +75,7 @@
                                         Margin="4"
                                         StrokeThickness="0"
                                         StrokeShape="RoundRectangle 6"
-                                        BackgroundColor="{StaticResource Ink900}"
+                                        BackgroundColor="{StaticResource Inverse}"
                                         HorizontalOptions="Start"
                                         VerticalOptions="End"
                                         IsVisible="{Binding IsMain}">
@@ -116,11 +116,11 @@
                                     StrokeDashArray="4,3"
                                     Stroke="{StaticResource ControlBorderBrush}"
                                     StrokeShape="RoundRectangle 12"
-                                    BackgroundColor="{StaticResource Cream100}"
+                                    BackgroundColor="{StaticResource Surface}"
                                     SemanticProperties.Description="Ajouter une photo">
                                     <VerticalStackLayout VerticalOptions="Center" Spacing="2">
-                                        <Label Text="+" FontSize="24" FontFamily="MontserratBold" TextColor="{StaticResource Wine700}" HorizontalOptions="Center" />
-                                        <Label Text="Ajouter" FontSize="12" FontFamily="MontserratBold" TextColor="{StaticResource Wine700}" HorizontalOptions="Center" />
+                                        <Label Text="+" FontSize="24" FontFamily="MontserratBold" TextColor="{StaticResource AccentText}" HorizontalOptions="Center" />
+                                        <Label Text="Ajouter" FontSize="12" FontFamily="MontserratBold" TextColor="{StaticResource AccentText}" HorizontalOptions="Center" />
                                     </VerticalStackLayout>
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding AddPhotoCommand}" />
@@ -257,7 +257,7 @@
         <VerticalStackLayout Grid.Row="1" Padding="16,8,16,16" Spacing="8" BackgroundColor="{StaticResource Background}">
             <VerticalStackLayout Spacing="6" IsVisible="{Binding IsSaving}">
                 <Label Style="{StaticResource Caption}" Text="{Binding SaveStatus}" HorizontalTextAlignment="Center" />
-                <ProgressBar Progress="{Binding UploadProgress}" ProgressColor="{StaticResource Wine700}" IsVisible="{Binding IsUploadingPhotos}" />
+                <ProgressBar Progress="{Binding UploadProgress}" ProgressColor="{StaticResource AccentText}" IsVisible="{Binding IsUploadingPhotos}" />
                 <Button Style="{StaticResource TextButton}" Text="Annuler l'envoi" Command="{Binding CancelSaveCommand}" HorizontalOptions="Center" />
             </VerticalStackLayout>
             <Button Text="Enregistrer le produit" Command="{Binding SaveCommand}" />

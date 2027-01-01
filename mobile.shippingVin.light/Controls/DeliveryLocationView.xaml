@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- Bloc « Me localiser » + « Précisions pour le livreur » (écrans 09 et 11b). Pas de carte.
      BindingContext : un DeliveryLocationViewModel fourni par l'écran. -->
 <ContentView
@@ -18,7 +18,7 @@
         <ActivityIndicator IsRunning="{Binding IsLocating}" IsVisible="{Binding IsLocating}" HeightRequest="24" />
 
         <!-- « Position trouvée : Akwa, près de la rue Joss » -->
-        <Label Style="{StaticResource BodyStrong}" FontSize="14" TextColor="{StaticResource Success}"
+        <Label Style="{StaticResource BodyStrong}" FontSize="14" TextColor="{StaticResource SuccessText}"
                Text="{Binding PositionText}" IsVisible="{Binding HasPosition}" />
         <Label Style="{StaticResource Muted}" FontSize="13"
                Text="{Binding LocateMessage}" IsVisible="{Binding LocateMessage, Converter={StaticResource IsNotNull}}" />

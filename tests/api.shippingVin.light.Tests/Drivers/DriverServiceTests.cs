@@ -354,6 +354,26 @@ public sealed class DriverServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_client_is_age_verified_after_a_first_handover_with_the_id_check()
+    {
+        // Badge « Âge vérifié » du Profil : calculé depuis les remises, rien n'est stocké.
+        var driver = await DriverAsync("Paul");
+        var refused = await OnTheWayAsync(driver, PaymentMethod.CashOnDelivery);
+        await Missions().FailAsync(driver.UserId, refused.Reference, DeliveryFailureReason.AgeNotProven, default);
+        var client = await Fresh().Users.SingleAsync(u => u.Id == refused.ClientId);
+
+        Assert.False((await Fresh().ProfileAsync(client, ["Client"])).AgeVerified); // pièce refusée : pas vérifié
+
+        var delivered = await OnTheWayAsync(driver, PaymentMethod.CashOnDelivery);
+        await _db.Orders.Where(o => o.Id == delivered.Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.ClientId, client.Id));
+        await Missions().DeliverAsync(driver.UserId, delivered.Reference,
+            new DeliverMissionRequest(true, IdDocumentType.NationalIdCard, true, delivered.Total), default);
+
+        var profile = await Fresh().ProfileAsync(client, ["Client"]);
+        Assert.True(profile.AgeVerified);
+    }
+
+    [Fact]
     public async Task Sending_the_same_outcome_again_is_refused_and_the_mission_shows_it_was_recorded()
     {
         // L'app renvoie une remise ou un échec gardé hors réseau : si la 1re tentative avait abouti (réponse perdue),

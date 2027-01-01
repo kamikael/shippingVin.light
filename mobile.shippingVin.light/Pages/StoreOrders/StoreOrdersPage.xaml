@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- « Commandes du magasin » : « En direct », onglets Nouvelles (3) / En cours (4) / Terminées, statut et ligne d'aide,
      « Marquer comme prête ». -->
 <ContentPage
@@ -21,7 +21,7 @@
             <Label Text="Commandes" Style="{StaticResource H1}" />
             <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center" IsVisible="{Binding IsLive}">
                 <Ellipse WidthRequest="8" HeightRequest="8" Fill="{StaticResource Success}" VerticalOptions="Center" />
-                <Label Text="En direct" FontFamily="MontserratSemiBold" FontSize="12" TextColor="{StaticResource Success}" />
+                <Label Text="En direct" FontFamily="MontserratSemiBold" FontSize="12" TextColor="{StaticResource SuccessText}" />
             </HorizontalStackLayout>
         </Grid>
 
@@ -86,7 +86,7 @@
                                         <Label.FormattedText>
                                             <FormattedString>
                                                 <Span Text="{Binding Summary}" FontSize="13" TextColor="{StaticResource TextMuted}" />
-                                                <Span Text="{Binding Amount}" FontFamily="MontserratExtraBold" FontSize="13" TextColor="{StaticResource Wine700}" />
+                                                <Span Text="{Binding Amount}" FontFamily="MontserratExtraBold" FontSize="13" TextColor="{StaticResource AccentText}" />
                                             </FormattedString>
                                         </Label.FormattedText>
                                     </Label>

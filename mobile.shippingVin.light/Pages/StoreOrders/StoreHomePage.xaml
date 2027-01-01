@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- « Accueil du magasin » : logo, nom, « Espace magasin · Akwa, Douala », interrupteur ouvert/fermé, tuiles du jour,
      « À accepter maintenant » (Refuser / Accepter). -->
 <ContentPage
@@ -28,7 +28,7 @@
             <VerticalStackLayout Spacing="14" IsVisible="{Binding IsLoaded}">
                 <!-- En-tête -->
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                    <Border WidthRequest="48" HeightRequest="48" StrokeShape="RoundRectangle 24" StrokeThickness="0" BackgroundColor="{StaticResource Ink900}">
+                    <Border WidthRequest="48" HeightRequest="48" StrokeShape="RoundRectangle 24" StrokeThickness="0" BackgroundColor="{StaticResource Inverse}">
                         <Grid>
                             <Image Source="{Binding Logo}" Aspect="AspectFill" IsVisible="{Binding Logo, Converter={StaticResource IsNotNull}}" />
                             <Label Text="Logo" FontFamily="MontserratBold" FontSize="11" TextColor="{StaticResource Gold500}"
@@ -42,7 +42,7 @@
                 </Grid>
 
                 <!-- Ouvert / fermé -->
-                <Border Padding="16,8" StrokeShape="RoundRectangle 999" StrokeThickness="0" BackgroundColor="{StaticResource Silver200}">
+                <Border Padding="16,8" StrokeShape="RoundRectangle 999" StrokeThickness="0" BackgroundColor="{StaticResource Neutral}">
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="{Binding OpenLabel}" Style="{StaticResource BodyStrong}" FontSize="14" VerticalOptions="Center" />
                         <Switch Grid.Column="1" IsToggled="{Binding IsOpen}" OnColor="{StaticResource Success}" ThumbColor="{StaticResource White}" />
@@ -58,7 +58,7 @@
                         </VerticalStackLayout>
                     </Border>
                     <Border Grid.Column="1" Padding="14,12" StrokeShape="RoundRectangle 12" Stroke="{StaticResource Gold500}" StrokeThickness="2"
-                            BackgroundColor="{StaticResource Cream100}">
+                            BackgroundColor="{StaticResource Surface}">
                         <VerticalStackLayout Spacing="4">
                             <Label Text="À accepter" Style="{StaticResource Caption}" />
                             <Label Text="{Binding ToAcceptCount}" FontFamily="MontserratExtraBold" FontSize="22" TextColor="{StaticResource GoldText}" />
@@ -67,7 +67,7 @@
                     <Border Grid.Row="1" Style="{StaticResource CardCream}" Padding="14,12">
                         <VerticalStackLayout Spacing="4">
                             <Label Text="Ventes du jour" Style="{StaticResource Caption}" />
-                            <Label Text="{Binding SalesToday}" FontFamily="MontserratExtraBold" FontSize="22" TextColor="{StaticResource Wine700}" />
+                            <Label Text="{Binding SalesToday}" FontFamily="MontserratExtraBold" FontSize="22" TextColor="{StaticResource AccentText}" />
                         </VerticalStackLayout>
                     </Border>
                     <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CardCream}" Padding="14,12">
@@ -81,7 +81,7 @@
                 <!-- À accepter maintenant -->
                 <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                     <Label Text="À accepter maintenant" Style="{StaticResource H3}" />
-                    <Label Grid.Column="1" Text="Tout voir" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Wine700}" VerticalOptions="Center">
+                    <Label Grid.Column="1" Text="Tout voir" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource AccentText}" VerticalOptions="Center">
                         <Label.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding SeeAllCommand}" />
                         </Label.GestureRecognizers>
@@ -93,7 +93,7 @@
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding ToAccept}" Spacing="12">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:StoreOrderItem">
-                            <Border Padding="16,14" StrokeShape="RoundRectangle 14" Stroke="{StaticResource Gold500}" StrokeThickness="2" BackgroundColor="{StaticResource White}">
+                            <Border Padding="16,14" StrokeShape="RoundRectangle 14" Stroke="{StaticResource Gold500}" StrokeThickness="2" BackgroundColor="{StaticResource SurfaceRaised}">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:StoreHomeViewModel}}, x:DataType=vm:StoreHomeViewModel}"
                                                           CommandParameter="{Binding .}" />
@@ -112,7 +112,7 @@
                                         <controls:PaymentBadge Grid.Column="1" />
                                     </Grid>
                                     <Label Text="{Binding LinesText}" FontSize="14" />
-                                    <Label Text="{Binding Amount}" FontFamily="MontserratExtraBold" FontSize="16" TextColor="{StaticResource Wine700}" />
+                                    <Label Text="{Binding Amount}" FontFamily="MontserratExtraBold" FontSize="16" TextColor="{StaticResource AccentText}" />
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,4,0,0">
                                         <Button Style="{StaticResource SecondaryButton}" Text="Refuser"
                                                 Command="{Binding RejectCommand, Source={RelativeSource AncestorType={x:Type vm:StoreHomeViewModel}}, x:DataType=vm:StoreHomeViewModel}"

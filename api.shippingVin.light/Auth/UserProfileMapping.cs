@@ -17,6 +17,19 @@ public static class UserProfileMapping
         }
     }
 
+    /// <summary>
+    /// Profil complet renvoyé à l'app : ville chargée et badge « Âge vérifié » (au moins une commande de ce client remise
+    /// après contrôle de la pièce ; calculé, rien n'est stocké).
+    /// </summary>
+    public static async Task<UserProfileResponse> ProfileAsync(this AppDbContext db, AppUser user, IEnumerable<string> roles,
+        CancellationToken cancellationToken = default)
+    {
+        await db.LoadCityAsync(user, cancellationToken);
+        var ageVerified = await db.Deliveries.AnyAsync(
+            d => d.Order.ClientId == user.Id && d.Status == DeliveryStatus.Delivered && d.AgeVerified, cancellationToken);
+        return user.ToProfile(roles) with { AgeVerified = ageVerified };
+    }
+
     /// <summary>Le nom de la ville n'est renseigné que si <see cref="AppUser.City"/> est chargée (LoadCityAsync).</summary>
     public static UserProfileResponse ToProfile(this AppUser user, IEnumerable<string> roles) => new(
         user.Id,

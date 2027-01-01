@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- « Mes commandes » : « En cours » (« Suivre ma commande ») et « Terminées » (« Commander à nouveau » ;
      commande refusée : motif du magasin et remboursement). -->
 <ContentPage
@@ -10,7 +10,7 @@
     Shell.NavBarIsVisible="False"
     Title="Mes commandes">
 
-    <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}" RefreshColor="{StaticResource Wine700}">
+    <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}" RefreshColor="{StaticResource AccentText}">
         <ScrollView>
             <VerticalStackLayout Padding="16,16,16,24" Spacing="12">
                 <Label Text="Mes commandes" Style="{StaticResource H1}" />
@@ -34,7 +34,7 @@
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:MyOrderItem">
                             <Border Padding="16,12" StrokeShape="RoundRectangle 14" Stroke="{StaticResource Gold500}" StrokeThickness="2"
-                                    BackgroundColor="{StaticResource Cream100}">
+                                    BackgroundColor="{StaticResource Surface}">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Command="{Binding FollowCommand, Source={RelativeSource AncestorType={x:Type vm:MyOrdersViewModel}}, x:DataType=vm:MyOrdersViewModel}"
                                                           CommandParameter="{Binding .}" />
@@ -47,7 +47,7 @@
                                         </Border>
                                     </Grid>
                                     <Label Text="{Binding Meta}" Style="{StaticResource Caption}" />
-                                    <Label Text="Suivre ma commande  ›" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Wine700}" Margin="0,4,0,0" />
+                                    <Label Text="Suivre ma commande  ›" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource AccentText}" Margin="0,4,0,0" />
                                 </VerticalStackLayout>
                             </Border>
                         </DataTemplate>
@@ -75,7 +75,7 @@
                                     </Grid>
                                     <Label Text="{Binding Meta}" Style="{StaticResource Caption}" />
                                     <Label Text="{Binding Note}" FontSize="13" TextColor="{StaticResource TextPrimary}" IsVisible="{Binding HasNote}" Margin="0,2,0,0" />
-                                    <Label Text="Commander à nouveau" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Wine700}"
+                                    <Label Text="Commander à nouveau" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource AccentText}"
                                            IsVisible="{Binding IsDelivered}" Margin="0,4,0,0">
                                         <Label.GestureRecognizers>
                                             <TapGestureRecognizer Command="{Binding ReorderCommand, Source={RelativeSource AncestorType={x:Type vm:MyOrdersViewModel}}, x:DataType=vm:MyOrdersViewModel}"

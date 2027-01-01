@@ -1,0 +1,66 @@
+﻿<?xml version="1.0" encoding="UTF-8" ?>
+<?xaml-comp compile="true" ?>
+<!--
+    Thème sombre BOIT EXPRESS : mêmes clés que Colors.xaml (thème clair). Palette de marque identique ; fonds, textes et
+    traits adaptés (texte clair sur fond brun très foncé, contrastes AA). Choisi par l'utilisateur dans Profil › Apparence.
+-->
+<ResourceDictionary
+    x:Class="mobile.shippingVin.light.Resources.Styles.DarkColors"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- Palette -->
+    <Color x:Key="Gold300">#f9c74b</Color>
+    <Color x:Key="Gold500">#eaa022</Color>
+    <Color x:Key="Gold700">#c37b12</Color>
+    <Color x:Key="GoldInk">#7a4a06</Color>
+    <Color x:Key="Wine700">#79040c</Color>
+    <Color x:Key="Red500">#d9050b</Color>
+    <Color x:Key="Ink900">#0a0402</Color>
+    <Color x:Key="Silver200">#e2e0e7</Color>
+    <Color x:Key="Cream100">#fbf7ee</Color>
+    <Color x:Key="Leaf500">#778b01</Color>
+    <Color x:Key="White">#ffffff</Color>
+    <Color x:Key="Black">#0a0402</Color>
+    <Color x:Key="Sand">#f3eee4</Color>
+    <Color x:Key="Smoke">#b5aa9c</Color>
+    <Color x:Key="Ivory">#f7f2e8</Color>
+
+    <!-- Rôles -->
+    <Color x:Key="Primary">#eaa022</Color>
+    <Color x:Key="PrimaryPressed">#c37b12</Color>
+    <Color x:Key="OnPrimary">#0a0402</Color>
+    <Color x:Key="Accent">#79040c</Color>
+    <Color x:Key="OnAccent">#ffffff</Color>
+    <Color x:Key="Background">#120d0b</Color>
+    <Color x:Key="Surface">#1d1714</Color>
+    <Color x:Key="SurfaceRaised">#251d19</Color>
+    <Color x:Key="Divider">#3b322c</Color>
+    <Color x:Key="ControlBorder">#8c8478</Color>
+    <Color x:Key="TextPrimary">#f7f2e8</Color>
+    <Color x:Key="TextMuted">#b5aa9c</Color>
+    <Color x:Key="GoldText">#f9c74b</Color>
+    <Color x:Key="Price">#f29a9e</Color>
+    <Color x:Key="Link">#f29a9e</Color>
+    <Color x:Key="Promo">#ff6b6f</Color>
+    <Color x:Key="Success">#4f5e00</Color>
+    <Color x:Key="Danger">#b3040a</Color>
+    <Color x:Key="Focus">#f29a9e</Color>
+    <Color x:Key="Disabled">#3b322c</Color>
+    <Color x:Key="OnDisabled">#b5aa9c</Color>
+
+    <!-- Rôles ajoutés pour le thème sombre : texte vin / rouge / vert lisible sur le fond, fond neutre, carte foncée. -->
+    <Color x:Key="AccentText">#f29a9e</Color>
+    <Color x:Key="DangerText">#ff8a80</Color>
+    <Color x:Key="SuccessText">#c0d34e</Color>
+    <Color x:Key="Neutral">#3b322c</Color>
+    <Color x:Key="Inverse">#2b221e</Color>
+
+    <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource Primary}" />
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource Accent}" />
+    <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource Divider}" />
+    <SolidColorBrush x:Key="ControlBorderBrush" Color="{StaticResource ControlBorder}" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource Surface}" />
+    <SolidColorBrush x:Key="InkBrush" Color="{StaticResource Ink900}" />
+    <SolidColorBrush x:Key="InverseBrush" Color="{StaticResource Inverse}" />
+</ResourceDictionary>

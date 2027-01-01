@@ -4,6 +4,7 @@
 @using shared.shippingVin.light.Contracts.Catalog
 @using shared.shippingVin.light.Contracts.Cities
 @using shared.shippingVin.light.Contracts.Settings
+@using shared.shippingVin.light.Validation
 @inject IAdminReferenceDataApi ReferenceData
 @inject ApiErrorHandler Errors
 @inject IDialogService Dialogs
@@ -125,6 +126,19 @@
                 Un moyen désactivé disparaît de l'écran de paiement de l'app dès l'enregistrement.
             </MudText>
         </section>
+
+        @* ---------- Support ---------- *@
+        <section class="be-card">
+            <MudText Typo="Typo.h2" Class="mb-3">Support</MudText>
+            <div class="be-form">
+                <MudTextField T="string" Value="_form.SupportPhone" ValueChanged="v => Set(() => _form.SupportPhone = v)"
+                              Label="Numéro du support" Variant="Variant.Outlined" Immediate="true" InputType="InputType.Telephone"
+                              Placeholder="6 90 00 00 00"
+                              Error="@HasError(nameof(UpdatePlatformSettingsRequest.SupportPhone))"
+                              ErrorText="@Error(nameof(UpdatePlatformSettingsRequest.SupportPhone))"
+                              HelperText="« Aide et réclamations » de l'app propose WhatsApp ou un appel vers ce numéro. Vide : e-mail du support." />
+            </div>
+        </section>
     }
 
     @* ---------- Catégories ---------- *@
@@ -186,6 +200,7 @@
         public bool MtnMobileMoneyEnabled { get; set; }
         public bool OrangeMoneyEnabled { get; set; }
         public bool CashOnDeliveryEnabled { get; set; }
+        public string? SupportPhone { get; set; }
 
         public static SettingsForm From(PlatformSettingsResponse s) => new()
         {
@@ -196,6 +211,7 @@
             MtnMobileMoneyEnabled = s.MtnMobileMoneyEnabled,
             OrangeMoneyEnabled = s.OrangeMoneyEnabled,
             CashOnDeliveryEnabled = s.CashOnDeliveryEnabled,
+            SupportPhone = s.SupportPhone,
         };
 
         public bool SameAs(PlatformSettingsResponse s) =>
@@ -205,7 +221,8 @@
             && DriverSearchTimeoutMinutes == s.DriverSearchTimeoutMinutes
             && MtnMobileMoneyEnabled == s.MtnMobileMoneyEnabled
             && OrangeMoneyEnabled == s.OrangeMoneyEnabled
-            && CashOnDeliveryEnabled == s.CashOnDeliveryEnabled;
+            && CashOnDeliveryEnabled == s.CashOnDeliveryEnabled
+            && (string.IsNullOrWhiteSpace(SupportPhone) ? null : SupportPhone.Trim()) == s.SupportPhone;
     }
 
     private PlatformSettingsResponse? _settings;
@@ -266,6 +283,8 @@
             errors[nameof(f.DriverSearchTimeoutMinutes)] = "Le délai de recherche d'un livreur doit être compris entre 1 et 120 minutes.";
         if (!f.MtnMobileMoneyEnabled && !f.OrangeMoneyEnabled && !f.CashOnDeliveryEnabled)
             errors["PaymentMethods"] = "Au moins un moyen de paiement doit rester actif.";
+        if (!string.IsNullOrWhiteSpace(f.SupportPhone) && !PhoneNumbers.TryNormalize(f.SupportPhone, PhoneNumbers.CameroonCountryCode, out _))
+            errors[nameof(f.SupportPhone)] = "Numéro du support invalide (ex. 6 90 00 00 00 ou +237 6 90 00 00 00).";
 
         _errors = errors;
         return errors.Count == 0;
@@ -291,7 +310,8 @@
         var f = _form!;
         var request = new UpdatePlatformSettingsRequest(
             f.CommissionPercent!.Value, f.MinimumAge!.Value, f.StoreAcceptanceTimeoutMinutes!.Value, f.DriverSearchTimeoutMinutes!.Value,
-            f.MtnMobileMoneyEnabled, f.OrangeMoneyEnabled, f.CashOnDeliveryEnabled);
+            f.MtnMobileMoneyEnabled, f.OrangeMoneyEnabled, f.CashOnDeliveryEnabled,
+            string.IsNullOrWhiteSpace(f.SupportPhone) ? null : f.SupportPhone.Trim());
 
         _saving = true;
         try
@@ -333,6 +353,7 @@
         Add("MTN Mobile Money", s.MtnMobileMoneyEnabled, f.MtnMobileMoneyEnabled, OnOff);
         Add("Orange Money", s.OrangeMoneyEnabled, f.OrangeMoneyEnabled, OnOff);
         Add("Paiement à la livraison", s.CashOnDeliveryEnabled, f.CashOnDeliveryEnabled, OnOff);
+        Add("Numéro du support", s.SupportPhone, string.IsNullOrWhiteSpace(f.SupportPhone) ? null : f.SupportPhone.Trim(), v => v ?? "aucun");
         return string.Join(" · ", changes) + ". Les changements s'appliquent immédiatement à toute l'application.";
     }
 

@@ -47,6 +47,7 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(PlatformSettingsResponse))]
 [JsonSerializable(typeof(UpdatePlatformSettingsRequest))]
 [JsonSerializable(typeof(IReadOnlyList<PaymentMethodResponse>))]
+[JsonSerializable(typeof(SupportContactResponse))]
 // Fichiers
 [JsonSerializable(typeof(FileUploadResponse))]
 // Magasins

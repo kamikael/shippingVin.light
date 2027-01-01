@@ -20,4 +20,8 @@ public interface IReferenceDataApi
     /// <summary>Moyens de paiement activés par l'admin, dans l'ordre d'affichage (écran 09).</summary>
     [Get("/" + ApiRoutes.Payments.Methods)]
     Task<IReadOnlyList<PaymentMethodResponse>> GetPaymentMethodsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Numéro du support réglé par l'admin (« Aide et réclamations » du Profil).</summary>
+    [Get("/" + ApiRoutes.Support.Base)]
+    Task<SupportContactResponse> GetSupportContactAsync(CancellationToken cancellationToken = default);
 }

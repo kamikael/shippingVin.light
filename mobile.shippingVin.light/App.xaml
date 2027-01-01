@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+﻿<?xml version="1.0" encoding="UTF-8" ?>
 <Application
     x:Class="mobile.shippingVin.light.App"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -20,7 +20,8 @@
             </ControlTemplate>
             <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
                 <Setter Property="ControlTemplate" Value="{StaticResource PageWithConnectivityBanner}" />
-                <Setter Property="BackgroundColor" Value="{StaticResource Background}" />
+                <!-- Dynamique : suit le thème choisi (ThemeService remplace les couleurs). -->
+                <Setter Property="BackgroundColor" Value="{DynamicResource Background}" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

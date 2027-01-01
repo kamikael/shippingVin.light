@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- « Missions disponibles » : « Livreur · Douala », « Bonjour Paul », interrupteur de disponibilité, tuiles du jour,
      missions proposées (Détails, Accepter la mission), en direct. -->
 <ContentPage
@@ -39,7 +39,7 @@
                         <Label Text="{Binding Hello}" Style="{StaticResource H2}" />
                     </VerticalStackLayout>
                     <Border Grid.Column="1" Padding="14,4,6,4" StrokeShape="RoundRectangle 999" StrokeThickness="0"
-                            BackgroundColor="{StaticResource Silver200}" VerticalOptions="Center" IsVisible="{Binding IsActive}">
+                            BackgroundColor="{StaticResource Neutral}" VerticalOptions="Center" IsVisible="{Binding IsActive}">
                         <HorizontalStackLayout Spacing="4">
                             <Label Text="{Binding AvailabilityLabel}" Style="{StaticResource BodyStrong}" FontSize="13" VerticalOptions="Center" />
                             <Switch IsToggled="{Binding IsAvailable}" OnColor="{StaticResource Success}" ThumbColor="{StaticResource White}" />
@@ -62,7 +62,7 @@
                     <Border Grid.Column="1" Style="{StaticResource CardCream}" Padding="14,12">
                         <VerticalStackLayout Spacing="4">
                             <Label Text="Espèces à reverser" Style="{StaticResource Caption}" />
-                            <Label Text="{Binding CashToRemit}" FontFamily="MontserratExtraBold" FontSize="22" TextColor="{StaticResource Wine700}" />
+                            <Label Text="{Binding CashToRemit}" FontFamily="MontserratExtraBold" FontSize="22" TextColor="{StaticResource AccentText}" />
                         </VerticalStackLayout>
                     </Border>
                 </Grid>
@@ -74,7 +74,7 @@
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Offered}" Spacing="12">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:MissionCard">
-                            <Border Padding="16,14" StrokeShape="RoundRectangle 14" Stroke="{StaticResource Gold500}" StrokeThickness="2" BackgroundColor="{StaticResource White}">
+                            <Border Padding="16,14" StrokeShape="RoundRectangle 14" Stroke="{StaticResource Gold500}" StrokeThickness="2" BackgroundColor="{StaticResource SurfaceRaised}">
                                 <VerticalStackLayout Spacing="8">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                         <Label Text="{Binding Reference}" FontFamily="MontserratExtraBold" FontSize="16" VerticalOptions="Center" />
@@ -85,7 +85,7 @@
                                             <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource Wine700}" IsVisible="{Binding IsCash}">
                                                 <Label Text="{Binding Badge}" Style="{StaticResource BadgeTextOnDark}" />
                                             </Border>
-                                            <Border Style="{StaticResource BadgeNeutral}" BackgroundColor="{StaticResource Cream100}" IsVisible="{Binding IsPending}">
+                                            <Border Style="{StaticResource BadgeNeutral}" BackgroundColor="{StaticResource Surface}" IsVisible="{Binding IsPending}">
                                                 <Label Text="{Binding Badge}" Style="{StaticResource BadgeText}" />
                                             </Border>
                                         </Grid>

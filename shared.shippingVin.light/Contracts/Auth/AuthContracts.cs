@@ -26,6 +26,7 @@ public sealed record UpdateProfileRequest(string FullName);
 public sealed record SetCityRequest(Guid CityId);
 
 /// <param name="CityId">Ville du client (écran 04) ; null tant qu'elle n'est pas choisie.</param>
+/// <param name="AgeVerified">Badge « Âge vérifié » du Profil : au moins une commande remise après contrôle de la pièce.</param>
 public sealed record UserProfileResponse(
     Guid Id,
     string FullName,
@@ -35,7 +36,8 @@ public sealed record UserProfileResponse(
     IReadOnlyList<UserRole> Roles,
     DateTime CreatedAt,
     Guid? CityId = null,
-    string? CityName = null);
+    string? CityName = null,
+    bool AgeVerified = false);
 
 /// <summary>Jetons renvoyés par l'inscription, la connexion et le rafraîchissement.</summary>
 /// <param name="AccessToken">JWT courte durée, à envoyer dans l'en-tête Authorization: Bearer.</param>

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- Écrans 11 « Suivi de commande » et 11b « Suivi, paiement à la livraison » : statut du paiement et de la commande,
      « Indiquez où vous livrer » (11b), frise en direct, « À payer au livreur » (11b), pièce d'identité, « Appeler le magasin ». -->
 <ContentPage
@@ -19,8 +19,8 @@
 
     <Grid RowDefinitions="Auto,*,Auto" Padding="16,12,16,16" RowSpacing="12">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <ImageButton Source="ic_close.png" Command="{Binding CloseCommand}" WidthRequest="44" HeightRequest="44" Padding="12"
-                         CornerRadius="22" BackgroundColor="{StaticResource Cream100}" SemanticProperties.Description="Fermer" />
+            <ImageButton Source="{AppThemeBinding Light=ic_close.png, Dark=ic_close_light.png}" Command="{Binding CloseCommand}" WidthRequest="44" HeightRequest="44" Padding="12"
+                         CornerRadius="22" BackgroundColor="{StaticResource Surface}" SemanticProperties.Description="Fermer" />
             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                 <Label Text="{Binding Title}" Style="{StaticResource H3}" FontSize="19" />
                 <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="12" />
@@ -67,7 +67,7 @@
 
                     <!-- 11b : où livrer -->
                     <Border Padding="14" StrokeShape="RoundRectangle 14" Stroke="{StaticResource Gold500}" StrokeThickness="2"
-                            BackgroundColor="{StaticResource Cream100}" IsVisible="{Binding NeedsAddress}">
+                            BackgroundColor="{StaticResource Surface}" IsVisible="{Binding NeedsAddress}">
                         <VerticalStackLayout Spacing="10">
                             <Label Text="Indiquez où vous livrer pour que le livreur vous trouve." Style="{StaticResource BodyStrong}" />
                             <controls:DeliveryLocationView BindingContext="{Binding Delivery}" />
@@ -86,7 +86,7 @@
                             </Grid>
                         </Border>
                         <Label Style="{StaticResource Caption}" Text="Préparez votre pièce d'identité : le livreur doit vérifier votre âge avant de vous remettre la commande." />
-                        <Label Text="Commander à nouveau" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Wine700}">
+                        <Label Text="Commander à nouveau" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource AccentText}">
                             <Label.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding ReorderCommand}" />
                             </Label.GestureRecognizers>

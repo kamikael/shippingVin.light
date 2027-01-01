@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- Écran 09 « Livraison et paiement » : « Où vous livrer ? », « Payer avec » MTN MoMo / Orange Money,
      récapitulatif (articles, livraison, total), « Payer 33 500 FCFA ». -->
 <ContentPage
@@ -13,7 +13,7 @@
 
     <Grid RowDefinitions="Auto,*,Auto" Padding="16,12,16,16" RowSpacing="12">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <controls:BackButton BackgroundColor="{StaticResource Cream100}" CornerRadius="22" Margin="0" />
+            <controls:BackButton BackgroundColor="{StaticResource Surface}" CornerRadius="22" Margin="0" />
             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                 <Label Text="Livraison et paiement" Style="{StaticResource H3}" FontSize="19" />
                 <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="12" />
@@ -33,13 +33,13 @@
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Operators}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:OperatorChoice">
-                                <Border Padding="14,10" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource White}"
-                                        Stroke="{StaticResource Silver200}" StrokeThickness="1">
+                                <Border Padding="14,10" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource SurfaceRaised}"
+                                        Stroke="{StaticResource Divider}" StrokeThickness="1">
                                     <Border.Triggers>
                                         <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
-                                            <Setter Property="Stroke" Value="{StaticResource Wine700}" />
+                                            <Setter Property="Stroke" Value="{StaticResource AccentText}" />
                                             <Setter Property="StrokeThickness" Value="2" />
-                                            <Setter Property="BackgroundColor" Value="{StaticResource Cream100}" />
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
                                         </DataTrigger>
                                     </Border.Triggers>
                                     <Border.GestureRecognizers>
@@ -74,7 +74,7 @@
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto">
                             <Label Text="Total" Style="{StaticResource H3}" />
-                            <Label Grid.Column="1" Text="{Binding TotalText}" FontFamily="MontserratExtraBold" FontSize="20" TextColor="{StaticResource Wine700}" />
+                            <Label Grid.Column="1" Text="{Binding TotalText}" FontFamily="MontserratExtraBold" FontSize="20" TextColor="{StaticResource AccentText}" />
                         </Grid>
                     </VerticalStackLayout>
                 </VerticalStackLayout>

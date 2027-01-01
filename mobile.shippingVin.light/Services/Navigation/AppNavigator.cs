@@ -1,4 +1,4 @@
-using CommunityToolkit.Maui.Alerts;
+﻿using CommunityToolkit.Maui.Alerts;
 using Microsoft.Extensions.Logging;
 using mobile.shippingVin.light.Services.Auth;
 using mobile.shippingVin.light.Services.Diagnostics;
@@ -83,6 +83,27 @@ public sealed class AppNavigator
 
     /// <summary>Ville du client enregistrée à l'inscription : entrée dans l'espace client.</summary>
     public Task CityChosenAsync() => OpenSpaceAsync();
+
+    /// <summary>
+    /// Thème changé (Profil › Apparence) : l'espace est recréé pour que toutes ses pages prennent les nouvelles couleurs,
+    /// puis on revient sur l'onglet où était l'utilisateur.
+    /// </summary>
+    public async Task ReloadAsync()
+    {
+        var tab = Shell.Current?.CurrentState.Location.OriginalString.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        await OpenSpaceAsync();
+        if (tab is not null && Shell.Current is { } shell)
+        {
+            try
+            {
+                await shell.GoToAsync($"//{tab}", animate: false);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                _logger.LogDebug(ex, "Onglet {Tab} introuvable après le changement de thème.", tab);
+            }
+        }
+    }
 
     private async Task OpenSpaceAsync()
     {

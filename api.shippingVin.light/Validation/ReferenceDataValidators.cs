@@ -3,6 +3,7 @@ using shared.shippingVin.light.Contracts.Catalog;
 using shared.shippingVin.light.Contracts.Cities;
 using shared.shippingVin.light.Contracts.Settings;
 using shared.shippingVin.light.Geo;
+using shared.shippingVin.light.Validation;
 
 namespace api.shippingVin.light.Validation;
 
@@ -72,5 +73,11 @@ public sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator<U
             .Must(r => r.MtnMobileMoneyEnabled || r.OrangeMoneyEnabled || r.CashOnDeliveryEnabled)
             .OverridePropertyName("PaymentMethods")
             .WithMessage("Au moins un moyen de paiement doit rester actif.");
+
+        // Facultatif : vide = pas de numéro (l'app propose l'e-mail du support).
+        RuleFor(r => r.SupportPhone)
+            .Must(p => PhoneNumbers.TryNormalize(p, PhoneNumbers.CameroonCountryCode, out _))
+            .When(r => !string.IsNullOrWhiteSpace(r.SupportPhone))
+            .WithMessage("Numéro du support invalide (ex. 6 90 00 00 00 ou +237 6 90 00 00 00).");
     }
 }

@@ -1438,6 +1438,11 @@ namespace api.shippingVin.light.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("store_acceptance_timeout_minutes");
 
+                    b.Property<string>("SupportPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("support_phone");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- MagProduits : recherche, filtres, liste avec photo, prix, stock +/-, interrupteur « Visible », badge « Épuisé ». -->
 <ContentPage
     x:Class="mobile.shippingVin.light.Pages.Store.StoreProductsPage"
@@ -22,7 +22,7 @@
         </Grid>
 
         <!-- Raccourci « Offre de la semaine » (affichée en haut de l'accueil des clients de la ville) -->
-        <Border Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource Ink900}" Padding="14,10"
+        <Border Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource Inverse}" Padding="14,10"
                 SemanticProperties.Description="{Binding OfferSummary, StringFormat='Offre de la semaine : {0}'}">
             <Border.GestureRecognizers>
                 <TapGestureRecognizer Command="{Binding OpenOfferCommand}" />
@@ -41,7 +41,7 @@
         <Border
             Grid.Row="2"
             Padding="14,0"
-            BackgroundColor="{StaticResource Cream100}"
+            BackgroundColor="{StaticResource Surface}"
             Stroke="{StaticResource ControlBorderBrush}"
             StrokeShape="RoundRectangle 24"
             HeightRequest="48">
@@ -116,7 +116,7 @@
                                 HeightRequest="60"
                                 StrokeThickness="0"
                                 StrokeShape="RoundRectangle 10"
-                                BackgroundColor="{StaticResource Cream100}"
+                                BackgroundColor="{StaticResource Surface}"
                                 VerticalOptions="Center">
                                 <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
                             </Border>
@@ -179,7 +179,7 @@
                                 </HorizontalStackLayout>
                             </VerticalStackLayout>
 
-                            <BoxView Grid.ColumnSpan="3" HeightRequest="1" Color="{StaticResource Silver200}" VerticalOptions="End" Margin="0,0,0,-10" />
+                            <BoxView Grid.ColumnSpan="3" HeightRequest="1" Color="{StaticResource Divider}" VerticalOptions="End" Margin="0,0,0,-10" />
                         </Grid>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>

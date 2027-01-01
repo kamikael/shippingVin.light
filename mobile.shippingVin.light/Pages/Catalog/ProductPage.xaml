@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- Écran 07 « Fiche produit » : photos (compteur « 1 / 3 »), catégorie, nom, région · pays · contenance · degré, prix,
      stock, magasin, description, tableau (marque, cépage, millésime), quantité et « Ajouter · 18 500 F ». -->
 <ContentPage
@@ -22,7 +22,7 @@
             <VerticalStackLayout Spacing="0">
 
                 <!-- ===== Photos ===== -->
-                <Grid HeightRequest="300" BackgroundColor="{StaticResource Cream100}">
+                <Grid HeightRequest="300" BackgroundColor="{StaticResource Surface}">
                     <CarouselView ItemsSource="{Binding Photos}" Position="{Binding PhotoPosition}" Loop="False"
                                   IndicatorView="PhotoDots" IsVisible="{Binding HasPhotos}" HorizontalScrollBarVisibility="Never">
                         <CarouselView.ItemTemplate>
@@ -36,7 +36,7 @@
 
                     <controls:BackButton BackgroundColor="#E6FFFFFF" CornerRadius="22" Margin="12,12,0,0" HorizontalOptions="Start" VerticalOptions="Start" />
 
-                    <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource Ink900}" StrokeShape="RoundRectangle 999"
+                    <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource Inverse}" StrokeShape="RoundRectangle 999"
                             Padding="10,2" Margin="0,20,16,0" HorizontalOptions="End" VerticalOptions="Start" IsVisible="{Binding HasManyPhotos}">
                         <Label Text="{Binding CounterText}" Style="{StaticResource BadgeTextOnDark}" />
                     </Border>
@@ -48,7 +48,7 @@
                                  WidthRequest="40" HeightRequest="40" Padding="8" CornerRadius="20" BackgroundColor="#E6FFFFFF"
                                  HorizontalOptions="End" VerticalOptions="Center" Margin="0,0,12,0" SemanticProperties.Description="Photo suivante" />
 
-                    <IndicatorView x:Name="PhotoDots" IndicatorColor="{StaticResource Smoke}" SelectedIndicatorColor="{StaticResource Wine700}"
+                    <IndicatorView x:Name="PhotoDots" IndicatorColor="{StaticResource Smoke}" SelectedIndicatorColor="{StaticResource AccentText}"
                                    IndicatorSize="8" HorizontalOptions="Center" VerticalOptions="End" Margin="0,0,0,12" HideSingle="True" />
                 </Grid>
 
@@ -60,14 +60,14 @@
 
                 <!-- ===== Informations ===== -->
                 <VerticalStackLayout Padding="20,20,20,24" Spacing="6" IsVisible="{Binding IsLoaded}">
-                    <Label Text="{Binding Eyebrow}" TextTransform="Uppercase" FontFamily="MontserratBold" FontSize="11" CharacterSpacing="1.2" TextColor="#7a4a06" />
+                    <Label Text="{Binding Eyebrow}" TextTransform="Uppercase" FontFamily="MontserratBold" FontSize="11" CharacterSpacing="1.2" TextColor="{StaticResource GoldText}" />
                     <Label Text="{Binding Name}" FontFamily="PlayfairBold" FontSize="26" LineHeight="1.15" TextColor="{StaticResource TextPrimary}" />
                     <Label Text="{Binding MetaLine}" FontFamily="MontserratMedium" FontSize="13" TextColor="{StaticResource TextMuted}"
                            IsVisible="{Binding MetaLine, Converter={StaticResource HasText}}" />
 
                     <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
                         <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
-                            <Label Text="{Binding PriceText}" FontFamily="MontserratExtraBold" FontSize="24" TextColor="{StaticResource Wine700}" VerticalOptions="Center" />
+                            <Label Text="{Binding PriceText}" FontFamily="MontserratExtraBold" FontSize="24" TextColor="{StaticResource AccentText}" VerticalOptions="Center" />
                             <Label Text="{Binding OldPriceText}" Style="{StaticResource Caption}" TextDecorations="Strikethrough" VerticalOptions="Center"
                                    IsVisible="{Binding OldPriceText, Converter={StaticResource HasText}}" />
                         </HorizontalStackLayout>
@@ -83,7 +83,7 @@
                         <HorizontalStackLayout.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding OpenStoreCommand}" />
                         </HorizontalStackLayout.GestureRecognizers>
-                        <Image Source="ic_store.png" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
+                        <Image Source="{AppThemeBinding Light=ic_store.png, Dark=ic_store_light.png}" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
                         <Label Text="{Binding SoldByText}" FontFamily="MontserratSemiBold" FontSize="13" TextColor="{StaticResource TextPrimary}"
                                TextDecorations="Underline" VerticalOptions="Center" />
                     </HorizontalStackLayout>
@@ -96,7 +96,7 @@
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:ProductFact">
                                 <Border FlexLayout.Basis="48%" Margin="0,0,0,8" Padding="12,10" StrokeThickness="0" StrokeShape="RoundRectangle 10"
-                                        BackgroundColor="{StaticResource Cream100}">
+                                        BackgroundColor="{StaticResource Surface}">
                                     <VerticalStackLayout Spacing="2">
                                         <Label Text="{Binding Label}" Style="{StaticResource Caption}" />
                                         <Label Text="{Binding Value}" FontFamily="MontserratSemiBold" FontSize="14" TextColor="{StaticResource TextPrimary}" />
@@ -110,16 +110,16 @@
         </ScrollView>
 
         <!-- ===== Quantité + Ajouter ===== -->
-        <VerticalStackLayout Grid.Row="1" Padding="20,12,20,20" Spacing="6" BackgroundColor="{StaticResource White}" IsVisible="{Binding IsLoaded}">
-            <BoxView HeightRequest="1" Color="{StaticResource Silver200}" Margin="-20,-12,-20,6" />
+        <VerticalStackLayout Grid.Row="1" Padding="20,12,20,20" Spacing="6" BackgroundColor="{StaticResource SurfaceRaised}" IsVisible="{Binding IsLoaded}">
+            <BoxView HeightRequest="1" Color="{StaticResource Divider}" Margin="-20,-12,-20,6" />
             <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="12">
-                <ImageButton Source="ic_minus.png" Command="{Binding DecreaseCommand}" WidthRequest="44" HeightRequest="44" Padding="11"
-                             CornerRadius="22" BorderWidth="1" BorderColor="{StaticResource ControlBorder}" BackgroundColor="{StaticResource White}"
+                <ImageButton Source="{AppThemeBinding Light=ic_minus.png, Dark=ic_minus_light.png}" Command="{Binding DecreaseCommand}" WidthRequest="44" HeightRequest="44" Padding="11"
+                             CornerRadius="22" BorderWidth="1" BorderColor="{StaticResource ControlBorder}" BackgroundColor="{StaticResource SurfaceRaised}"
                              SemanticProperties.Description="Retirer une bouteille" />
                 <Label Grid.Column="1" Text="{Binding Quantity}" MinimumWidthRequest="22" HorizontalTextAlignment="Center" VerticalOptions="Center"
                        FontFamily="MontserratExtraBold" FontSize="17" SemanticProperties.Description="{Binding Quantity, StringFormat='Quantité : {0}'}" />
-                <ImageButton Grid.Column="2" Source="ic_plus.png" Command="{Binding IncreaseCommand}" WidthRequest="44" HeightRequest="44" Padding="11"
-                             CornerRadius="22" BorderWidth="1" BorderColor="{StaticResource ControlBorder}" BackgroundColor="{StaticResource White}"
+                <ImageButton Grid.Column="2" Source="{AppThemeBinding Light=ic_plus.png, Dark=ic_plus_light.png}" Command="{Binding IncreaseCommand}" WidthRequest="44" HeightRequest="44" Padding="11"
+                             CornerRadius="22" BorderWidth="1" BorderColor="{StaticResource ControlBorder}" BackgroundColor="{StaticResource SurfaceRaised}"
                              SemanticProperties.Description="Ajouter une bouteille" />
                 <Button Grid.Column="3" Text="{Binding AddText}" Command="{Binding AddCommand}" />
             </Grid>

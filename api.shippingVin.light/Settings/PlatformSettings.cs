@@ -28,6 +28,12 @@ public class PlatformSettings : BaseEntity
 
     public bool CashOnDeliveryEnabled { get; set; }
 
+    /// <summary>
+    /// Numéro du support (E.164), saisi par l'admin : « Aide et réclamations » du Profil propose WhatsApp ou un appel.
+    /// Vide : l'app propose l'e-mail du support.
+    /// </summary>
+    public string? SupportPhone { get; set; }
+
     /// <summary>Dernier admin ayant modifié les paramètres (« modifié par »). La date est UpdatedAt.</summary>
     public Guid? UpdatedById { get; set; }
     public AppUser? UpdatedBy { get; set; }
@@ -46,6 +52,7 @@ public class PlatformSettingsConfiguration : IEntityTypeConfiguration<PlatformSe
         });
 
         builder.Property(s => s.CommissionPercent).HasPrecision(5, 2);
+        builder.Property(s => s.SupportPhone).HasMaxLength(20);
         builder.HasOne(s => s.UpdatedBy).WithMany().HasForeignKey(s => s.UpdatedById);
 
         var seededAt = new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc);

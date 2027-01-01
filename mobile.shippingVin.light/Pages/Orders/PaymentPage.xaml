@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- Écran 10 « Paiement Mobile Money » : « En attente de confirmation », « Validez le paiement sur votre téléphone »,
      montant et numéro masqué, 3 étapes, compte à rebours, ouverture automatique du suivi, « Changer de moyen de paiement ». -->
 <ContentPage
@@ -15,8 +15,8 @@
             <VerticalStackLayout Spacing="14">
                 <!-- Téléphone -->
                 <Border WidthRequest="136" HeightRequest="136" StrokeShape="RoundRectangle 68" Stroke="{StaticResource Gold500}" StrokeThickness="4"
-                        BackgroundColor="{StaticResource Cream100}" HorizontalOptions="Center" Margin="0,8,0,0">
-                    <Border WidthRequest="92" HeightRequest="92" StrokeShape="RoundRectangle 46" StrokeThickness="0" BackgroundColor="{StaticResource Ink900}">
+                        BackgroundColor="{StaticResource Surface}" HorizontalOptions="Center" Margin="0,8,0,0">
+                    <Border WidthRequest="92" HeightRequest="92" StrokeShape="RoundRectangle 46" StrokeThickness="0" BackgroundColor="{StaticResource Inverse}">
                         <Image Source="ic_smartphone.png" WidthRequest="30" HeightRequest="30" />
                     </Border>
                 </Border>
@@ -43,19 +43,19 @@
                 <Border Style="{StaticResource CardCream}" Padding="16">
                     <VerticalStackLayout Spacing="14">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                            <Border WidthRequest="26" HeightRequest="26" StrokeShape="RoundRectangle 13" StrokeThickness="0" BackgroundColor="{StaticResource Ink900}" VerticalOptions="Start">
+                            <Border WidthRequest="26" HeightRequest="26" StrokeShape="RoundRectangle 13" StrokeThickness="0" BackgroundColor="{StaticResource Inverse}" VerticalOptions="Start">
                                 <Label Text="1" TextColor="{StaticResource White}" FontFamily="MontserratBold" FontSize="12" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <Label Grid.Column="1" Text="{Binding StepOne}" FontSize="14" VerticalOptions="Center" />
                         </Grid>
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                            <Border WidthRequest="26" HeightRequest="26" StrokeShape="RoundRectangle 13" StrokeThickness="0" BackgroundColor="{StaticResource Ink900}" VerticalOptions="Start">
+                            <Border WidthRequest="26" HeightRequest="26" StrokeShape="RoundRectangle 13" StrokeThickness="0" BackgroundColor="{StaticResource Inverse}" VerticalOptions="Start">
                                 <Label Text="2" TextColor="{StaticResource White}" FontFamily="MontserratBold" FontSize="12" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <Label Grid.Column="1" Text="Composez votre code secret pour confirmer." FontSize="14" VerticalOptions="Center" />
                         </Grid>
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                            <Border WidthRequest="26" HeightRequest="26" StrokeShape="RoundRectangle 13" StrokeThickness="0" BackgroundColor="{StaticResource Ink900}" VerticalOptions="Start">
+                            <Border WidthRequest="26" HeightRequest="26" StrokeShape="RoundRectangle 13" StrokeThickness="0" BackgroundColor="{StaticResource Inverse}" VerticalOptions="Start">
                                 <Label Text="3" TextColor="{StaticResource White}" FontFamily="MontserratBold" FontSize="12" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <Label Grid.Column="1" Text="Revenez ici : le magasin lance la préparation." FontSize="14" VerticalOptions="Center" />

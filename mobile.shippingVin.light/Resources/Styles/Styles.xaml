@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+﻿<?xml version="1.0" encoding="UTF-8" ?>
 <?xaml-comp compile="true" ?>
 <!--
     Styles BOIT EXPRESS. Police : Montserrat (texte), Playfair Display (noms de vins).
@@ -6,6 +6,7 @@
             <Label Style="{StaticResource H1}" />, <Border Style="{StaticResource BadgeSuccess}"><Label Style="{StaticResource BadgeText}" TextColor="White" /></Border>
 -->
 <ResourceDictionary
+    x:Class="mobile.shippingVin.light.Resources.Styles.AppStyles"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
@@ -90,7 +91,7 @@
     <Style x:Key="ErrorText" TargetType="Label">
         <Setter Property="FontFamily" Value="MontserratMedium" />
         <Setter Property="FontSize" Value="13" />
-        <Setter Property="TextColor" Value="{StaticResource Danger}" />
+        <Setter Property="TextColor" Value="{StaticResource DangerText}" />
     </Style>
 
     <!-- ========== Boutons (pilules) ========== -->
@@ -129,9 +130,9 @@
     <Style x:Key="SecondaryButton" TargetType="Button">
         <Setter Property="FontFamily" Value="MontserratBold" />
         <Setter Property="FontSize" Value="15" />
-        <Setter Property="TextColor" Value="{StaticResource Accent}" />
+        <Setter Property="TextColor" Value="{StaticResource AccentText}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
-        <Setter Property="BorderColor" Value="{StaticResource Accent}" />
+        <Setter Property="BorderColor" Value="{StaticResource AccentText}" />
         <Setter Property="BorderWidth" Value="2" />
         <Setter Property="CornerRadius" Value="24" />
         <Setter Property="MinimumHeightRequest" Value="48" />
@@ -140,8 +141,8 @@
 
     <!-- Action destructrice : contour rouge. -->
     <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-        <Setter Property="TextColor" Value="{StaticResource Danger}" />
-        <Setter Property="BorderColor" Value="{StaticResource Danger}" />
+        <Setter Property="TextColor" Value="{StaticResource DangerText}" />
+        <Setter Property="BorderColor" Value="{StaticResource DangerText}" />
     </Style>
 
     <!-- Lien sous forme de bouton (« J'ai déjà un compte »). -->
@@ -170,8 +171,8 @@
     </Style>
     <!-- Bandeau noir (offre, en-têtes). -->
     <Style x:Key="CardDark" TargetType="Border" BasedOn="{StaticResource Card}">
-        <Setter Property="BackgroundColor" Value="{StaticResource Ink900}" />
-        <Setter Property="Stroke" Value="{StaticResource InkBrush}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource Inverse}" />
+        <Setter Property="Stroke" Value="{StaticResource InverseBrush}" />
     </Style>
 
     <!-- ========== Puces (filtres) ========== -->
@@ -179,7 +180,7 @@
         <Setter Property="FontFamily" Value="MontserratSemiBold" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
-        <Setter Property="BackgroundColor" Value="{StaticResource White}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource SurfaceRaised}" />
         <Setter Property="BorderColor" Value="{StaticResource ControlBorder}" />
         <Setter Property="BorderWidth" Value="1" />
         <Setter Property="CornerRadius" Value="18" />
@@ -205,7 +206,7 @@
     <Style x:Key="BadgeText" TargetType="Label">
         <Setter Property="FontFamily" Value="MontserratBold" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+        <Setter Property="TextColor" Value="{StaticResource Ink900}" /><!-- badges or / gris clair : texte noir dans les deux thèmes -->
     </Style>
     <!-- À valider / à accepter : or, texte noir. -->
     <Style x:Key="BadgeWarning" TargetType="Border" BasedOn="{StaticResource Badge}">
@@ -266,7 +267,7 @@
     </Style>
     <!-- Cadre d'un champ (Entry/Picker sans bordure native) : bordure 1 px, rayon 12. -->
     <Style x:Key="Field" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{StaticResource White}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource SurfaceRaised}" />
         <Setter Property="Stroke" Value="{StaticResource ControlBorderBrush}" />
         <Setter Property="StrokeThickness" Value="1" />
         <Setter Property="StrokeShape" Value="RoundRectangle 12" />
@@ -279,13 +280,13 @@
         <Setter Property="ThumbColor" Value="{StaticResource White}" />
     </Style>
     <Style TargetType="CheckBox">
-        <Setter Property="Color" Value="{StaticResource Accent}" />
+        <Setter Property="Color" Value="{StaticResource AccentText}" />
     </Style>
     <Style TargetType="ActivityIndicator">
         <Setter Property="Color" Value="{StaticResource Primary}" />
     </Style>
     <Style TargetType="RefreshView">
-        <Setter Property="RefreshColor" Value="{StaticResource Accent}" />
+        <Setter Property="RefreshColor" Value="{StaticResource AccentText}" />
     </Style>
     <Style TargetType="BoxView">
         <Setter Property="Color" Value="{StaticResource Divider}" />
@@ -298,21 +299,21 @@
     </Style>
 
     <Style TargetType="Shell" ApplyToDerivedTypes="True">
-        <Setter Property="Shell.BackgroundColor" Value="{StaticResource White}" />
-        <Setter Property="Shell.ForegroundColor" Value="{StaticResource Ink900}" />
-        <Setter Property="Shell.TitleColor" Value="{StaticResource Ink900}" />
-        <Setter Property="Shell.DisabledColor" Value="{StaticResource Silver200}" />
+        <Setter Property="Shell.BackgroundColor" Value="{StaticResource Background}" />
+        <Setter Property="Shell.ForegroundColor" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Shell.TitleColor" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Shell.DisabledColor" Value="{StaticResource Disabled}" />
         <Setter Property="Shell.UnselectedColor" Value="{StaticResource TextMuted}" />
         <Setter Property="Shell.NavBarHasShadow" Value="False" />
-        <Setter Property="Shell.TabBarBackgroundColor" Value="{StaticResource White}" />
+        <Setter Property="Shell.TabBarBackgroundColor" Value="{StaticResource SurfaceRaised}" />
         <Setter Property="Shell.TabBarForegroundColor" Value="{StaticResource GoldText}" />
         <Setter Property="Shell.TabBarTitleColor" Value="{StaticResource GoldText}" />
         <Setter Property="Shell.TabBarUnselectedColor" Value="{StaticResource TextMuted}" />
     </Style>
 
     <Style TargetType="NavigationPage">
-        <Setter Property="BarBackgroundColor" Value="{StaticResource White}" />
-        <Setter Property="BarTextColor" Value="{StaticResource Ink900}" />
-        <Setter Property="IconColor" Value="{StaticResource Ink900}" />
+        <Setter Property="BarBackgroundColor" Value="{StaticResource Background}" />
+        <Setter Property="BarTextColor" Value="{StaticResource TextPrimary}" />
+        <Setter Property="IconColor" Value="{StaticResource TextPrimary}" />
     </Style>
 </ResourceDictionary>

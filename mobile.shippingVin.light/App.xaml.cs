@@ -1,4 +1,4 @@
-namespace mobile.shippingVin.light;
+﻿namespace mobile.shippingVin.light;
 
 public partial class App : Application
 {
@@ -8,6 +8,7 @@ public partial class App : Application
     {
         InitializeComponent();
         _services = services;
+        services.GetRequiredService<Services.Theme.ThemeService>().ApplySaved(); // thème clair / sombre choisi dans le Profil
         RouteRegistry.RegisterOnce();
         // Exceptions non gérées et tâches en échec non observées : Services/Diagnostics/GlobalExceptionHandlers (Crashlytics).
     }

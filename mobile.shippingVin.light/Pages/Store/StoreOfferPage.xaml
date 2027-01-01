@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- Espace magasin · « Offre de la semaine » (pas encore de maquette) : demande d'offre validée par BOIT EXPRESS ;
      accroche, précision, fin de l'offre, aperçu de la carte telle que les clients la verront en haut de l'accueil. -->
 <ContentPage
@@ -35,7 +35,7 @@
                                 <Setter Property="FontFamily" Value="MontserratBold" />
                             </DataTrigger>
                             <DataTrigger TargetType="Label" Binding="{Binding IsRejected}" Value="True">
-                                <Setter Property="TextColor" Value="{StaticResource Danger}" />
+                                <Setter Property="TextColor" Value="{StaticResource DangerText}" />
                             </DataTrigger>
                         </Label.Triggers>
                     </Label>
@@ -44,7 +44,7 @@
                 <!-- Aperçu : la carte du carrousel de l'accueil client -->
                 <VerticalStackLayout Spacing="6">
                     <Label Style="{StaticResource FieldLabel}" Text="Aperçu sur l'accueil des clients" />
-                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{StaticResource Ink900}" Padding="18,14" MinimumHeightRequest="112">
+                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{StaticResource Inverse}" Padding="18,14" MinimumHeightRequest="112">
                         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,*">
                             <Label Text="OFFRE DE LA SEMAINE" FontFamily="MontserratBold" FontSize="11" CharacterSpacing="1.5" TextColor="{StaticResource Gold500}" />
                             <Label Grid.Row="1" Text="{Binding PreviewTitle}" FontFamily="MontserratExtraBold" FontSize="18" TextColor="{StaticResource White}" LineBreakMode="TailTruncation" MaxLines="1" />

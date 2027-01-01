@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <!-- Frise de la commande (écrans 08b et 11) : étapes faites (vert), en cours (or), à venir (cercle vide). -->
 <ContentView
     x:Class="mobile.shippingVin.light.Controls.OrderStepsView"
@@ -23,7 +23,7 @@
                     </Border>
                     <!-- À venir -->
                     <Border WidthRequest="24" HeightRequest="24" StrokeThickness="2" Stroke="{StaticResource ControlBorder}" StrokeShape="RoundRectangle 12"
-                            BackgroundColor="{StaticResource White}" IsVisible="{Binding IsTodo}" VerticalOptions="Start" />
+                            BackgroundColor="{StaticResource SurfaceRaised}" IsVisible="{Binding IsTodo}" VerticalOptions="Start" />
 
                     <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Start">
                         <Label Text="{Binding Title}" FontSize="15" FontFamily="MontserratMedium" TextColor="{StaticResource TextPrimary}">

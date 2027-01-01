@@ -98,8 +98,7 @@ public sealed class AuthController(
     public async Task<UserProfileResponse> GetProfile()
     {
         var user = await GetCurrentUserAsync();
-        await db.LoadCityAsync(user);
-        return user.ToProfile(await userManager.GetRolesAsync(user));
+        return await db.ProfileAsync(user, await userManager.GetRolesAsync(user));
     }
 
     /// <summary>Mise à jour du profil de l'utilisateur connecté.</summary>
@@ -114,8 +113,7 @@ public sealed class AuthController(
         user.FullName = request.FullName.Trim();
         AccountService.ThrowIfFailed(await userManager.UpdateAsync(user));
 
-        await db.LoadCityAsync(user);
-        return user.ToProfile(await userManager.GetRolesAsync(user));
+        return await db.ProfileAsync(user, await userManager.GetRolesAsync(user));
     }
 
     /// <summary>Ville du compte (écran 04, puis Profil). Seule une ville active peut être choisie.</summary>
@@ -134,7 +132,7 @@ public sealed class AuthController(
         user.City = city;
         AccountService.ThrowIfFailed(await userManager.UpdateAsync(user));
 
-        return user.ToProfile(await userManager.GetRolesAsync(user));
+        return await db.ProfileAsync(user, await userManager.GetRolesAsync(user), cancellationToken);
     }
 
     private async Task<AppUser?> FindByIdentifierAsync(string identifier, CancellationToken cancellationToken)

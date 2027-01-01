@@ -17,7 +17,8 @@ public sealed record PlatformSettingsResponse(
     bool OrangeMoneyEnabled,
     bool CashOnDeliveryEnabled,
     DateTime UpdatedAt,
-    string? UpdatedByName);
+    string? UpdatedByName,
+    string? SupportPhone = null);
 
 /// <summary>Moyen de paiement proposé au client (écran 09) : seuls les moyens activés dans le back office sont renvoyés.</summary>
 public sealed record PaymentMethodResponse(PaymentMethod Method, string Label);
@@ -29,4 +30,9 @@ public sealed record UpdatePlatformSettingsRequest(
     int DriverSearchTimeoutMinutes,
     bool MtnMobileMoneyEnabled,
     bool OrangeMoneyEnabled,
-    bool CashOnDeliveryEnabled);
+    bool CashOnDeliveryEnabled,
+    string? SupportPhone = null);
+
+/// <summary>Contact du support pour « Aide et réclamations » (Profil) : numéro réglé par l'admin, null s'il n'est pas saisi.</summary>
+/// <param name="PhoneNumber">Format E.164 (+237690000000) : WhatsApp ou appel.</param>
+public sealed record SupportContactResponse(string? PhoneNumber);

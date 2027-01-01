@@ -35,6 +35,12 @@ public static class ApiRoutes
         public const string Base = Root + "/cities";
     }
 
+    /// <summary>Contact du support (« Aide et réclamations » du Profil).</summary>
+    public static class Support
+    {
+        public const string Base = Root + "/support";
+    }
+
     /// <summary>Catégories de produits actives (filtres de l'écran 06).</summary>
     public static class Categories
     {

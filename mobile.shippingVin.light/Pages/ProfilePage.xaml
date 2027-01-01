@@ -1,28 +1,58 @@
-<?xml version="1.0" encoding="utf-8" ?>
-<!-- Profil (maquette 14), commun aux espaces client, livreur et magasin. -->
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<!-- Profil (maquette 13), commun aux espaces client, livreur et magasin : identité, ville du client, Apparence,
+     Aide et réclamations, déconnexion, version. -->
 <ContentPage
     x:Class="mobile.shippingVin.light.Pages.ProfilePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:theme="clr-namespace:mobile.shippingVin.light.Services.Theme"
     xmlns:vm="clr-namespace:mobile.shippingVin.light.ViewModels"
     x:DataType="vm:ProfileViewModel"
+    Shell.NavBarIsVisible="False"
     Title="Profil">
 
     <ContentPage.Resources>
         <toolkit:IsNotNullConverter x:Key="IsNotNull" />
         <Style x:Key="Row" TargetType="Grid">
             <Setter Property="Padding" Value="4,16" />
-            <Setter Property="ColumnSpacing" Value="12" />
+            <Setter Property="ColumnSpacing" Value="14" />
+        </Style>
+        <Style x:Key="RowIcon" TargetType="Image">
+            <Setter Property="WidthRequest" Value="24" />
+            <Setter Property="HeightRequest" Value="24" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+        <Style x:Key="RowText" TargetType="Label" BasedOn="{StaticResource BodyStrong}">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+        <!-- Sélecteur Clair / Sombre : choix en cours inversé (pilule foncée en clair, claire en sombre). -->
+        <Style x:Key="Segment" TargetType="Button">
+            <Setter Property="FontFamily" Value="MontserratBold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="HeightRequest" Value="36" />
+            <Setter Property="MinimumHeightRequest" Value="36" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="BorderWidth" Value="0" />
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+        </Style>
+        <Style x:Key="SegmentSelected" TargetType="Button" BasedOn="{StaticResource Segment}">
+            <Setter Property="BackgroundColor" Value="{StaticResource TextPrimary}" />
+            <Setter Property="TextColor" Value="{StaticResource Background}" />
         </Style>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="*,Auto" Padding="16,8,16,16">
-        <ScrollView>
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,12,16,16">
+        <Label Text="Profil" Style="{StaticResource H1}" Margin="0,0,0,14" />
+
+        <ScrollView Grid.Row="1">
             <VerticalStackLayout Spacing="0">
-                <!-- Identité -->
-                <Border Style="{StaticResource CardDark}" Padding="18">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                <!-- Identité : initiales, nom, téléphone, badge -->
+                <Border Style="{StaticResource CardDark}" Padding="18" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
                         <Border WidthRequest="60" HeightRequest="60" StrokeThickness="0" StrokeShape="RoundRectangle 30"
                                 BackgroundColor="{StaticResource Primary}" VerticalOptions="Center">
                             <Label Text="{Binding Initials}" FontSize="22" FontFamily="MontserratExtraBold" TextColor="{StaticResource OnPrimary}"
@@ -32,32 +62,75 @@
                             <Label Text="{Binding FullName}" FontSize="18" FontFamily="MontserratExtraBold" TextColor="{StaticResource Ivory}" />
                             <Label Text="{Binding Contact}" FontSize="13" TextColor="{StaticResource Smoke}"
                                    IsVisible="{Binding Contact, Converter={StaticResource IsNotNull}}" />
-                            <Border Style="{StaticResource BadgeSuccess}" HorizontalOptions="Start">
-                                <Label Style="{StaticResource BadgeTextOnDark}" Text="{Binding SpaceLabel}" />
+                            <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource Leaf500}" IsVisible="{Binding HasBadge}">
+                                <Label Style="{StaticResource BadgeText}" Text="{Binding SpaceLabel}" />
                             </Border>
                         </VerticalStackLayout>
                     </Grid>
                 </Border>
 
-                <!-- Ville (client) : modifiable -->
-                <Grid Style="{StaticResource Row}" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0" IsVisible="{Binding IsClient}">
+                <!-- Ma ville (client) : modifiable -->
+                <Grid Style="{StaticResource Row}" ColumnDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding IsClient}">
                     <Grid.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding ChangeCityCommand}" />
                     </Grid.GestureRecognizers>
-                    <Label Style="{StaticResource BodyStrong}" Text="Ma ville" VerticalOptions="Center" />
-                    <Label Grid.Column="1" Style="{StaticResource Muted}" Text="{Binding CityName}" VerticalOptions="Center" />
-                    <Label Grid.Column="2" Text="›" FontSize="22" TextColor="{StaticResource TextMuted}" VerticalOptions="Center" />
+                    <Image Source="ic_city.png" Style="{StaticResource RowIcon}" />
+                    <Label Grid.Column="1" Style="{StaticResource RowText}" Text="Ma ville" />
+                    <Label Grid.Column="2" Style="{StaticResource Muted}" Text="{Binding CityName}" VerticalOptions="Center" />
+                    <Label Grid.Column="3" Text="›" FontSize="22" TextColor="{StaticResource TextMuted}" VerticalOptions="Center" />
                 </Grid>
                 <BoxView HeightRequest="1" Color="{StaticResource Divider}" IsVisible="{Binding IsClient}" />
 
+                <!-- Apparence : Clair / Sombre -->
+                <Grid Style="{StaticResource Row}" ColumnDefinitions="Auto,*,Auto" Padding="4,10">
+                    <Image Source="ic_theme.png" Style="{StaticResource RowIcon}" />
+                    <Label Grid.Column="1" Style="{StaticResource RowText}" Text="Apparence" />
+                    <Border Grid.Column="2" Padding="3" StrokeShape="RoundRectangle 21" StrokeThickness="1"
+                            Stroke="{StaticResource DividerBrush}" BackgroundColor="{StaticResource Surface}">
+                        <HorizontalStackLayout Spacing="2">
+                            <Button Text="Clair" Command="{Binding ChooseThemeCommand}" CommandParameter="{x:Static theme:AppThemeChoice.Light}">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsLight}" Value="True">
+                                        <Setter Property="Style" Value="{StaticResource SegmentSelected}" />
+                                    </DataTrigger>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsLight}" Value="False">
+                                        <Setter Property="Style" Value="{StaticResource Segment}" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                            <Button Text="Sombre" Command="{Binding ChooseThemeCommand}" CommandParameter="{x:Static theme:AppThemeChoice.Dark}">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsDark}" Value="True">
+                                        <Setter Property="Style" Value="{StaticResource SegmentSelected}" />
+                                    </DataTrigger>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsDark}" Value="False">
+                                        <Setter Property="Style" Value="{StaticResource Segment}" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                        </HorizontalStackLayout>
+                    </Border>
+                </Grid>
+                <BoxView HeightRequest="1" Color="{StaticResource Divider}" />
 
-                <!-- Déconnexion -->
-                <Grid Style="{StaticResource Row}" ColumnDefinitions="*,Auto">
+                <!-- Aide et réclamations : WhatsApp ou appel vers le support -->
+                <Grid Style="{StaticResource Row}" ColumnDefinitions="Auto,*">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding HelpCommand}" />
+                    </Grid.GestureRecognizers>
+                    <Image Source="ic_help.png" Style="{StaticResource RowIcon}" />
+                    <Label Grid.Column="1" Style="{StaticResource RowText}" Text="Aide et réclamations" />
+                </Grid>
+                <BoxView HeightRequest="1" Color="{StaticResource Divider}" />
+
+                <!-- Déconnexion : session, panier et cache effacés du téléphone -->
+                <Grid Style="{StaticResource Row}" ColumnDefinitions="Auto,*,Auto">
                     <Grid.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding SignOutCommand}" />
                     </Grid.GestureRecognizers>
-                    <Label Style="{StaticResource BodyStrong}" Text="Se déconnecter" TextColor="{StaticResource Danger}" />
-                    <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="20" />
+                    <Image Source="{AppThemeBinding Light=ic_logout.png, Dark=ic_logout_light.png}" Style="{StaticResource RowIcon}" />
+                    <Label Grid.Column="1" Style="{StaticResource RowText}" Text="Se déconnecter" TextColor="{StaticResource DangerText}" />
+                    <ActivityIndicator Grid.Column="2" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="20" />
                 </Grid>
 
                 <!-- Test Crashlytics : builds Debug uniquement -->
@@ -70,6 +143,6 @@
             </VerticalStackLayout>
         </ScrollView>
 
-        <Label Grid.Row="1" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" Text="{Binding Version}" />
+        <Label Grid.Row="2" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" Text="{Binding Version}" Margin="0,8,0,0" />
     </Grid>
 </ContentPage>

@@ -58,6 +58,7 @@ public static class MauiProgram
         services.AddSingleton<IPhotoUploader, PhotoUploader>();
         services.AddSingleton<ILocationService, LocationService>();
         services.AddSingleton<mobile.shippingVin.light.Services.Driver.MissionOutbox>(); // remises et échecs gardés hors réseau
+        services.AddSingleton<mobile.shippingVin.light.Services.Theme.ThemeService>(); // Profil › Apparence (clair / sombre)
 
         // Déconnexion : données locales à effacer (le panier ajoutera la sienne).
         services.AddSingleton<ISignOutCleanup, CacheDirectoryCleanup>();

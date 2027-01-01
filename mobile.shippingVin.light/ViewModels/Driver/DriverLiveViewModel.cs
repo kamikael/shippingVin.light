@@ -1,4 +1,4 @@
-using mobile.shippingVin.light.Services;
+﻿using mobile.shippingVin.light.Services;
 using mobile.shippingVin.light.Services.Driver;
 using mobile.shippingVin.light.Services.Orders;
 using shared.shippingVin.light.Api;
@@ -28,10 +28,10 @@ public abstract class DriverLiveViewModel(IDriverSpaceApi driverSpace, OrderUpda
         updates.StatusChanged += OnStatusChanged;
         updates.Reconnected += OnChanged;
         AppLifecycle.Resumed += OnChanged;
-        outbox.Changed += OnChanged;
-        outbox.Start();
+        Outbox.Changed += OnChanged;
+        Outbox.Start();
         _ = updates.EnsureConnectedAsync();
-        _ = outbox.FlushAsync();
+        _ = Outbox.FlushAsync();
         await LoadAsync(quiet: false);
 
         var polling = _polling = new CancellationTokenSource();
@@ -45,7 +45,7 @@ public abstract class DriverLiveViewModel(IDriverSpaceApi driverSpace, OrderUpda
         updates.StatusChanged -= OnStatusChanged;
         updates.Reconnected -= OnChanged;
         AppLifecycle.Resumed -= OnChanged;
-        outbox.Changed -= OnChanged;
+        Outbox.Changed -= OnChanged;
         _polling?.Cancel();
         _polling = null;
     }
@@ -86,7 +86,7 @@ public abstract class DriverLiveViewModel(IDriverSpaceApi driverSpace, OrderUpda
         {
             while (await timer.WaitForNextTickAsync(token))
             {
-                await outbox.FlushAsync(); // serveur de nouveau joignable sans changement de réseau
+                await Outbox.FlushAsync(); // serveur de nouveau joignable sans changement de réseau
                 await MainThread.InvokeOnMainThreadAsync(() => LoadAsync(quiet: true));
             }
         }
