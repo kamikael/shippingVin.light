@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Data.Identity;
@@ -107,7 +107,20 @@ try
 
     // ---------- Temps réel (SignalR) ----------
     builder.Services.AddSignalR();
-    builder.Services.AddSingleton<IOrderNotifier, SignalROrderNotifier>();
+    builder.Services.AddSingleton<SignalROrderNotifier>();
+
+    // ---------- Notifications push (Firebase Cloud Messaging, app fermée ou en arrière-plan) ----------
+    // Compte de service : Firebase:ServiceAccountPath (ou ServiceAccountJson) dans les user-secrets, jamais dans Git.
+    builder.Services.Configure<api.shippingVin.light.Push.FirebaseOptions>(builder.Configuration.GetSection(api.shippingVin.light.Push.FirebaseOptions.SectionName));
+    builder.Services.AddSingleton<api.shippingVin.light.Push.PushQueue>();
+    builder.Services.AddSingleton<api.shippingVin.light.Push.IPushService, api.shippingVin.light.Push.PushService>();
+    builder.Services.AddSingleton(api.shippingVin.light.Push.PushSetup.CreateSender);
+    builder.Services.AddHostedService<api.shippingVin.light.Push.PushDispatcher>();
+    builder.Services.AddSingleton<api.shippingVin.light.Push.PushOrderNotifier>();
+    builder.Services.AddScoped<api.shippingVin.light.Devices.DeviceService>();
+    // Commandes : temps réel (app ouverte) puis push (app fermée).
+    builder.Services.AddSingleton<IOrderNotifier>(sp => new api.shippingVin.light.Push.CompositeOrderNotifier(
+        sp.GetRequiredService<SignalROrderNotifier>(), sp.GetRequiredService<api.shippingVin.light.Push.PushOrderNotifier>()));
     builder.Services.AddSingleton<IAdminFeed, SignalRAdminFeed>();
     builder.Services.AddScoped<api.shippingVin.light.Offers.StoreOfferService>();
 
@@ -124,7 +137,7 @@ try
     builder.Services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalFileStorage>()); // stockage cloud plus tard : changer cette ligne
     builder.Services.AddSingleton<UploadProcessor>();
     builder.Services.AddSingleton<FileUrls>();
-    builder.Services.AddSingleton<IStoreDecisionNotifier, LoggingStoreDecisionNotifier>(); // SHIP-64 : notifications réelles
+    builder.Services.AddSingleton<IStoreDecisionNotifier, PushStoreDecisionNotifier>(); // magasin validé ou refusé : push au gérant
 
     // ---------- MVC, validation, erreurs ----------
     builder.Services.AddApiRateLimiting(builder.Configuration);

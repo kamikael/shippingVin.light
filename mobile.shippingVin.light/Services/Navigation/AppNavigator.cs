@@ -76,6 +76,7 @@ public sealed class AppNavigator
     /// <summary>Déconnexion : révocation (si réseau), stockage sécurisé, panier et cache vidés, retour à l'accueil.</summary>
     public async Task SignOutAsync()
     {
+        await _services.GetRequiredService<Push.PushNotificationService>().SigningOutAsync(); // avant la révocation (appel authentifié)
         await _session.SignOutAsync();
         await CleanUpAsync();
         ShowAuth();
@@ -161,11 +162,16 @@ public sealed class AppNavigator
         return shell;
     }
 
-    private static void SetRoot(Page page)
+    private void SetRoot(Page page)
     {
         var window = Application.Current?.Windows.FirstOrDefault()
             ?? throw new InvalidOperationException("Aucune fenêtre ouverte.");
         window.Page = page;
+        if (page is ClientShell or DriverShell or StoreShell)
+        {
+            // Espace affiché : jeton des notifications push envoyé, notification touchée (app fermée) ouverte.
+            _ = _services.GetRequiredService<Push.PushNotificationService>().SignedInAsync();
+        }
     }
 
     private async Task CleanUpAsync()

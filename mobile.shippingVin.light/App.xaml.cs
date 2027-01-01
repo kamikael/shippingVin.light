@@ -9,6 +9,7 @@ public partial class App : Application
         InitializeComponent();
         _services = services;
         services.GetRequiredService<Services.Theme.ThemeService>().ApplySaved(); // thème clair / sombre choisi dans le Profil
+        services.GetRequiredService<Services.Push.PushNotificationService>().Start(); // notifications touchées, nouveaux jetons
         RouteRegistry.RegisterOnce();
         // Exceptions non gérées et tâches en échec non observées : Services/Diagnostics/GlobalExceptionHandlers (Crashlytics).
     }

@@ -1,8 +1,13 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-	<application android:allowBackup="true" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true" android:networkSecurityConfig="@xml/network_security_config"></application>
+	<application android:allowBackup="true" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true" android:networkSecurityConfig="@xml/network_security_config">
+		<!-- Notifications push reçues app fermée : canal « Commandes » créé par MainActivity. -->
+		<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="orders" />
+	</application>
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.INTERNET" />
+	<!-- Notifications push (Android 13+ : autorisation demandée après la connexion) -->
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<!-- Magasin : vibration à chaque nouvelle commande -->
 	<uses-permission android:name="android.permission.VIBRATE" />
 	<!-- Photos de produits : appareil photo et galerie (MediaPicker). -->

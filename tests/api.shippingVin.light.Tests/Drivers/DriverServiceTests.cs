@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using api.shippingVin.light.Auth;
 using api.shippingVin.light.Cities;
 using api.shippingVin.light.Data;
@@ -33,6 +33,7 @@ public sealed class DriverServiceTests : IDisposable
     private readonly SqliteAppDbContext _db;
     private readonly Notifier _notifier = new();
     private readonly AdminFeed _feed = new();
+    private readonly RecordingPush _push = new();
 
     public DriverServiceTests()
     {
@@ -485,6 +486,7 @@ public sealed class DriverServiceTests : IDisposable
         await Drivers().SubmitDocumentAsync(driver.UserId, new SubmitDriverDocumentRequest(DriverDocumentType.IdCard, "/files/private/cni.pdf"), default);
 
         Assert.Equal(DriverStatus.Active, (await Drivers().ApproveAsync(driver.Id, default)).Driver.Status);
+        Assert.Contains((driver.UserId, "Compte livreur validé"), _push.Sent); // notification push au livreur
     }
 
     [Fact]
@@ -685,7 +687,24 @@ public sealed class DriverServiceTests : IDisposable
 
     /// <summary>L'inscription (AccountService, Identity) est jouée par les scénarios de bout en bout (tests/e2e).</summary>
     private DriverService Drivers(DateTimeOffset? now = null) =>
-        new(NewContext(), null!, _feed, new FixedTime(now ?? OpenNow), NullLogger<DriverService>.Instance);
+        new(NewContext(), null!, _feed, _push, new FixedTime(now ?? OpenNow), NullLogger<DriverService>.Instance);
+
+    /// <summary>Notifications push demandées (envoi réel : tests Push).</summary>
+    private sealed class RecordingPush : api.shippingVin.light.Push.IPushService
+    {
+        public List<(Guid UserId, string Title)> Sent { get; } = [];
+
+        public ValueTask SendAsync(Guid userId, string title, string body, IReadOnlyDictionary<string, string>? data = null)
+        {
+            Sent.Add((userId, title));
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask SendToStoreAsync(Guid storeId, string title, string body, IReadOnlyDictionary<string, string>? data = null) =>
+            ValueTask.CompletedTask;
+
+        public ValueTask SendAsync(api.shippingVin.light.Push.PushRequest request) => ValueTask.CompletedTask;
+    }
 
     private sealed class AdminFeed : IAdminFeed
     {

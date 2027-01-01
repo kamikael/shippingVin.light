@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using CommunityToolkit.Maui;
 using mobile.shippingVin.light.Pages;
 using mobile.shippingVin.light.Pages.Home;
@@ -59,6 +59,7 @@ public static class MauiProgram
         services.AddSingleton<ILocationService, LocationService>();
         services.AddSingleton<mobile.shippingVin.light.Services.Driver.MissionOutbox>(); // remises et échecs gardés hors réseau
         services.AddSingleton<mobile.shippingVin.light.Services.Theme.ThemeService>(); // Profil › Apparence (clair / sombre)
+        services.AddSingleton<mobile.shippingVin.light.Services.Push.PushNotificationService>(); // notifications push (SHIP-64)
 
         // Déconnexion : données locales à effacer (le panier ajoutera la sienne).
         services.AddSingleton<ISignOutCleanup, CacheDirectoryCleanup>();

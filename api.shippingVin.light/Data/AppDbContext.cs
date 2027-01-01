@@ -1,4 +1,4 @@
-using api.shippingVin.light.Auth;
+﻿using api.shippingVin.light.Auth;
 using api.shippingVin.light.Catalog;
 using api.shippingVin.light.Orders;
 using api.shippingVin.light.Cities;
@@ -58,6 +58,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<Drivers.DriverDocument> DriverDocuments => Set<Drivers.DriverDocument>();
     public DbSet<Drivers.CashRemittance> CashRemittances => Set<Drivers.CashRemittance>();
     public DbSet<Customers.CustomerReport> CustomerReports => Set<Customers.CustomerReport>();
+    public DbSet<Devices.Device> Devices => Set<Devices.Device>();
     public DbSet<api.shippingVin.light.Offers.StoreOffer> StoreOffers => Set<api.shippingVin.light.Offers.StoreOffer>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

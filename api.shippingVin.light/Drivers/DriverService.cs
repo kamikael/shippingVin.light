@@ -1,4 +1,4 @@
-using api.shippingVin.light.Auth;
+﻿using api.shippingVin.light.Auth;
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Errors;
 using api.shippingVin.light.Products;
@@ -13,7 +13,8 @@ namespace api.shippingVin.light.Drivers;
 /// Livreurs : inscription (« Devenir livreur »), documents et photo, interrupteur « disponible », tuiles de l'écran
 /// Missions ; côté admin (A3) : liste, validation, refus, suspension, réactivation.
 /// </summary>
-public sealed class DriverService(AppDbContext db, AccountService accounts, Realtime.IAdminFeed adminFeed, TimeProvider time, ILogger<DriverService> logger)
+public sealed class DriverService(AppDbContext db, AccountService accounts, Realtime.IAdminFeed adminFeed, Push.IPushService push, TimeProvider time,
+    ILogger<DriverService> logger)
 {
     // ---------- Livreur ----------
 
@@ -185,6 +186,7 @@ public sealed class DriverService(AppDbContext db, AccountService accounts, Real
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Livreur {LivreurId} validé", driver.Id);
         await NotifyAsync(driver, cancellationToken);
+        await push.SendAsync(driver.UserId, Push.AccountPushes.DriverApproved.Title, Push.AccountPushes.DriverApproved.Body, Push.AccountPushes.DriverApproved.Data);
         return ToDetail(driver);
     }
 
@@ -197,6 +199,7 @@ public sealed class DriverService(AppDbContext db, AccountService accounts, Real
         driver.IsAvailable = false;
         await db.SaveChangesAsync(cancellationToken);
         await NotifyAsync(driver, cancellationToken);
+        await push.SendAsync(driver.UserId, Push.AccountPushes.DriverRejected.Title, Push.AccountPushes.DriverRejected.Body, Push.AccountPushes.DriverRejected.Data);
         return ToDetail(driver);
     }
 

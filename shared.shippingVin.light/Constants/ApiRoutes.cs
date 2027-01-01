@@ -1,4 +1,4 @@
-namespace shared.shippingVin.light.Constants;
+﻿namespace shared.shippingVin.light.Constants;
 
 /// <summary>
 /// Routes de l'API, partagées entre l'API (attributs [Route]/[HttpGet]…) et les clients (mobile, admin).
@@ -33,6 +33,13 @@ public static class ApiRoutes
     public static class Cities
     {
         public const string Base = Root + "/cities";
+    }
+
+    /// <summary>Appareils de l'utilisateur connecté (jetons des notifications push).</summary>
+    public static class Devices
+    {
+        public const string Base = Root + "/devices";
+        public const string ByToken = Base + "/{token}";
     }
 
     /// <summary>Contact du support (« Aide et réclamations » du Profil).</summary>

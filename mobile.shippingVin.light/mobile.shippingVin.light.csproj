@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFrameworks>net10.0-android</TargetFrameworks>
@@ -87,6 +87,8 @@
 
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
 		<PackageReference Include="Plugin.Firebase.Crashlytics" Version="4.0.0" />
+		<!-- Notifications push (SHIP-64) : jeton FCM envoyé à l'API, ouverture du bon écran au toucher. -->
+		<PackageReference Include="Plugin.Firebase.CloudMessaging" Version="4.0.0" />
 	</ItemGroup>
 
 	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and Exists('$(FirebaseConfigAndroid)')">
@@ -99,8 +101,7 @@
 	<!-- Le traitement de google-services.json est sauté si son marqueur existe, même quand la ressource générée
 	     a été effacée (nettoyage partiel d'obj) : Firebase démarre alors sans configuration. On force le retraitement. -->
 	<Target Name="EnsureGoogleServicesJsonResources" BeforeTargets="ProcessGoogleServicesJson" Condition="'@(GoogleServicesJson)' != ''">
-		<Delete Files="$(IntermediateOutputPath)googsvcsjson.stamp"
-		        Condition="!Exists('$(IntermediateOutputPath)googsvcsjson\values\goog_svcs_json.xml')" />
+		<Delete Files="$(IntermediateOutputPath)googsvcsjson.stamp" Condition="!Exists('$(IntermediateOutputPath)googsvcsjson\values\goog_svcs_json.xml')" />
 	</Target>
 
 	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' and Exists('$(FirebaseConfigiOS)')">

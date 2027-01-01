@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using shared.shippingVin.light.Cart;
 using shared.shippingVin.light.Contracts.Admin;
@@ -6,6 +6,7 @@ using shared.shippingVin.light.Contracts.Auth;
 using shared.shippingVin.light.Contracts.Catalog;
 using shared.shippingVin.light.Contracts.Cities;
 using shared.shippingVin.light.Contracts.Common;
+using shared.shippingVin.light.Contracts.Devices;
 using shared.shippingVin.light.Contracts.Files;
 using shared.shippingVin.light.Contracts.Offers;
 using shared.shippingVin.light.Contracts.Drivers;
@@ -48,6 +49,7 @@ namespace shared.shippingVin.light.Api;
 [JsonSerializable(typeof(UpdatePlatformSettingsRequest))]
 [JsonSerializable(typeof(IReadOnlyList<PaymentMethodResponse>))]
 [JsonSerializable(typeof(SupportContactResponse))]
+[JsonSerializable(typeof(RegisterDeviceRequest))]
 // Fichiers
 [JsonSerializable(typeof(FileUploadResponse))]
 // Magasins

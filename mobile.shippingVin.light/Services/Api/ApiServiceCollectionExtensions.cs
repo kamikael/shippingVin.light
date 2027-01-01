@@ -1,4 +1,4 @@
-using mobile.shippingVin.light.Services.Auth;
+﻿using mobile.shippingVin.light.Services.Auth;
 using shared.shippingVin.light.Api;
 
 namespace mobile.shippingVin.light.Services.Api;
@@ -20,6 +20,7 @@ public static class ApiServiceCollectionExtensions
 
         services.AddApi<IAuthApi>();
         services.AddApi<IReferenceDataApi>();
+        services.AddApi<IDevicesApi>(); // jetons des notifications push
         services.AddApi<IStoresApi>();
         services.AddApi<IStoreSpaceApi>();
         services.AddApi<IStoreProductsApi>();

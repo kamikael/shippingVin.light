@@ -1,4 +1,4 @@
-using api.shippingVin.light.Observability;
+﻿using api.shippingVin.light.Observability;
 
 namespace api.shippingVin.light.Stores;
 
@@ -12,20 +12,23 @@ public enum StoreDecision
 
 /// <summary>
 /// Prévient le magasin d'une décision de l'admin (validation, refus avec motif, suspension, réactivation).
-/// Pour l'instant : trace dans les logs. Les notifications push / SMS arrivent avec SHIP-64, qui remplacera
-/// cette implémentation sans toucher au contrôleur.
+/// Validation et refus : notification push au gérant (SHIP-64) ; toutes les décisions sont tracées dans les logs.
 /// </summary>
 public interface IStoreDecisionNotifier
 {
     Task NotifyAsync(Store store, StoreDecision decision, CancellationToken cancellationToken);
 }
 
-public sealed class LoggingStoreDecisionNotifier(ILogger<LoggingStoreDecisionNotifier> logger) : IStoreDecisionNotifier
+/// <summary>Trace la décision (événement métier) et prévient le gérant par notification push (validé ou refusé).</summary>
+public sealed class PushStoreDecisionNotifier(Push.IPushService push, ILogger<PushStoreDecisionNotifier> logger) : IStoreDecisionNotifier
 {
-    public Task NotifyAsync(Store store, StoreDecision decision, CancellationToken cancellationToken)
+    public async Task NotifyAsync(Store store, StoreDecision decision, CancellationToken cancellationToken)
     {
-        // Notification à envoyer avec SHIP-64 ; en attendant, l'événement métier suffit à tracer la décision.
         logger.StoreDecisionTaken(store.Id, store.Name, decision.ToString(), store.RejectionReason ?? "—");
-        return Task.CompletedTask;
+        var message = Push.AccountPushes.ForStore(decision);
+        if (message is not null)
+        {
+            await push.SendAsync(store.OwnerId, message.Title, message.Body, message.Data);
+        }
     }
 }

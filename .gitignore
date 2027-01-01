@@ -491,3 +491,7 @@ mobile.shippingVin.light/Platforms/iOS/GoogleService-Info.plist
 
 # Logs de l API (Serilog, fichier journalier)
 api.shippingVin.light/logs/
+
+# Compte de service Firebase (notifications push, SHIP-64) : secret, jamais dans Git (user-secrets Firebase:ServiceAccountPath).
+*firebase-adminsdk*.json
+firebase-service-account*.json
