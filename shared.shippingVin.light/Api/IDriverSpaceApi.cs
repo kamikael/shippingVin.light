@@ -65,4 +65,9 @@ public interface IDriverSpaceApi
     [Post("/" + ApiRoutes.DriverSpace.Fail)]
     [Headers("Authorization: Bearer")]
     Task<MissionDetailResponse> FailAsync(string reference, [Body] FailMissionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>« Je ne peux plus faire cette mission » : avant la récupération seulement (409 après), reproposée aux autres.</summary>
+    [Post("/" + ApiRoutes.DriverSpace.AbandonMission)]
+    [Headers("Authorization: Bearer")]
+    Task<MissionDetailResponse> AbandonMissionAsync(string reference, [Body] AbandonMissionRequest request, CancellationToken cancellationToken = default);
 }

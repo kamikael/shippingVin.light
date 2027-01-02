@@ -21,6 +21,13 @@ public static class OrderStateMachine
     private static readonly OrderStatus[] BeforePayment = [OrderStatus.Placed, OrderStatus.AcceptedByStore, OrderStatus.AwaitingPayment];
 
     /// <summary>Retour du stock réservé : la commande ne sera jamais préparée (ou le colis revient au magasin).</summary>
+    /// <summary>
+    /// Sans livraison en cours, la commande est une mission proposée aux livreurs de la ville : acceptée par le magasin, ou
+    /// reproposée après l'abandon d'un livreur (elle garde alors son état : paiement attendu, payée, en préparation, prête).
+    /// </summary>
+    public static readonly OrderStatus[] Offerable =
+        [OrderStatus.AcceptedByStore, OrderStatus.AwaitingPayment, OrderStatus.Paid, OrderStatus.Preparing, OrderStatus.ReadyForPickup];
+
     public static bool ReleasesStock(OrderStatus status) =>
         status is OrderStatus.RejectedByStore or OrderStatus.Cancelled or OrderStatus.Expired
             or OrderStatus.DeliveryFailed; // échec de livraison : colis rapporté au magasin

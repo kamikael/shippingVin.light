@@ -9,8 +9,9 @@ namespace api.shippingVin.light.Drivers;
 
 /// <summary>
 /// Missions du livreur connecté (écrans « Missions disponibles » et « Mission en cours ») : une mission est une commande
-/// vue par le livreur. Proposée = acceptée par un magasin de sa ville, sans livraison en cours (seulement s'il est validé
-/// et disponible) ; en cours / terminée = commande dont il a (eu) la livraison.
+/// vue par le livreur. Proposée = acceptée par un magasin de sa ville (ou reproposée après l'abandon d'un autre livreur),
+/// sans livraison en cours (seulement s'il est validé et disponible, et jamais une mission qu'il a abandonnée) ; en cours /
+/// terminée = commande dont il a (eu) la livraison.
 /// </summary>
 public sealed class MissionService(AppDbContext db, OrderService orders, TimeProvider time)
 {
@@ -60,6 +61,14 @@ public sealed class MissionService(AppDbContext db, OrderService orders, TimePro
         return await DetailAsync(userId, reference, cancellationToken);
     }
 
+    /// <summary>« Je ne peux plus faire cette mission » (avant la récupération) : reproposée aux autres livreurs.</summary>
+    public async Task<MissionDetailResponse> AbandonAsync(Guid userId, string reference, MissionAbandonReason reason, CancellationToken cancellationToken)
+    {
+        var driver = await LoadDriverAsync(userId, cancellationToken);
+        await orders.AbandonMissionAsync(reference, driver.Id, reason, cancellationToken);
+        return await DetailAsync(userId, reference, cancellationToken);
+    }
+
     /// <summary>« J'ai récupéré la commande » : en cours de livraison ; client et magasin prévenus.</summary>
     public async Task<MissionDetailResponse> PickUpAsync(Guid userId, string reference, CancellationToken cancellationToken)
     {
@@ -84,16 +93,16 @@ public sealed class MissionService(AppDbContext db, OrderService orders, TimePro
         return await DetailAsync(userId, reference, cancellationToken);
     }
 
-    private IQueryable<Order> Offered(Driver driver) => db.Orders.Where(o => o.Status == OrderStatus.AcceptedByStore
+    private IQueryable<Order> Offered(Driver driver) => db.Orders.Where(o => OrderStateMachine.Offerable.Contains(o.Status)
         && o.Store.CityId == driver.CityId
-        && !o.Deliveries.Any(d => Delivery.InProgress.Contains(d.Status)));
+        && !o.Deliveries.Any(d => Delivery.InProgress.Contains(d.Status) || d.DriverId == driver.Id));
 
     private async Task<Order> LoadVisibleAsync(Driver driver, string reference, CancellationToken cancellationToken)
     {
         var order = await WithDetails(db.Orders.Where(o => o.Reference == reference)).SingleOrDefaultAsync(cancellationToken);
         var offered = order is not null && driver is { Status: DriverStatus.Active }
-            && order.Status == OrderStatus.AcceptedByStore && order.Store.CityId == driver.CityId
-            && !order.Deliveries.Any(d => d.IsInProgress);
+            && OrderStateMachine.Offerable.Contains(order.Status) && order.Store.CityId == driver.CityId
+            && !order.Deliveries.Any(d => d.IsInProgress || d.DriverId == driver.Id);
         var his = order?.Deliveries.Any(d => d.DriverId == driver.Id) == true;
         return offered || his ? order! : throw ApiException.NotFound("Mission introuvable.", "mission_not_found");
     }

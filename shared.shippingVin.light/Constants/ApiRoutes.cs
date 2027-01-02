@@ -167,7 +167,9 @@ public static class ApiRoutes
         public const string Missions = Me + "/missions";
         public const string MissionById = Missions + "/{reference}";
         public const string AcceptMission = MissionById + "/accept";
-        public const string DeclineMission = MissionById + "/decline";
+
+        /// <summary>« Je ne peux plus faire cette mission » (avant la récupération) : reproposée aux autres livreurs.</summary>
+        public const string AbandonMission = MissionById + "/abandon";
 
         /// <summary>« J'ai récupéré la commande ».</summary>
         public const string PickUp = MissionById + "/pickup";
@@ -183,6 +185,7 @@ public static class ApiRoutes
         public static string PickUpFor(string reference) => $"{Missions}/{reference}/pickup";
         public static string DeliverFor(string reference) => $"{Missions}/{reference}/deliver";
         public static string FailFor(string reference) => $"{Missions}/{reference}/fail";
+        public static string AbandonFor(string reference) => $"{Missions}/{reference}/abandon";
     }
 
     /// <summary>Back office.</summary>

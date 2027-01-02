@@ -173,6 +173,83 @@ public sealed class DriverServiceTests : IDisposable
         Assert.Empty((await Missions().ListAsync(jean.UserId, default)).Offered);
     }
 
+    // ---------- Abandon avant la récupération : mission reproposée ----------
+
+    [Fact]
+    public async Task A_driver_who_abandons_before_pickup_is_freed_and_the_mission_is_offered_again_in_the_same_state()
+    {
+        var paul = await DriverAsync("Paul");
+        var jean = await DriverAsync("Jean");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.MtnMobileMoney);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+        await Missions().AcceptAsync(paul.UserId, order.Reference, default);
+        await PayAsync(order);
+        await Orders().MarkReadyAsync(order.Reference, storeId, default);
+
+        await Missions().AbandonAsync(paul.UserId, order.Reference, MissionAbandonReason.VehicleBreakdown, default);
+
+        Assert.Equal(OrderStatus.ReadyForPickup, (await Fresh().Orders.SingleAsync()).Status); // payée et prête : rien à refaire
+        Assert.Equal(DeliveryStatus.Abandoned, (await Fresh().Deliveries.SingleAsync()).Status);
+        Assert.False((await Fresh().Drivers.SingleAsync(d => d.Id == paul.Id)).IsOnMission);
+        var change = _notifier.Changes.Last(); // SignalR et push : client, magasin, « Nouvelle mission » aux autres livreurs
+        Assert.Equal(OrderChangeKind.DriverAbandoned, change.Kind);
+        Assert.Contains(jean.UserId, change.MissionDriverUserIds!);
+        Assert.DoesNotContain(paul.UserId, change.MissionDriverUserIds!);
+        Assert.Contains((await Missions().ListAsync(jean.UserId, default)).Offered, m => m.Reference == order.Reference && m.IsReady && m.IsPaid);
+        Assert.Empty((await Missions().ListAsync(paul.UserId, default)).Offered);
+        Assert.Equal("Annulée", MissionOutcome((await Missions().DetailAsync(paul.UserId, order.Reference, default)).Mission)); // son historique
+
+        var back = await Assert.ThrowsAsync<ApiException>(() => Missions().AcceptAsync(paul.UserId, order.Reference, default));
+        Assert.Equal("mission_abandoned", back.Code);
+
+        var taken = await Missions().AcceptAsync(jean.UserId, order.Reference, default);
+        Assert.Equal(OrderStatus.ReadyForPickup, taken.Mission.OrderStatus); // reprise là où elle en était
+        Assert.Equal(OrderChangeKind.DriverReplaced, _notifier.Changes.Last().Kind);
+        await Missions().PickUpAsync(jean.UserId, order.Reference, default);
+        var delivered = await Missions().DeliverAsync(jean.UserId, order.Reference, new DeliverMissionRequest(true, IdDocumentType.Passport), default);
+        Assert.Equal(OrderStatus.Delivered, delivered.Mission.OrderStatus);
+        Assert.Equal(1, (await Fresh().Drivers.SingleAsync(d => d.Id == jean.Id)).DeliveriesCount);
+    }
+
+    [Fact]
+    public async Task A_mission_cannot_be_abandoned_after_pickup_nor_by_another_driver()
+    {
+        var paul = await DriverAsync("Paul");
+        var jean = await DriverAsync("Jean");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+        await Missions().AcceptAsync(paul.UserId, order.Reference, default);
+
+        var stranger = await Assert.ThrowsAsync<ApiException>(() => Missions().AbandonAsync(jean.UserId, order.Reference, MissionAbandonReason.Other, default));
+        await Missions().PickUpAsync(paul.UserId, order.Reference, default);
+        var late = await Assert.ThrowsAsync<ApiException>(() => Missions().AbandonAsync(paul.UserId, order.Reference, MissionAbandonReason.Accident, default));
+
+        Assert.Equal(404, stranger.StatusCode);
+        Assert.Equal("already_picked_up", late.Code);
+        Assert.Equal(DeliveryStatus.PickedUp, (await Fresh().Deliveries.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Two_drivers_taking_an_abandoned_mission_at_the_same_time_only_one_gets_it()
+    {
+        var paul = await DriverAsync("Paul");
+        var jean = await DriverAsync("Jean");
+        var samuel = await DriverAsync("Samuel");
+        var (order, storeId) = await PlacedOrderAsync(PaymentMethod.CashOnDelivery);
+        await Orders().AcceptByStoreAsync(order.Reference, storeId, default);
+        await Missions().AcceptAsync(paul.UserId, order.Reference, default);
+        await Missions().AbandonAsync(paul.UserId, order.Reference, MissionAbandonReason.Other, default);
+
+        var results = await Task.WhenAll(
+            Attempt(() => Missions().AcceptAsync(jean.UserId, order.Reference, default)),
+            Attempt(() => Missions().AcceptAsync(samuel.UserId, order.Reference, default)));
+
+        Assert.Single(results, r => r is null);
+        Assert.Equal("mission_taken", Assert.Single(results, r => r is not null)!.Code);
+        Assert.Single(await Fresh().Deliveries.Where(d => d.Status == DeliveryStatus.Accepted).ToListAsync());
+        Assert.Equal(OrderStatus.Preparing, (await Fresh().Orders.SingleAsync()).Status);
+    }
+
     [Fact]
     public async Task A_driver_of_another_city_does_not_see_the_mission()
     {
@@ -635,6 +712,28 @@ public sealed class DriverServiceTests : IDisposable
         await Missions().PickUpAsync(driver.UserId, order.Reference, default);
         return order;
     }
+
+    /// <summary>Paiement Mobile Money enregistré, commande payée puis en préparation.</summary>
+    private async Task PayAsync(Order order)
+    {
+        _db.Payments.Add(new api.shippingVin.light.Payments.Payment
+        {
+            OrderId = order.Id, Method = order.PaymentMethod, Amount = order.Total, Status = PaymentStatus.Paid, Provider = "notchpay",
+            ConfirmedAt = OpenNow.UtcDateTime,
+        });
+        await _db.SaveChangesAsync();
+        await Orders().TransitionAsync(order.Reference, OrderStatus.Paid, null, _ => true, default);
+        await Orders().TransitionAsync(order.Reference, OrderStatus.Preparing, null, _ => true, default);
+    }
+
+    /// <summary>Libellé de l'historique du jour, comme dans l'app livreur.</summary>
+    private static string MissionOutcome(MissionSummaryResponse m) => m.DeliveryStatus switch
+    {
+        DeliveryStatus.Delivered => "Livrée",
+        DeliveryStatus.Failed => "Échouée",
+        DeliveryStatus.Abandoned => "Annulée",
+        _ => "En cours",
+    };
 
     /// <summary>12 h + n minutes à Douala (11 h + n UTC).</summary>
     private static DateTime At(int minutes) => OpenNow.UtcDateTime.AddMinutes(minutes);

@@ -53,6 +53,14 @@ public static partial class BusinessEvents
         Message = "Événement métier : commande {CommandeId} non livrée par le livreur {LivreurId} à {EchecLe:o}. Motif : {Motif}. Signalement : {Signalement}, remboursement : {Remboursement}")]
     public static partial void DeliveryFailed(this ILogger logger, string commandeId, Guid livreurId, DateTime echecLe, string motif, bool signalement, bool remboursement);
 
+    [LoggerMessage(EventId = 2009, EventName = "MissionAbandonnee", Level = LogLevel.Information,
+        Message = "Événement métier : mission {CommandeId} abandonnée avant la récupération par le livreur {LivreurId}. Motif : {Motif}. Reproposée aux livreurs de la ville")]
+    public static partial void MissionAbandoned(this ILogger logger, string commandeId, Guid livreurId, string motif);
+
+    [LoggerMessage(EventId = 2010, EventName = "MissionReprise", Level = LogLevel.Information,
+        Message = "Événement métier : mission {CommandeId} reprise par le livreur {LivreurId} (commande « {Statut} »)")]
+    public static partial void MissionTakenOver(this ILogger logger, string commandeId, Guid livreurId, string statut);
+
     // ---------- Paiements (3xxx) : à appeler par le module Paiements ----------
 
     [LoggerMessage(EventId = 3001, EventName = "PaiementRecu", Level = LogLevel.Information,

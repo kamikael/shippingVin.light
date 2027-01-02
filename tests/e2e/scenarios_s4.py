@@ -230,7 +230,8 @@ def s2():
 @scenario('S4-3. Remise refusée (âge non prouvé) : Échouée, signalement, remboursement')
 def s3():
     ref, total = to_the_door('MtnMobileMoney', 'Échec')
-    s, m = step('Échec signalé', lambda: call('POST', f'driver/me/missions/{ref}/fail', driver1, {'reason': 'AgeNotProven'}), None)
+    s, m = step('Échec signalé', lambda: call('POST', f'driver/me/missions/{ref}/fail', driver1, {'reason': 'AgeNotProven'}),
+                ['Livraison impossible', 'Livraison échouée'])
     ok(s == 200 and m['mission']['orderStatus'] == 'DeliveryFailed', f'échec : {s} {m}')
     s, page = call('GET', 'admin/customers/reports', admin)
     ok(s == 200 and any(i['orderReference'] == ref and i['type'] == 'AgeRefusedAtDelivery' for i in page['items']),
@@ -238,7 +239,7 @@ def s3():
     payment = next(p for p in admin_order(ref)['payments'] if p['status'] == 'RefundPending')
     s, r = call('GET', 'admin/orders?filter=ToRefund', admin)
     ok(s == 200 and any(i['reference'] == ref for i in r['page']['items']), 'absente de « À rembourser » (A4)')
-    s, a = step('Échec remboursé', lambda: call('POST', f'admin/payments/{payment["id"]}/refund', admin), None)
+    s, a = step('Échec remboursé', lambda: call('POST', f'admin/payments/{payment["id"]}/refund', admin), ['Remboursement effectué'])
     ok(s == 200 and any(p['status'] == 'Refunded' for p in a['payments']), f'« Marquer comme remboursée » : {s} {a}')
     return f'{ref} : Échouée, signalement en A5, paiement « à rembourser » en A4 puis « remboursé »'
 
@@ -279,14 +280,21 @@ def s5():
     ref = o['reference']
     accept_by_store(ref)
     accept_by_driver(ref, driver1)
-    # Aucune action « abandonner » dans l'API ni dans l'app : on tente la route attendue (driver/me/missions/{ref}/abandon).
-    s, r = call('POST', f'driver/me/missions/{ref}/abandon', driver1)
+    s, r = step('Abandon', lambda: call('POST', f'driver/me/missions/{ref}/abandon', driver1, {'reason': 'VehicleBreakdown'}),
+                ['Changement de livreur', 'Livreur remplacé', 'Nouvelle mission'])
+    ok(s == 200 and r['mission']['deliveryStatus'] == 'Abandoned', f'abandon : {s} {r}')
     status = get(ref)['status']
-    s2, offered = call('GET', 'driver/me/missions', driver2)
-    reproposed = any(m['reference'] == ref for m in offered['offered'])
-    ok(s == 200 and reproposed, f'abandon impossible ({s}) : commande {ref} reste « {status} » chez le livreur 1, '
-                                f'non reproposée au livreur 2')
-    return f'{ref} : abandonnée, reproposée au livreur 2'
+    ok(status == 'Preparing', f'la commande a changé d\'état : {status}')
+    s, offered = call('GET', 'driver/me/missions', driver2)
+    ok(any(m['reference'] == ref for m in offered['offered']), 'non reproposée au livreur 2')
+    s, r = call('POST', f'driver/me/missions/{ref}/accept', driver1)
+    ok(s == 409 and r.get('code') == 'mission_abandoned', f'reprise par le livreur 1 : {s} {r}')
+    m = step('Reprise', lambda: accept_by_driver(ref, driver2), ['Nouveau livreur'])
+    ok(m['orderStatus'] == 'Preparing', f'après reprise : {m["orderStatus"]}')
+    pickup(ref, driver2)
+    s, _ = deliver(ref, driver2, cash=o['total'])
+    ok(s == 200, f'remise par le livreur 2 : {s}')
+    return f'{ref} : abandonnée (panne), reste « En préparation », reproposée, reprise et livrée par le livreur 2'
 
 
 @scenario('S4-6. Coupure réseau du livreur pendant la remise')

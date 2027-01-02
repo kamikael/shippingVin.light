@@ -10,8 +10,9 @@ namespace api.shippingVin.light.Push;
 /// <summary>
 /// Notifications push d'un changement de commande : textes en français, sans donnée sensible (ni nom, ni adresse, ni
 /// téléphone, ni montant ; la référence et le nom du magasin seulement), avec le genre et la commande pour ouvrir le bon
-/// écran. Client : acceptée, livreur trouvé (« Payez maintenant » en Mobile Money), payée, en route, livrée, refusée ou
-/// expirée. Magasin : nouvelle commande, paiement reçu. Livreur : nouvelle mission, commande prête.
+/// écran. Client : acceptée, livreur trouvé (« Payez maintenant » en Mobile Money), payée, en route, livrée, non livrée,
+/// refusée, expirée, changement de livreur, remboursée. Magasin : nouvelle commande, paiement reçu, livraison échouée,
+/// livreur parti. Livreur : nouvelle mission (aussi reproposée après un abandon), commande prête.
 /// </summary>
 public static class OrderPushes
 {
@@ -33,6 +34,27 @@ public static class OrderPushes
             return pushes;
         }
 
+        void Missions()
+        {
+            foreach (var driverUserId in change.MissionDriverUserIds ?? [])
+            {
+                pushes.Add(PushRequest.ToUser(driverUserId,
+                    new PushMessage("Nouvelle mission", $"Une commande est à livrer depuis {change.StoreName}.", Data(PushData.Mission, order))));
+            }
+        }
+
+        switch (change.Kind)
+        {
+            case OrderChangeKind.DriverAbandoned:
+                Client("Changement de livreur", $"Votre livreur ne peut plus livrer la commande {reference}. Nous cherchons un autre livreur.");
+                Store("Livreur remplacé", $"Le livreur de la commande {reference} a eu un empêchement : un autre livreur viendra la chercher.");
+                Missions();
+                return pushes;
+            case OrderChangeKind.DriverReplaced:
+                Client("Nouveau livreur", $"Un nouveau livreur a pris votre commande {reference}.");
+                return pushes;
+        }
+
         if (change.Previous == order.Status)
         {
             return pushes;
@@ -42,12 +64,7 @@ public static class OrderPushes
         {
             case OrderStatus.AcceptedByStore:
                 Client("Commande acceptée", $"Le magasin a accepté votre commande {reference}. Nous cherchons un livreur.");
-                foreach (var driverUserId in change.MissionDriverUserIds ?? [])
-                {
-                    pushes.Add(PushRequest.ToUser(driverUserId,
-                        new PushMessage("Nouvelle mission", $"Une commande est à livrer depuis {change.StoreName}.", Data(PushData.Mission, order))));
-                }
-
+                Missions();
                 break;
             case OrderStatus.AwaitingPayment:
                 Client("Payez maintenant", $"Un livreur a accepté votre commande {reference}. Payez maintenant pour lancer la préparation.");
@@ -56,6 +73,9 @@ public static class OrderPushes
                 Client("Livreur trouvé", $"Un livreur a accepté votre commande {reference}. Le magasin la prépare.");
                 break;
             case OrderStatus.Paid:
+            // Paiement Mobile Money confirmé : la commande passe directement d'« attente du paiement » à « en préparation ».
+            case OrderStatus.Preparing when change.Previous is OrderStatus.AwaitingPayment or OrderStatus.PaymentReview
+                && order.PaidAt is not null && OrderStateMachine.IsMobileMoney(order.PaymentMethod):
                 Client("Paiement confirmé", $"Votre paiement pour la commande {reference} est confirmé.");
                 Store("Paiement reçu", $"La commande {reference} est payée : vous pouvez la préparer.");
                 break;
@@ -68,6 +88,13 @@ public static class OrderPushes
                 break;
             case OrderStatus.Delivered:
                 Client("Commande livrée", $"Votre commande {reference} a été livrée. Merci de votre confiance !");
+                break;
+            case OrderStatus.DeliveryFailed:
+                var refund = order.Payments.Any(p => p.Status == PaymentStatus.RefundPending);
+                Client("Livraison impossible", refund
+                    ? $"Votre commande {reference} n'a pas pu être livrée. Votre paiement vous sera remboursé."
+                    : $"Votre commande {reference} n'a pas pu être livrée.");
+                Store("Livraison échouée", $"La commande {reference} n'a pas pu être livrée : le livreur la rapporte au magasin.");
                 break;
             case OrderStatus.RejectedByStore:
                 Client("Commande refusée", $"Le magasin n'a pas pu accepter votre commande {reference}. Vous pouvez commander ailleurs.");
@@ -109,7 +136,25 @@ public sealed class PushOrderNotifier(IPushService push, ILogger<PushOrderNotifi
     }
 
     // Résultat de paiement : déjà couvert par le passage à « Payée » (NotifyAsync).
-    public Task NotifyPaymentAsync(Guid clientId, PaymentStatusChangedEvent payment, CancellationToken cancellationToken) => Task.CompletedTask;
+    /// <summary>Remboursement marqué fait par un admin : le client est prévenu (les autres résultats suivent la commande).</summary>
+    public async Task NotifyPaymentAsync(Guid clientId, PaymentStatusChangedEvent payment, CancellationToken cancellationToken)
+    {
+        if (payment.Status != PaymentStatus.Refunded)
+        {
+            return;
+        }
+
+        try
+        {
+            await push.SendAsync(PushRequest.ToUser(clientId, new PushMessage("Remboursement effectué",
+                $"Le paiement de votre commande {payment.Reference} vous a été remboursé.",
+                new Dictionary<string, string> { [PushData.Type] = PushData.ClientOrder, [PushData.Reference] = payment.Reference })));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Notification de remboursement non programmée pour la commande {CommandeId}", payment.Reference);
+        }
+    }
 
     public Task AlertAdminsAsync(PaymentAlertEvent alert, CancellationToken cancellationToken) => Task.CompletedTask;
 }

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using api.shippingVin.light.Data;
 using api.shippingVin.light.Data.Identity;
 using api.shippingVin.light.Devices;
@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using shared.shippingVin.light.Contracts.Devices;
+using shared.shippingVin.light.Contracts.Payments;
 using shared.shippingVin.light.Enums;
 
 namespace api.shippingVin.light.Tests.Push;
@@ -100,13 +101,78 @@ public sealed class PushTests : IDisposable
     }
 
     [Fact]
-    public void A_paid_order_tells_the_store_it_can_prepare()
+    public void A_confirmed_mobile_money_payment_tells_the_client_and_the_store_it_can_prepare()
     {
-        var change = Change(OrderStatus.Paid, OrderStatus.AwaitingPayment);
+        // Ce que fait vraiment le paiement : « en attente du paiement » → « en préparation » directement, payée.
+        var change = Change(OrderStatus.Preparing, OrderStatus.AwaitingPayment, paidAt: Now.UtcDateTime);
 
-        var store = Assert.Single(OrderPushes.For(change), p => p.StoreId == change.StoreId);
+        var pushes = OrderPushes.For(change);
 
+        var store = Assert.Single(pushes, p => p.StoreId == change.StoreId);
         Assert.Equal(("Paiement reçu", "La commande BX-1042 est payée : vous pouvez la préparer."), (store.Message.Title, store.Message.Body));
+        Assert.Equal("Paiement confirmé", Assert.Single(pushes, p => p.UserId == change.Order.ClientId).Message.Title);
+    }
+
+    [Fact]
+    public void Switching_to_cash_while_awaiting_payment_does_not_claim_a_payment()
+    {
+        var change = Change(OrderStatus.Preparing, OrderStatus.AwaitingPayment, method: PaymentMethod.CashOnDelivery);
+
+        Assert.DoesNotContain(OrderPushes.For(change), p => p.Message.Title is "Paiement confirmé" or "Paiement reçu");
+    }
+
+    [Theory]
+    [InlineData(false, "Votre commande BX-1042 n'a pas pu être livrée.")]
+    [InlineData(true, "Votre commande BX-1042 n'a pas pu être livrée. Votre paiement vous sera remboursé.")]
+    public void A_failed_delivery_tells_the_client_and_the_store(bool refund, string clientText)
+    {
+        var change = Change(OrderStatus.DeliveryFailed, OrderStatus.InDelivery, refundPending: refund);
+
+        var pushes = OrderPushes.For(change);
+
+        var client = Assert.Single(pushes, p => p.UserId == change.Order.ClientId);
+        Assert.Equal(("Livraison impossible", clientText), (client.Message.Title, client.Message.Body));
+        var store = Assert.Single(pushes, p => p.StoreId == change.StoreId);
+        Assert.Equal("Livraison échouée", store.Message.Title);
+    }
+
+    [Fact]
+    public void An_abandoned_mission_tells_the_client_and_the_store_and_is_offered_again_to_the_drivers()
+    {
+        var jean = Guid.NewGuid();
+        var change = Change(OrderStatus.ReadyForPickup, OrderStatus.ReadyForPickup, drivers: [jean], kind: OrderChangeKind.DriverAbandoned);
+
+        var pushes = OrderPushes.For(change);
+
+        Assert.Equal("Changement de livreur", Assert.Single(pushes, p => p.UserId == change.Order.ClientId).Message.Title);
+        Assert.Equal("Livreur remplacé", Assert.Single(pushes, p => p.StoreId == change.StoreId).Message.Title);
+        Assert.Equal("Nouvelle mission", Assert.Single(pushes, p => p.UserId == jean).Message.Title);
+    }
+
+    [Fact]
+    public void A_mission_taken_over_tells_the_client()
+    {
+        var change = Change(OrderStatus.Preparing, OrderStatus.Preparing, kind: OrderChangeKind.DriverReplaced);
+
+        var push = Assert.Single(OrderPushes.For(change));
+
+        Assert.Equal((change.Order.ClientId, "Nouveau livreur"), (push.UserId!.Value, push.Message.Title));
+    }
+
+    [Fact]
+    public async Task A_refund_marked_done_tells_the_client()
+    {
+        var push = new QueuedPush();
+        var notifier = new PushOrderNotifier(push, NullLogger<PushOrderNotifier>.Instance);
+        var client = Guid.NewGuid();
+
+        await notifier.NotifyPaymentAsync(client, new PaymentStatusChangedEvent("BX-1042", PaymentStatus.Refunded, "Remboursé", Now.UtcDateTime), default);
+        await notifier.NotifyPaymentAsync(client, new PaymentStatusChangedEvent("BX-1043", PaymentStatus.Failed, "Refusé", Now.UtcDateTime), default);
+
+        var sent = Assert.Single(push.Requests); // les autres résultats de paiement suivent la commande
+        Assert.Equal((client, "Remboursement effectué"), (sent.UserId!.Value, sent.Message.Title));
+        Assert.Equal(PushData.ClientOrder, sent.Message.Data[PushData.Type]);
+        Assert.Equal("BX-1042", sent.Message.Data[PushData.Reference]);
     }
 
     [Fact]
@@ -271,15 +337,40 @@ public sealed class PushTests : IDisposable
 
     private static PushMessage Message(string title) => new(title, "Texte", new Dictionary<string, string>());
 
-    private static OrderChange Change(OrderStatus status, OrderStatus? previous, IReadOnlyList<Guid>? drivers = null)
+    private static OrderChange Change(OrderStatus status, OrderStatus? previous, IReadOnlyList<Guid>? drivers = null,
+        PaymentMethod method = PaymentMethod.MtnMobileMoney, DateTime? paidAt = null, bool refundPending = false,
+        OrderChangeKind kind = OrderChangeKind.Status)
     {
         var order = new Order
         {
-            Id = Guid.NewGuid(), Reference = "BX-1042", ClientId = Guid.NewGuid(), Status = status, PaymentMethod = PaymentMethod.MtnMobileMoney,
-            Total = 25_500, DeliveryLandmark = "Rue des Cocotiers, Akwa", DeliveryPhone = "+237690000042",
+            Id = Guid.NewGuid(), Reference = "BX-1042", ClientId = Guid.NewGuid(), Status = status, PaymentMethod = method,
+            Total = 25_500, DeliveryLandmark = "Rue des Cocotiers, Akwa", DeliveryPhone = "+237690000042", PaidAt = paidAt,
             Client = new AppUser { FullName = "Aïcha Ngono" },
         };
-        return new OrderChange(order, previous, null, Guid.NewGuid(), "Cave du Plateau", "Bonapriso", Guid.NewGuid(), Now.UtcDateTime, drivers);
+        if (refundPending)
+        {
+            order.Payments.Add(new api.shippingVin.light.Payments.Payment { Method = method, Amount = 25_500, Status = PaymentStatus.RefundPending });
+        }
+
+        return new OrderChange(order, previous, null, Guid.NewGuid(), "Cave du Plateau", "Bonapriso", Guid.NewGuid(), Now.UtcDateTime, drivers, kind);
+    }
+
+    /// <summary>Service push qui garde les demandes (l'envoi réel est testé avec le répartiteur).</summary>
+    private sealed class QueuedPush : IPushService
+    {
+        public List<PushRequest> Requests { get; } = [];
+
+        public ValueTask SendAsync(Guid userId, string title, string body, IReadOnlyDictionary<string, string>? data = null) =>
+            SendAsync(PushRequest.ToUser(userId, new PushMessage(title, body, data ?? new Dictionary<string, string>())));
+
+        public ValueTask SendToStoreAsync(Guid storeId, string title, string body, IReadOnlyDictionary<string, string>? data = null) =>
+            SendAsync(PushRequest.ToStore(storeId, new PushMessage(title, body, data ?? new Dictionary<string, string>())));
+
+        public ValueTask SendAsync(PushRequest request)
+        {
+            Requests.Add(request);
+            return ValueTask.CompletedTask;
+        }
     }
 
     private PushDispatcher Dispatcher() =>

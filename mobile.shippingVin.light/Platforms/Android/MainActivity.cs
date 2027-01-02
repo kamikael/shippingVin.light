@@ -38,7 +38,7 @@ namespace mobile.shippingVin.light
         /// <summary>Android 8+ : les notifications passent par un canal (importance haute : son et bandeau).</summary>
         private void CreateOrdersChannel()
         {
-            if (Build.VERSION.SdkInt < BuildVersionCodes.O || GetSystemService(NotificationService) is not NotificationManager manager)
+            if (!OperatingSystem.IsAndroidVersionAtLeast(26) || GetSystemService(NotificationService) is not NotificationManager manager)
             {
                 return;
             }

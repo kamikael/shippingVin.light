@@ -23,6 +23,7 @@ public sealed partial class StoreHomeViewModel(
     IApiErrorPresenter errors) : StoreOrdersLiveViewModel(storeOrders, updates, alert, time, errors)
 {
     private bool _applyingSwitch;
+    private string? _logoUrl;
 
     public ObservableCollection<StoreOrderItem> ToAccept { get; } = [];
 
@@ -47,7 +48,13 @@ public sealed partial class StoreHomeViewModel(
         }
 
         StoreName = dashboard.StoreName;
-        Logo = ApiImages.Source(dashboard.LogoUrl);
+        if (Logo is null || dashboard.LogoUrl != _logoUrl)
+        {
+            // Même logo : on garde la même image (sinon elle est redécodée à chaque relecture, toutes les 15 s).
+            _logoUrl = dashboard.LogoUrl;
+            Logo = ApiImages.Source(dashboard.LogoUrl);
+        }
+
         Location = dashboard.Address.Contains(dashboard.CityName, StringComparison.OrdinalIgnoreCase)
             ? $"Espace magasin · {dashboard.Address}"
             : $"Espace magasin · {dashboard.Address}, {dashboard.CityName}";

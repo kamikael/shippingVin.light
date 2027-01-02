@@ -23,6 +23,14 @@ public sealed class DeliverMissionRequestValidator : AbstractValidator<DeliverMi
     }
 }
 
+public sealed class AbandonMissionRequestValidator : AbstractValidator<AbandonMissionRequest>
+{
+    public AbandonMissionRequestValidator()
+    {
+        RuleFor(r => r.Reason).IsInEnum().WithMessage("Choisissez pourquoi vous ne pouvez plus faire la mission.");
+    }
+}
+
 public sealed class FailMissionRequestValidator : AbstractValidator<FailMissionRequest>
 {
     public FailMissionRequestValidator()

@@ -19,7 +19,20 @@ public sealed record OrderChange(
     string StoreAddress,
     Guid CityId,
     DateTime ChangedAt,
-    IReadOnlyList<Guid>? MissionDriverUserIds = null);
+    IReadOnlyList<Guid>? MissionDriverUserIds = null,
+    OrderChangeKind Kind = OrderChangeKind.Status);
+
+/// <summary>Ce qui a changé : l'état de la commande, ou seulement son livreur (l'état reste le même).</summary>
+public enum OrderChangeKind
+{
+    Status,
+
+    /// <summary>Le livreur a abandonné avant la récupération : mission reproposée aux livreurs de la ville.</summary>
+    DriverAbandoned,
+
+    /// <summary>Un autre livreur a repris la mission reproposée.</summary>
+    DriverReplaced,
+}
 
 /// <summary>
 /// Diffuse les changements de commande (écran 08b, magasin, livreurs). Une erreur de diffusion ne doit jamais
@@ -90,14 +103,16 @@ public sealed class SignalROrderNotifier(IHubContext<OrdersHub> hub, ILogger<Sig
 
             // Livreurs validés et disponibles de la ville (calculés par OrderService) : chacun par son groupe utilisateur.
             var drivers = hub.Clients.Groups((change.MissionDriverUserIds ?? []).Select(HubEvents.Groups.User).ToList());
-            if (order.Status == OrderStatus.AcceptedByStore && change.Previous != OrderStatus.AcceptedByStore)
+            if (change.Kind == OrderChangeKind.DriverAbandoned
+                || (change.Kind == OrderChangeKind.Status && order.Status == OrderStatus.AcceptedByStore && change.Previous != OrderStatus.AcceptedByStore))
             {
                 await drivers.SendAsync(HubEvents.MissionOffered,
                     new MissionOfferedEvent(order.Reference, change.StoreId, change.StoreName, change.StoreAddress, order.DeliveryFee,
                         OrderStateMachine.CashToCollect(order)),
                     cancellationToken);
             }
-            else if (change.Previous == OrderStatus.AcceptedByStore && order.Status != OrderStatus.AcceptedByStore)
+            else if (change.Kind == OrderChangeKind.DriverReplaced
+                || (change.Previous == OrderStatus.AcceptedByStore && order.Status != OrderStatus.AcceptedByStore))
             {
                 await drivers.SendAsync(HubEvents.MissionWithdrawn, new MissionWithdrawnEvent(order.Reference), cancellationToken);
             }

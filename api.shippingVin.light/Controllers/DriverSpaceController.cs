@@ -104,4 +104,16 @@ public sealed class DriverSpaceController(DriverService drivers, MissionService 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public Task<MissionDetailResponse> Fail(string reference, FailMissionRequest request, CancellationToken cancellationToken) =>
         missions.FailAsync(User.GetUserId(), reference, request.Reason, cancellationToken);
+
+    /// <summary>
+    /// « Je ne peux plus faire cette mission » : seulement avant « J'ai récupéré la commande » (409 ensuite). La mission est
+    /// reproposée aux autres livreurs de la ville, la commande garde son état et le client est prévenu.
+    /// </summary>
+    [HttpPost(ApiRoutes.DriverSpace.AbandonMission)]
+    [ProducesResponseType<MissionDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<MissionDetailResponse> Abandon(string reference, AbandonMissionRequest request, CancellationToken cancellationToken) =>
+        missions.AbandonAsync(User.GetUserId(), reference, request.Reason, cancellationToken);
 }

@@ -8,6 +8,7 @@ using mobile.shippingVin.light.Services.Driver;
 using mobile.shippingVin.light.Services.Orders;
 using shared.shippingVin.light.Api;
 using shared.shippingVin.light.Contracts.Drivers;
+using shared.shippingVin.light.Enums;
 
 namespace mobile.shippingVin.light.ViewModels.Driver;
 
@@ -63,6 +64,17 @@ public sealed partial class MissionViewModel(
     [ObservableProperty] public partial string PaymentLine { get; set; } = "";
     [ObservableProperty] public partial bool IsSettled { get; set; }
     [ObservableProperty] public partial string? MainAction { get; set; }
+
+    /// <summary>« Je ne peux plus faire cette mission » : acceptée mais pas encore récupérée.</summary>
+    [ObservableProperty] public partial bool CanAbandon { get; set; }
+
+    /// <summary>Motifs proposés au livreur qui abandonne.</summary>
+    internal static readonly (MissionAbandonReason Reason, string Label)[] AbandonReasons =
+    [
+        (MissionAbandonReason.VehicleBreakdown, "Panne du véhicule"),
+        (MissionAbandonReason.Accident, "Accident"),
+        (MissionAbandonReason.Other, "Autre empêchement"),
+    ];
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
@@ -145,11 +157,46 @@ public sealed partial class MissionViewModel(
             2 => "Je suis chez le client",
             _ => null,
         };
+        CanAbandon = Step == 1;
         IsLoaded = true;
     }
 
     [RelayCommand]
     private Task RetryAsync() => LoadAsync(quiet: false);
+
+    /// <summary>
+    /// « Je ne peux plus faire cette mission » : motif, confirmation, puis la mission est reproposée aux autres livreurs
+    /// (la commande garde son état, le client est prévenu) et le livreur revient à la liste des missions.
+    /// </summary>
+    [RelayCommand]
+    private async Task AbandonAsync()
+    {
+        var picked = await Shell.Current.DisplayActionSheetAsync("Pourquoi ne pouvez-vous plus faire cette mission ?", "Annuler", null,
+            AbandonReasons.Select(r => r.Label).ToArray());
+        var choice = AbandonReasons.FirstOrDefault(r => r.Label == picked);
+        if (choice.Label is null)
+        {
+            return;
+        }
+
+        var confirmed = await Shell.Current.DisplayAlertAsync("Abandonner la mission ?",
+            $"La mission {_reference} sera proposée aux autres livreurs. Vous ne pourrez plus la reprendre.", "Abandonner", "Garder la mission");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        var abandoned = await RunAsync(() => DriverSpace.AbandonMissionAsync(_reference, new AbandonMissionRequest(choice.Reason)));
+        if (abandoned is not null)
+        {
+            await Toast.Make($"Mission {_reference} abandonnée : elle est proposée aux autres livreurs.").Show();
+            await Shell.Current.GoToAsync("..");
+        }
+        else
+        {
+            await LoadAsync(quiet: true); // déjà récupérée entre-temps : l'écran se met à jour
+        }
+    }
 
     /// <summary>Bouton du bas : accepter, « J'ai récupéré la commande » (étape 2), puis écran Remise (étape 3).</summary>
     [RelayCommand]

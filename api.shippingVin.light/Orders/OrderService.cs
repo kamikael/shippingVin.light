@@ -296,6 +296,13 @@ public sealed class OrderService(
             throw ApiException.Conflict("Passez « disponible » pour prendre une mission.", "driver_unavailable");
         }
 
+        var current = await db.Orders.AsNoTracking().Where(o => o.Reference == reference).Select(o => (OrderStatus?)o.Status)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (current is { } status && status != OrderStatus.AcceptedByStore && OrderStateMachine.Offerable.Contains(status))
+        {
+            return await TakeOverAsync(reference, driver, cancellationToken); // reproposée après un abandon
+        }
+
         Order order;
         try
         {
@@ -320,6 +327,132 @@ public sealed class OrderService(
 
         logger.OrderAcceptedByDriver(reference, order.Status.ToString());
         return order;
+    }
+
+    /// <summary>
+    /// « Je ne peux plus faire cette mission » (livreur de la mission, avant « J'ai récupéré la commande ») : livraison
+    /// abandonnée, livreur libéré, mission reproposée aux autres livreurs de la ville. La commande garde son état (paiement
+    /// attendu, payée, en préparation, prête) ; le client est prévenu. Autre livreur : 404 ; déjà récupérée : 409.
+    /// </summary>
+    public async Task<Order> AbandonMissionAsync(string reference, Guid driverId, MissionAbandonReason reason, CancellationToken cancellationToken)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        var order = await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            var order = await LoadAsync(reference, cancellationToken);
+            if (order?.CurrentDelivery is not { IsInProgress: true } delivery || delivery.DriverId != driverId)
+            {
+                throw ApiException.NotFound("Mission introuvable.", "mission_not_found");
+            }
+
+            if (delivery.Status is not (DeliveryStatus.Accepted or DeliveryStatus.AtStore) || !OrderStateMachine.Offerable.Contains(order.Status))
+            {
+                throw ApiException.Conflict("Vous avez déjà récupéré la commande : livrez-la ou signalez un échec de livraison.", "already_picked_up");
+            }
+
+            delivery.Status = DeliveryStatus.Abandoned;
+            delivery.Driver.IsOnMission = false;
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return order;
+        });
+
+        logger.MissionAbandoned(reference, driverId, DeliveryOutcomeLabels.Of(reason));
+        await NotifyDriverChangeAsync(order, OrderChangeKind.DriverAbandoned, driverId, cancellationToken);
+        return order;
+    }
+
+    /// <summary>
+    /// Reprise d'une mission reproposée (après un abandon) : nouvelle livraison, la commande garde son état. Premier arrivé
+    /// gagne (409 « mission_taken ») ; le livreur qui l'a abandonnée ne peut pas la reprendre (409 « mission_abandoned »).
+    /// </summary>
+    private async Task<Order> TakeOverAsync(string reference, Drivers.Driver driver, CancellationToken cancellationToken)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        Order order;
+        try
+        {
+            order = await strategy.ExecuteAsync(async () =>
+            {
+                db.ChangeTracker.Clear();
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+                var order = await LoadAsync(reference, cancellationToken);
+                if (order is null || order.Store.CityId != driver.CityId)
+                {
+                    throw ApiException.NotFound("Commande introuvable.", "order_not_found");
+                }
+
+                if (order.Deliveries.Any(d => d.IsInProgress))
+                {
+                    throw ApiException.Conflict("Un autre livreur a déjà pris cette mission.", "mission_taken");
+                }
+
+                if (!OrderStateMachine.Offerable.Contains(order.Status))
+                {
+                    throw ApiException.Conflict(
+                        $"Action impossible : la commande est « {OrderStateMachine.Label(order.Status)} ».", "invalid_transition");
+                }
+
+                if (order.Deliveries.Any(d => d.DriverId == driver.Id))
+                {
+                    throw ApiException.Conflict("Vous avez abandonné cette mission : elle est proposée aux autres livreurs.", "mission_abandoned");
+                }
+
+                await StartDeliveryAsync(order, driver.Id, time.GetUtcNow().UtcDateTime, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                foreach (var started in order.Deliveries.Where(d => d.Driver is null))
+                {
+                    await db.Entry(started).Reference(d => d.Driver).Query().Include(d => d.User).LoadAsync(cancellationToken);
+                }
+
+                return order;
+            });
+        }
+        catch (DbUpdateException)
+        {
+            // Deux livreurs en même temps : une seule livraison en cours par commande (index unique).
+            throw ApiException.Conflict("Un autre livreur a déjà pris cette mission.", "mission_taken");
+        }
+
+        logger.MissionTakenOver(reference, driver.Id, order.Status.ToString());
+        await NotifyDriverChangeAsync(order, OrderChangeKind.DriverReplaced, driver.Id, cancellationToken);
+        return order;
+    }
+
+    /// <summary>La livraison (classe d'association commande – livreur) commence : gain, espèces à encaisser, livreur occupé.</summary>
+    private async Task StartDeliveryAsync(Order order, Guid driverId, DateTime now, CancellationToken cancellationToken)
+    {
+        order.Deliveries.Add(new Delivery
+        {
+            OrderId = order.Id,
+            DriverId = driverId,
+            Status = DeliveryStatus.Accepted,
+            DriverEarning = order.DeliveryFee, // gain du livreur : les frais de livraison
+            CashToCollect = OrderStateMachine.CashToCollect(order) is > 0 and var toCollect ? toCollect : null,
+            AcceptedAt = now,
+        });
+        await db.Drivers.Where(d => d.Id == driverId).ExecuteUpdateAsync(u => u
+            .SetProperty(d => d.IsOnMission, true).SetProperty(d => d.UpdatedAt, now), cancellationToken);
+    }
+
+    /// <summary>
+    /// Livreur parti ou remplacé (l'état de la commande ne change pas) : client, magasin et admins mis à jour ; mission
+    /// proposée (ou retirée) aux livreurs validés et disponibles de la ville, sauf ceux qui l'ont déjà eue.
+    /// </summary>
+    private async Task NotifyDriverChangeAsync(Order order, OrderChangeKind kind, Guid actingDriverId, CancellationToken cancellationToken)
+    {
+        var alreadyHad = order.Deliveries.Select(d => d.DriverId).Append(actingDriverId).ToList();
+        var drivers = await db.Drivers.AsNoTracking()
+            .Where(d => d.CityId == order.Store.CityId && d.Status == DriverStatus.Active && d.IsAvailable && !alreadyHad.Contains(d.Id))
+            .Select(d => d.UserId)
+            .ToListAsync(cancellationToken);
+        await notifier.NotifyAsync(new OrderChange(order, order.Status, null, order.Store.Id, order.Store.Name, order.Store.Address,
+            order.Store.CityId, time.GetUtcNow().UtcDateTime, drivers, kind), cancellationToken);
     }
 
     /// <summary>
@@ -483,17 +616,7 @@ public sealed class OrderService(
                     if (driverId is { } acceptedBy)
                     {
                         // La livraison (classe d'association commande – livreur) commence.
-                        order.Deliveries.Add(new Delivery
-                        {
-                            OrderId = order.Id,
-                            DriverId = acceptedBy,
-                            Status = DeliveryStatus.Accepted,
-                            DriverEarning = order.DeliveryFee, // gain du livreur : les frais de livraison
-                            CashToCollect = OrderStateMachine.CashToCollect(order) is > 0 and var toCollect ? toCollect : null,
-                            AcceptedAt = now,
-                        });
-                        await db.Drivers.Where(d => d.Id == acceptedBy).ExecuteUpdateAsync(u => u
-                            .SetProperty(d => d.IsOnMission, true).SetProperty(d => d.UpdatedAt, now), cancellationToken);
+                        await StartDeliveryAsync(order, acceptedBy, now, cancellationToken);
                     }
 
                     break;
