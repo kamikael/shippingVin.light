@@ -1,4 +1,5 @@
-# Scénarios de bout en bout du sprint S3 (commande + paiement) : prépare une API de test et joue les 7 scénarios.
+# Scénarios de bout en bout : sprint S3 (commande + paiement, scenarios.py) puis recette S4 du cycle complet
+# (scenarios_s4.py). Prépare une API de test et joue les deux.
 #
 #   python tests/e2e/run_e2e.py           faux Notch Pay local (aucune clé, aucun réseau)
 #   python tests/e2e/run_e2e.py --real    vrai bac à sable Notch Pay
@@ -42,7 +43,9 @@ def wait_ready(seconds=120):
 
 
 def start_api(env, log):
-    return subprocess.Popen(['dotnet', os.path.join(work, 'api', 'api.shippingVin.light.dll'), '--urls', API_URL],
+    # Jamais de vraie notification push depuis les tests (Firebase peut être dans les secrets) : envois journalisés.
+    return subprocess.Popen(['dotnet', os.path.join(work, 'api', 'api.shippingVin.light.dll'), '--urls', API_URL,
+                             '--Firebase:ServiceAccountPath=', '--Firebase:ServiceAccountJson='],
                             cwd=API_PROJECT, env=env, stdout=log, stderr=subprocess.STDOUT)
 
 
@@ -90,10 +93,15 @@ try:
 
     mode = 'vrai bac à sable Notch Pay' if REAL else 'faux Notch Pay local'
     print(f'Scénarios ({mode})…', flush=True)
+    scenario_env = dict(os.environ, E2E_PW=keys['DemoData:Password'], E2E_HASH=hash_key, E2E_REAL='1' if REAL else '0')
     result = subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.join(HERE, 'scenarios.py'), API_URL,
-                             f'http://127.0.0.1:{STUB_PORT}', db_path],
-                            env=dict(os.environ, E2E_PW=keys['DemoData:Password'], E2E_HASH=hash_key, E2E_REAL='1' if REAL else '0'))
-    failed = result.returncode != 0
+                             f'http://127.0.0.1:{STUB_PORT}', db_path], env=scenario_env)
+    # Recette S4 : cycle complet par l'API seule (aucune écriture en base), push vérifiés dans le journal de l'API.
+    print('Recette S4 (cycle complet)…', flush=True)
+    log.flush()
+    result_s4 = subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.join(HERE, 'scenarios_s4.py'), API_URL,
+                                f'http://127.0.0.1:{STUB_PORT}', db_path, log.name], env=scenario_env)
+    failed = result.returncode != 0 or result_s4.returncode != 0
 finally:
     stop(api)
     stop(stub)
